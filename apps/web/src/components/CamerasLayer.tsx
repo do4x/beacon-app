@@ -11,7 +11,7 @@ import { CircleMarker, ImageOverlay, Marker, Pane, Polygon, Polyline, Rectangle,
 import type { MultiPoly, Pt } from "../../../../packages/shared/cameras/types.ts";
 import { loadPlan, simulateOutage, type CamerasFile, type GridFile, type Outage, type Plan, type PlanCamera, type ReportFile, type SceneFile } from "../../../../packages/shared/cameras/live.ts";
 import { api } from "../lib/api.ts";
-import { IMAGE_BOUNDS } from "../lib/map.ts";
+import { IMAGE_BOUNDS, SATELLITE_BOUNDS, useMapStyle } from "../lib/map.ts";
 import type { Overlay3D } from "./Map3D.tsx";
 import { buildCameras3D, rasterCanvas, type Cameras3D, type Cameras3DState } from "./Cameras3D.ts";
 import { densityClass, densityScale, heatRaster, hotspots, snapshotFields, type DensityScale, type HeatRaster, type Hotspot, type SnapshotCamera, type SnapshotFile } from "../../../../packages/shared/cameras/heatmap.ts";
@@ -136,7 +136,7 @@ export function useCameras(enabled: boolean) {
   }, [plan]);
   useEffect(() => {
     if (!outage) return;
-    state3d.current = { down, selected, lost: outage.lost, heat, show: { fov: layers.fov, frustums: layers.frustums, blind: layers.blind, buildings: true } };
+    state3d.current = { down, selected, lost: outage.lost, heat, show: { fov: layers.fov, frustums: layers.frustums, blind: layers.blind, buildings: false } }; // the 3D view brings the real models
     api3d.current?.update(state3d.current);
   }, [down, selected, outage, layers, heat]);
   useEffect(() => { if (focus && !focus.auto) api3d.current?.focus(focus.x, focus.y, focus.r); }, [focus]);
@@ -473,10 +473,11 @@ function Layers2D({ plan, outage, down, selected, layers, cell, camIndex, onSele
   const sel = selected ? plan.byId.get(selected) : null;
   const c = cell != null ? plan.grid.celule[cell] : null;
   const s = plan.grid.celula_m;
+  const [mapStyle] = useMapStyle();
   return (
     <>
-      {/* The illustration is very bright: dim it so the layers on top stay readable. */}
-      <Rectangle bounds={IMAGE_BOUNDS} interactive={false} pathOptions={{ stroke: false, fillColor: "#14051f", fillOpacity: 0.5 }} />
+      {/* The map image is bright: dim it (the whole frame of the image shown) so the layers on top stay readable. */}
+      <Rectangle key={mapStyle} bounds={mapStyle === "satelit" ? SATELLITE_BOUNDS : IMAGE_BOUNDS} interactive={false} pathOptions={{ stroke: false, fillColor: "#14051f", fillOpacity: 0.5 }} />
       <Pane name="cam-heat" style={{ zIndex: 405 }}>
         {heatUrl && heatBounds && <ImageOverlay url={heatUrl} bounds={heatBounds} opacity={1} />}
       </Pane>

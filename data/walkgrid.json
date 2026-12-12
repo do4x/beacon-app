@@ -1,10 +1,27 @@
 {
  "cell": 6,
- "width": 640,
- "height": 336,
+ "width": 784,
+ "height": 560,
+ "x0": -864,
+ "y0": -1344,
  "costs": {
   "blocked": 0,
   "walkway": 1,
   "lawn": 4
- }
+ },
+ "sursa": "data/cameras/official-map.json (scripts/map3d/build-walkgrid.ts)",
+ "legaturi_aproximative": [
+  {
+   "nume": "Camping - Poarta Acces 1",
+   "de_la": [
+    1750,
+    -185
+   ],
+   "la": [
+    1750,
+    462
+   ],
+   "latime_px": 30
+  }
+ ]
 }

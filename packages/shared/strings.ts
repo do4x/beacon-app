@@ -78,6 +78,9 @@ export const STRINGS = {
       upcoming: "Urmează aici",
       program: "Programul NIBIRU",
       legend: "Nr. pe hartă",
+      mapSatellite: "Satelit",
+      mapIllustration: "Ilustrație",
+      mapStyle: "Stil hartă",
     },
   },
   en: {
@@ -155,6 +158,9 @@ export const STRINGS = {
       upcoming: "Coming up here",
       program: "NIBIRU programme",
       legend: "Map no.",
+      mapSatellite: "Satellite",
+      mapIllustration: "Illustration",
+      mapStyle: "Map style",
     },
   },
 };

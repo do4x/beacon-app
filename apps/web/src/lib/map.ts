@@ -1,8 +1,9 @@
+import { useSyncExternalStore } from "react";
 import L from "leaflet";
 import type { Poi, PoiCategory } from "../../../../packages/shared/types.ts";
-import { MAP_IMAGE, normalize } from "../../../../packages/shared/geo.ts";
+import { MAP_IMAGE, MAP_SATELLITE, normalize } from "../../../../packages/shared/geo.ts";
 
-export { MAP_IMAGE };
+export { MAP_IMAGE, MAP_SATELLITE };
 
 /** Image pixels (origin top-left) -> Leaflet CRS.Simple latlng. */
 export const toLatLng = (x: number, y: number): L.LatLngTuple => [-y, x];
@@ -12,6 +13,45 @@ export const IMAGE_BOUNDS: L.LatLngBoundsExpression = [
   [-MAP_IMAGE.height, 0],
   [0, MAP_IMAGE.width],
 ];
+
+/**
+ * Bounds of the satellite image: the same pixel grid as MAP_IMAGE, extended to the north and west (its origin is at
+ * negative pixels). IMAGE_BOUNDS keeps meaning "the official illustration / the festival frame", which pins, routes,
+ * the first view and the CCTV overlays rely on.
+ */
+export const SATELLITE_BOUNDS: L.LatLngBoundsExpression = [
+  [-(MAP_SATELLITE.y0 + MAP_SATELLITE.height), MAP_SATELLITE.x0],
+  [-MAP_SATELLITE.y0, MAP_SATELLITE.x0 + MAP_SATELLITE.width],
+];
+
+/** Which picture the 2D map shows under the pins: the rendered satellite view (default) or the official illustration. */
+export type MapStyle = "satelit" | "ilustratie";
+const MAP_STYLE_KEY = "nibiru.mapStyle";
+const styleListeners = new Set<() => void>();
+let mapStyleNow: MapStyle | null = null;
+
+function readMapStyle(): MapStyle {
+  if (mapStyleNow) return mapStyleNow;
+  let v: string | null = null;
+  try { v = localStorage.getItem(MAP_STYLE_KEY); } catch { /* storage blocked */ }
+  return (mapStyleNow = v === "ilustratie" ? "ilustratie" : "satelit");
+}
+
+export function setMapStyle(v: MapStyle) {
+  mapStyleNow = v;
+  try { localStorage.setItem(MAP_STYLE_KEY, v); } catch { /* ignore */ }
+  styleListeners.forEach((fn) => fn());
+}
+
+/** The map style, shared by every 2D map on the page and remembered in localStorage ("nibiru.mapStyle"). */
+export function useMapStyle(): [MapStyle, (v: MapStyle) => void] {
+  const style = useSyncExternalStore(
+    (fn) => { styleListeners.add(fn); return () => { styleListeners.delete(fn); }; },
+    readMapStyle,
+    () => "satelit" as MapStyle,
+  );
+  return [style, setMapStyle];
+}
 
 export const CATEGORY_STYLE: Record<PoiCategory, { color: string; icon: string; label: string; labelEn: string }> = {
   venue: { color: "#7a1d8c", icon: "🎤", label: "Scene", labelEn: "Stages" },
@@ -123,5 +163,7 @@ export function gpsToPixel(lat: number, lng: number): { x: number; y: number } |
   };
   const x = solve(a.x, b.x, c.x);
   const y = solve(a.y, b.y, c.y);
-  return x >= 0 && y >= 0 && x <= MAP_IMAGE.width && y <= MAP_IMAGE.height ? { x: Math.round(x), y: Math.round(y) } : null;
+  // Inside the extended frame of the satellite image (the illustration's own frame is part of it).
+  const inside = x >= MAP_SATELLITE.x0 && y >= MAP_SATELLITE.y0 && x <= MAP_SATELLITE.x0 + MAP_SATELLITE.width && y <= MAP_SATELLITE.y0 + MAP_SATELLITE.height;
+  return inside ? { x: Math.round(x), y: Math.round(y) } : null;
 }

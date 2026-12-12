@@ -1,0 +1,1315 @@
+{
+ "fotografii": [
+  {
+   "fisier": "Imagine roata.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -135.5,
+    42.5,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -134.0,
+    101.5,
+    12.3
+   ],
+   "fov_vertical_deg": 31,
+   "pozitie_px": [
+    2123,
+    1051
+   ],
+   "directie_busola_deg": 1.5,
+   "inclinare_deg": 10.3,
+   "repere": [
+    {
+     "id": "nib-006",
+     "nume": "Ferris Wheel (butuc)",
+     "x_foto": 0.066
+    },
+    {
+     "id": "nib-310",
+     "nume": "eMAG",
+     "x_foto": 0.363
+    },
+    {
+     "id": "nib-156",
+     "nume": "Poarta Acces 1 (arcada)",
+     "x_foto": 0.4
+    },
+    {
+     "id": "nib-314",
+     "nume": "Takis",
+     "x_foto": 0.533
+    },
+    {
+     "id": "nib-318",
+     "nume": "turn lanțuri (pe amprenta «Pendul»)",
+     "x_foto": 0.59
+    },
+    {
+     "id": "nib-312",
+     "nume": "Bump",
+     "x_foto": 0.656
+    },
+    {
+     "id": "nib-320",
+     "nume": "turn roșu-alb (pe amprenta «Enterprise»)",
+     "x_foto": 0.789
+    },
+    {
+     "id": "nib-304",
+     "nume": "B10 · Redbull",
+     "x_foto": 0.816
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică (8 repere)",
+   "nota": "Pe gazonul parcului de planete, privind spre nord peste promenadă. Vale largă a potrivirii: n între 29 și 51, obiectiv 26–36°. Orizont la y≈705."
+  },
+  {
+   "fisier": "Imagine roata + emag.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -132.5,
+    138.5,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -166.2,
+    93.0,
+    21.5
+   ],
+   "fov_vertical_deg": 36,
+   "pozitie_px": [
+    2011,
+    713
+   ],
+   "directie_busola_deg": 216.5,
+   "inclinare_deg": 19.4,
+   "repere": [
+    {
+     "id": "nib-006",
+     "nume": "Ferris Wheel (butuc)",
+     "x_foto": 0.301
+    },
+    {
+     "id": "nib-310",
+     "nume": "eMAG",
+     "x_foto": 0.367
+    },
+    {
+     "id": null,
+     "nume": "sferă roșie din zăbrele (obiect din codul hărții oficiale)",
+     "x_foto": 0.745,
+     "pozitie_m": [
+      -196.5,
+      84.7
+     ]
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică (3 repere cu mărime aparentă)",
+   "nota": "La nord-est de roată, privind spre sud-vest și în sus. Verificat vizual: prisma roții încadrează roata."
+  },
+  {
+   "fisier": "Imagine intrare nibiru astronaut.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -163.5,
+    217.5,
+    1.5
+   ],
+   "priveste_spre_m": [
+    -140.2,
+    162.6,
+    7.9
+   ],
+   "fov_vertical_deg": 40,
+   "pozitie_px": [
+    1803,
+    477
+   ],
+   "directie_busola_deg": 157.0,
+   "inclinare_deg": 6.1,
+   "repere": [
+    {
+     "id": "nib-156",
+     "nume": "Poarta Acces 1, capăt NE",
+     "x_foto": 0.105,
+     "pozitie_m": [
+      -135.4,
+      190.6
+     ]
+    },
+    {
+     "id": "nib-156",
+     "nume": "Poarta Acces 1, capăt SV",
+     "x_foto": 0.699,
+     "pozitie_m": [
+      -155.6,
+      176.2
+     ]
+    },
+    {
+     "id": "nib-006",
+     "nume": "Ferris Wheel",
+     "x_foto": 0.797
+    },
+    {
+     "id": "nib-318",
+     "nume": "turn înalt cu lumini (pe amprenta «Pendul»)",
+     "x_foto": 0.145
+    }
+   ],
+   "incredere": "mare",
+   "metoda": "potrivire numerică (4 repere)",
+   "nota": "Pe platoul pavat din afara porții, lângă Top-up 01. Toate reperele la sub 7 px. Orizont la y≈552."
+  },
+  {
+   "fisier": "Imagine carusel cu vedere la iesirea nibiru.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -105.2,
+    159.0,
+    2.0
+   ],
+   "priveste_spre_m": [
+    -137.5,
+    206.8,
+    -14.5
+   ],
+   "fov_vertical_deg": 62,
+   "pozitie_px": [
+    2080,
+    607
+   ],
+   "directie_busola_deg": 326.0,
+   "inclinare_deg": -16.0,
+   "repere": [
+    {
+     "id": "nib-156",
+     "nume": "Poarta Acces 1, fața interioară («SEE YOU TOMORROW»)",
+     "x_foto": 0.23
+    },
+    {
+     "id": "nib-319",
+     "nume": "butucul caruselului (pe amprenta «Fly Tower»)",
+     "x_foto": 0.64
+    },
+    {
+     "id": "nib-157",
+     "nume": "fațada mașinuțelor (Parc de distracții)",
+     "x_foto": 0.9
+    }
+   ],
+   "incredere": "mică",
+   "metoda": "raționament (fără potrivire numerică; fotografia e înclinată lateral)",
+   "nota": "Făcută de pe caruselul aflat pe amprenta rotundă «Fly Tower» (camera pusă pe marginea lui, la 8 m de centru), privind înapoi spre nord-vest. Obiectiv foarte larg, orizont la y≈200."
+  },
+  {
+   "fisier": "rides-night-crowd.webp",
+   "latime_px": 2000,
+   "inaltime_px": 1333,
+   "pozitie_m": [
+    -110.0,
+    212.0,
+    2.3
+   ],
+   "priveste_spre_m": [
+    -68.7,
+    169.3,
+    10.9
+   ],
+   "fov_vertical_deg": 53,
+   "pozitie_px": [
+    1996,
+    428
+   ],
+   "directie_busola_deg": 136.0,
+   "inclinare_deg": 8.2,
+   "repere": [
+    {
+     "id": null,
+     "nume": "turnul «1001 Nachts» (fără corespondent oficial sigur)",
+     "x_foto": 0.158
+    },
+    {
+     "id": "nib-320",
+     "nume": "pendulul «XXL» (pe amprenta «Enterprise», ca în modelul 3D)",
+     "x_foto": 0.7
+    },
+    {
+     "id": "nib-205",
+     "nume": "Hook a Duck",
+     "x_foto": 0.65
+    }
+   ],
+   "incredere": "mică",
+   "metoda": "potrivire numerică pe 3 repere, cu identificări presupuse",
+   "nota": "La nord de amprenta «Parc de distracții» (nib-157), privind spre sud-est. Pendulul «XXL» e pus pe amprenta «Enterprise» (nib-320), ca în modelul 3D, și se suprapune bine în randare; turnul «1001 Nachts» din stânga nu are corespondent sigur pe harta oficială (posibil altă ediție). Poziție ±15 m."
+  },
+  {
+   "fisier": "Imagine intrare nibiru.webp",
+   "latime_px": 2000,
+   "inaltime_px": 1498,
+   "pozitie_m": [
+    76.5,
+    -246.0,
+    12.5
+   ],
+   "priveste_spre_m": [
+    81.9,
+    -189.4,
+    -6.7
+   ],
+   "fov_vertical_deg": 59,
+   "pozitie_px": [
+    3228,
+    1787
+   ],
+   "directie_busola_deg": 5.5,
+   "inclinare_deg": -18.7,
+   "repere": [
+    {
+     "id": null,
+     "nume": "sfera NIBIRU cu fântână (obiect din codul hărții oficiale)",
+     "x_foto": 0.407,
+     "pozitie_m": [
+      75.6,
+      -224.0
+     ]
+    },
+    {
+     "id": null,
+     "nume": "catarg 30 m nord",
+     "x_foto": 0.574,
+     "pozitie_m": [
+      147.7,
+      71.6
+     ]
+    },
+    {
+     "id": null,
+     "nume": "catarg 30 m sud",
+     "x_foto": 0.683,
+     "pozitie_m": [
+      160.8,
+      -19.7
+     ]
+    },
+    {
+     "id": "nib-350",
+     "nume": "Center Stage",
+     "x_foto": 0.667
+    },
+    {
+     "id": "nib-008",
+     "nume": "Poarta Acces 2 (copertine)",
+     "x_foto": 0.487
+    }
+   ],
+   "incredere": "mare",
+   "metoda": "potrivire numerică (5 repere), dronă",
+   "nota": "Dronă la circa 12–13 m înălțime, la 22 m sud de sfera NIBIRU, privind spre nord. Copertinele porții par cu 8–10 m mai la nord decât amprenta oficială."
+  },
+  {
+   "fisier": "Imagine center stage.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    154.6,
+    19.0,
+    1.8
+   ],
+   "priveste_spre_m": [
+    199.9,
+    50.1,
+    25.8
+   ],
+   "fov_vertical_deg": 53,
+   "pozitie_px": [
+    3163,
+    764
+   ],
+   "directie_busola_deg": 55.5,
+   "inclinare_deg": 23.6,
+   "repere": [
+    {
+     "id": "nib-350",
+     "nume": "Center Stage (centru, sfera roz)",
+     "x_foto": 0.5
+    },
+    {
+     "id": "nib-350",
+     "nume": "turn LED stânga",
+     "x_foto": 0.18,
+     "pozitie_m": [
+      167.4,
+      42.8
+     ]
+    },
+    {
+     "id": "nib-350",
+     "nume": "turn LED dreapta",
+     "x_foto": 0.816,
+     "pozitie_m": [
+      181.4,
+      22.4
+     ]
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "raționament: vedere simetrică pe axa scenei + mărimea aparentă a oamenilor de pe scenă",
+   "nota": "În public, pe axa scenei, la circa 20 m în fața ei. Direcția e sigură (scena e orientată spre 235°), distanța ±6 m."
+  },
+  {
+   "fisier": "Imagine center stage 2.webp",
+   "latime_px": 1280,
+   "inaltime_px": 855,
+   "pozitie_m": [
+    118.5,
+    -45.0,
+    6.5
+   ],
+   "priveste_spre_m": [
+    148.9,
+    6.6,
+    9.2
+   ],
+   "fov_vertical_deg": 33,
+   "pozitie_px": [
+    3119,
+    1033
+   ],
+   "directie_busola_deg": 30.5,
+   "inclinare_deg": 2.6,
+   "repere": [
+    {
+     "id": null,
+     "nume": "catarg 30 m nord",
+     "x_foto": 0.164,
+     "pozitie_m": [
+      147.7,
+      71.6
+     ]
+    },
+    {
+     "id": "nib-350",
+     "nume": "turn stânga scenă",
+     "x_foto": 0.477,
+     "pozitie_m": [
+      167.4,
+      42.8
+     ]
+    },
+    {
+     "id": "nib-350",
+     "nume": "turn dreapta scenă",
+     "x_foto": 0.746,
+     "pozitie_m": [
+      181.4,
+      22.4
+     ]
+    },
+    {
+     "id": "nib-350",
+     "nume": "Center Stage (centru)",
+     "x_foto": 0.617
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică (4 repere)",
+   "nota": "De pe un loc ridicat cu circa 5 m (tufe cu flori în prim-plan), la 95 m sud-vest de scenă. Înălțimea camerei e estimată din mulțime."
+  },
+  {
+   "fisier": "Imagine cu vedere la tiroliana lidl.webp",
+   "latime_px": 1280,
+   "inaltime_px": 960,
+   "pozitie_m": [
+    -100.5,
+    10.5,
+    1.65
+   ],
+   "priveste_spre_m": [
+    -133.9,
+    60.0,
+    7.4
+   ],
+   "fov_vertical_deg": 42,
+   "pozitie_px": [
+    2286,
+    1118
+   ],
+   "directie_busola_deg": 326.0,
+   "inclinare_deg": 5.5,
+   "repere": [
+    {
+     "id": null,
+     "nume": "sferă roșie din zăbrele BT (obiect din codul hărții oficiale)",
+     "x_foto": 0.172,
+     "pozitie_m": [
+      -196.5,
+      84.7
+     ]
+    },
+    {
+     "id": "nib-149",
+     "nume": "autobuz roșu (pe amprenta BAR 07)",
+     "x_foto": 0.496
+    },
+    {
+     "id": "nib-006",
+     "nume": "Ferris Wheel (butuc)",
+     "x_foto": 0.556
+    },
+    {
+     "id": "nib-005",
+     "nume": "LIDL Tower #2 (coșul albastru)",
+     "x_foto": 0.784
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică (4 repere cu mărime aparentă)",
+   "nota": "Pe gazonul parcului de planete, la sud-est de turnul LIDL #2, privind spre nord-vest spre apus; camera e aproape sub cablul tirolienei. Sfera-planetă oficială p3-030 (5 m) nu apare în poză, deci camera e pusă astfel încât sfera să rămână în afara cadrului (la 13 m, în dreapta); fotografia poate fi dintr-o ediție fără parcul de planete. Coșul LIDL e mai mic decât amprenta lui oficială."
+  },
+  {
+   "fisier": "Imagine promenada zona cu mancare.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    44.0,
+    80.5,
+    1.2
+   ],
+   "priveste_spre_m": [
+    35.7,
+    21.2,
+    5.1
+   ],
+   "fov_vertical_deg": 32,
+   "pozitie_px": [
+    2700,
+    691
+   ],
+   "directie_busola_deg": 188.0,
+   "inclinare_deg": 3.7,
+   "repere": [
+    {
+     "id": "nib-284",
+     "nume": "KFC, colț NE",
+     "x_foto": 0.289,
+     "pozitie_m": [
+      45.5,
+      36.9
+     ]
+    },
+    {
+     "id": "nib-284",
+     "nume": "KFC, fațada",
+     "x_foto": 0.449
+    },
+    {
+     "id": "nib-284",
+     "nume": "KFC, colț NV",
+     "x_foto": 0.609,
+     "pozitie_m": [
+      34.8,
+      40.9
+     ]
+    },
+    {
+     "id": "nib-252",
+     "nume": "Dabo, colț E",
+     "x_foto": 0.664,
+     "pozitie_m": [
+      34.4,
+      47.0
+     ]
+    },
+    {
+     "id": "nib-252",
+     "nume": "Dabo, fațada",
+     "x_foto": 0.762
+    },
+    {
+     "id": "nib-251",
+     "nume": "Burgerini",
+     "x_foto": 0.859,
+     "pozitie_m": [
+      29.0,
+      49.0
+     ]
+    }
+   ],
+   "incredere": "mare",
+   "metoda": "potrivire numerică (6 colțuri de clădiri, 2 mărimi aparente)",
+   "nota": "Pe promenada de lângă jardiniera rotundă, la circa 40 m nord de KFC, privind spre sud. Toate reperele la sub 10 px; orizont la y≈523."
+  },
+  {
+   "fisier": "Imagine promenada zona cu mancare unde se vede cartofiseria.webp",
+   "latime_px": 1280,
+   "inaltime_px": 960,
+   "pozitie_m": [
+    6.5,
+    68.5,
+    9.0
+   ],
+   "priveste_spre_m": [
+    42.9,
+    115.0,
+    -1.5
+   ],
+   "fov_vertical_deg": 20,
+   "pozitie_px": [
+    2585,
+    780
+   ],
+   "directie_busola_deg": 38.0,
+   "inclinare_deg": -10.1,
+   "repere": [
+    {
+     "id": "nib-074",
+     "nume": "Splendid Chicken, colț SE",
+     "x_foto": 0.117,
+     "pozitie_m": [
+      25.7,
+      106.1
+     ]
+    },
+    {
+     "id": "nib-183",
+     "nume": "Cartofisserie, colț SV",
+     "x_foto": 0.188,
+     "pozitie_m": [
+      28.2,
+      106.0
+     ]
+    },
+    {
+     "id": "nib-183",
+     "nume": "Cartofisserie, fațada",
+     "x_foto": 0.465
+    },
+    {
+     "id": "nib-183",
+     "nume": "Cartofisserie, colț SE",
+     "x_foto": 0.742,
+     "pozitie_m": [
+      38.8,
+      102.0
+     ]
+    },
+    {
+     "id": "nib-184",
+     "nume": "La Mici",
+     "x_foto": 1.016
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică (5 repere) + înălțime din baza fațadei și mărimea oamenilor",
+   "nota": "De sus (≈9 m, de pe o terasă la sud de Shaormeria Baneasa, peste acoperișul ei), cu teleobiectiv, privind spre nord-est la Cartofisserie aflată la 45 m. Verticalele sunt îndreptate în fotografie, deci înclinarea e aproximativă."
+  },
+  {
+   "fisier": "Imagine promenda din drona.jpeg",
+   "latime_px": 516,
+   "inaltime_px": 387,
+   "pozitie_m": [
+    -191.0,
+    137.0,
+    47.0
+   ],
+   "priveste_spre_m": [
+    -138.7,
+    118.0,
+    24.5
+   ],
+   "fov_vertical_deg": 57,
+   "pozitie_px": [
+    1810,
+    793
+   ],
+   "directie_busola_deg": 110.0,
+   "inclinare_deg": -22.0,
+   "repere": [
+    {
+     "id": "nib-006",
+     "nume": "Ferris Wheel",
+     "x_foto": 0.833
+    },
+    {
+     "id": "nib-156",
+     "nume": "promenada de nord (spre Poarta 1), stânga",
+     "x_foto": 0.233
+    },
+    {
+     "id": null,
+     "nume": "parcul de planete (sfere pe gazon), dreapta",
+     "x_foto": 1.085
+    },
+    {
+     "id": "nib-350",
+     "nume": "catargele Center Stage la capătul promenadei",
+     "x_foto": 0.484
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "comparație vizuală cu randarea scenei 3D (dronă), plus mărimea aparentă a roții",
+   "nota": "Dronă la circa 45–50 m deasupra zonei Ursus Beer Garden, privind spre est-sud-est (spre mare). Randarea din această poziție suprapune roata, promenada și parcul de planete; marea și blocurile din Costinești sunt la orizont."
+  },
+  {
+   "fisier": "Imagine Drona unde se vede si Shaormeria baneasa.jpeg",
+   "latime_px": 387,
+   "inaltime_px": 516,
+   "pozitie_m": [
+    32.0,
+    50.0,
+    20.0
+   ],
+   "priveste_spre_m": [
+    8.9,
+    99.5,
+    -4.9
+   ],
+   "fov_vertical_deg": 71.5,
+   "pozitie_px": [
+    2697,
+    812
+   ],
+   "directie_busola_deg": 335.0,
+   "inclinare_deg": -24.5,
+   "repere": [
+    {
+     "id": "nib-224",
+     "nume": "PORC (stand roșu, marginea stângă)",
+     "x_foto": 0.026
+    },
+    {
+     "id": "nib-156",
+     "nume": "inel luminat «NIBIRU» în parcul de distracții (fundal)",
+     "x_foto": 0.124
+    },
+    {
+     "id": "nib-320",
+     "nume": "turn-ac luminat (presupus pe amprenta «Enterprise»)",
+     "x_foto": 0.253
+    },
+    {
+     "id": "nib-212",
+     "nume": "Shaormeria Baneasa (clădirea verde)",
+     "x_foto": 0.289
+    }
+   ],
+   "incredere": "mică",
+   "metoda": "raționament din ordinea reperelor (PORC, Shaormeria, inelul NIBIRU) + comparație vizuală cu randarea",
+   "nota": "Dronă de noapte la circa 20 m, la sud-est de Shaormeria Baneasa, privind spre nord-nord-vest de-a lungul promenadei spre parcul de distracții. Clădirea verde se suprapune pe amprenta nib-212; inelul și turnul din fundal sunt la circa 190 m și nu se pot identifica sigur."
+  },
+  {
+   "fisier": "Imagine Muzeul planetelor 3.webp",
+   "latime_px": 2000,
+   "inaltime_px": 1333,
+   "pozitie_m": [
+    -175.0,
+    0.0,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -117.6,
+    17.5,
+    3.1
+   ],
+   "fov_vertical_deg": 51,
+   "pozitie_px": [
+    2040,
+    1250
+   ],
+   "directie_busola_deg": 73.0,
+   "inclinare_deg": 1.4,
+   "repere": [
+    {
+     "id": "nib-005",
+     "nume": "LIDL Tower #2 cu pânze galbene (stânga)",
+     "x_foto": 0.165
+    },
+    {
+     "id": null,
+     "nume": "sferă mare portocalie «Soarele» (stânga, ≈16 m)",
+     "x_foto": 0.316
+    },
+    {
+     "id": null,
+     "nume": "sferă «Jupiter» (dreapta, ≈25 m)",
+     "x_foto": 0.797
+    },
+    {
+     "id": "nib-003",
+     "nume": "LIDL Tower #1 (cutia albastră «LIDL 10 ani», dreapta)",
+     "x_foto": 0.92
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "două repere sigure (cele două turnuri LIDL cu tiroliana între ele) + comparație vizuală cu randarea",
+   "nota": "Pe aleea est-vest a parcului de planete, la est de sensul giratoriu, privind spre est-nord-est. Turnurile LIDL și cablul tirolienei cad la locul lor în randare; planetele reale (≈6–9 m, înșirate de-a lungul aleii) NU corespund cu sferele oficiale (2–7 m, împrăștiate)."
+  },
+  {
+   "fisier": "Imagine Muzeul planetelor 2.webp",
+   "latime_px": 2000,
+   "inaltime_px": 1333,
+   "pozitie_m": [
+    -72.1,
+    46.9,
+    1.5
+   ],
+   "priveste_spre_m": [
+    -113.7,
+    5.3,
+    -9.9
+   ],
+   "fov_vertical_deg": 67,
+   "pozitie_px": [
+    2338,
+    955
+   ],
+   "directie_busola_deg": 225.0,
+   "inclinare_deg": -11.0,
+   "repere": [
+    {
+     "id": null,
+     "nume": "planeta roz NIBIRU cu literele luminoase (punct din codul hărții oficiale)",
+     "x_foto": 0.51,
+     "pozitie_m": [
+      -82.0,
+      37.0
+     ]
+    },
+    {
+     "id": null,
+     "nume": "planete din parcul de planete (dreapta, spre vest)",
+     "x_foto": 0.85
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "mărimea aparentă a planetei NIBIRU (Ø 5.4 m) + literele «NIBIRU» întoarse spre cameră + comparație vizuală cu randarea",
+   "nota": "Pe platoul pavat la nord-est de planeta NIBIRU, la circa 14 m de ea, obiectiv foarte larg, privind spre sud-vest. Spectacol de tobe în prim-plan. Gardul roz din stânga și orașul în fundal."
+  },
+  {
+   "fisier": "Imagine Muzeul planetelor.webp",
+   "latime_px": 2000,
+   "inaltime_px": 1333,
+   "pozitie_m": [
+    -68.0,
+    55.0,
+    3.0
+   ],
+   "priveste_spre_m": [
+    -115.9,
+    18.9,
+    4.0
+   ],
+   "fov_vertical_deg": 37,
+   "pozitie_px": [
+    2342,
+    922
+   ],
+   "directie_busola_deg": 233.0,
+   "inclinare_deg": 1.0,
+   "repere": [
+    {
+     "id": null,
+     "nume": "planeta roz NIBIRU (punct din codul hărții oficiale)",
+     "x_foto": 0.2,
+     "pozitie_m": [
+      -82.0,
+      37.0
+     ]
+    },
+    {
+     "id": null,
+     "nume": "schelă mare de scenă (în spatele planetei, spre sud-vest)",
+     "x_foto": 0.125
+    },
+    {
+     "id": null,
+     "nume": "planete «Pământ» și «Marte» (dreapta)",
+     "x_foto": 0.7
+    }
+   ],
+   "incredere": "mică",
+   "metoda": "mărimea aparentă a planetei NIBIRU + direcția apusului + comparație vizuală cu randarea",
+   "nota": "Pe platoul de la nord-est de planeta NIBIRU, la circa 22 m de ea, privind spre sud-vest spre apus. Centrele planetelor sunt la nivelul orizontului, deci camera e la circa 3 m (fotograf pe ceva ridicat) sau planetele reale sunt mai mari decât cele oficiale. Schela din stânga nu are corespondent sigur în harta oficială."
+  },
+  {
+   "fisier": "space-theater-crowd.webp",
+   "latime_px": 2000,
+   "inaltime_px": 1498,
+   "pozitie_m": [
+    82.0,
+    -59.5,
+    6.7
+   ],
+   "priveste_spre_m": [
+    27.9,
+    -40.3,
+    -10.8
+   ],
+   "fov_vertical_deg": 57,
+   "pozitie_px": [
+    3010,
+    1130
+   ],
+   "directie_busola_deg": 289.5,
+   "inclinare_deg": -17.0,
+   "repere": [
+    {
+     "id": "nib-004",
+     "nume": "Mina Square, capătul sudic al peretelui-ecran",
+     "x_foto": 0.145,
+     "pozitie_m": [
+      38.4,
+      -65.3
+     ]
+    },
+    {
+     "id": "nib-004",
+     "nume": "Mina Square, mijlocul ecranului",
+     "x_foto": 0.53,
+     "pozitie_m": [
+      45.8,
+      -45.0
+     ]
+    },
+    {
+     "id": "nib-004",
+     "nume": "Mina Square, capătul nordic al peretelui-ecran",
+     "x_foto": 0.915,
+     "pozitie_m": [
+      53.2,
+      -24.7
+     ]
+    }
+   ],
+   "incredere": "mare",
+   "metoda": "potrivire numerică (capetele și mijlocul peretelui-ecran) + înălțime din baza și vârful ecranului",
+   "nota": "Dronă sau platformă la circa 7 m, la 39 m est-sud-est de ecran, privind spre vest-nord-vest. Ecranul «NIBIRU SPACE THEATER» e peretele estic al Mina Square (43 m lungime, ≈11 m cu firma); publicul stă pe amprenta «Nibiru Space Theater» (nib-405), care e deci zonă de public, nu clădire."
+  },
+  {
+   "fisier": "Imagine promenada unde se vede si center stage ul.webp",
+   "latime_px": 1280,
+   "inaltime_px": 960,
+   "pozitie_m": [
+    107.0,
+    -75.0,
+    1.6
+   ],
+   "priveste_spre_m": [
+    156.8,
+    -42.7,
+    10.3
+   ],
+   "fov_vertical_deg": 55,
+   "pozitie_px": [
+    3117,
+    1152
+   ],
+   "directie_busola_deg": 57.0,
+   "inclinare_deg": 8.3,
+   "repere": [
+    {
+     "id": "nib-350",
+     "nume": "turn LED stânga",
+     "x_foto": 0.105,
+     "pozitie_m": [
+      167.4,
+      42.8
+     ]
+    },
+    {
+     "id": "nib-350",
+     "nume": "Center Stage (centru)",
+     "x_foto": 0.172
+    },
+    {
+     "id": "nib-350",
+     "nume": "turn LED dreapta",
+     "x_foto": 0.234,
+     "pozitie_m": [
+      181.4,
+      22.4
+     ]
+    },
+    {
+     "id": null,
+     "nume": "catarg 30 m sud (verde, zăbrele)",
+     "x_foto": 0.34,
+     "pozitie_m": [
+      160.8,
+      -19.7
+     ]
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică (Center Stage, două turnuri LED, catargul sudic cu mărime aparentă)",
+   "nota": "Pe promenada estică, lângă straturile cu flori și băncile albe, privind spre nord-est la Center Stage (137 m). Poza e din zilele de montaj (macara, fără public); potrivirea cade pe amprenta standului «Made by Society» (nib-016), care probabil nu era încă montat, așa că am mutat camera 6 m înainte, chiar la est de el. Blocul din dreapta e în afara festivalului."
+  },
+  {
+   "fisier": "Imagine promenada in care se vede si iesirea.webp",
+   "latime_px": 2000,
+   "inaltime_px": 1333,
+   "pozitie_m": [
+    108.0,
+    -108.0,
+    1.6
+   ],
+   "priveste_spre_m": [
+    113.2,
+    -167.8,
+    2.6
+   ],
+   "fov_vertical_deg": 45,
+   "pozitie_px": [
+    3163,
+    1266
+   ],
+   "directie_busola_deg": 175.0,
+   "inclinare_deg": 1.0,
+   "repere": [
+    {
+     "id": null,
+     "nume": "chioșc Coca-Cola (stânga)",
+     "x_foto": 0.125
+    },
+    {
+     "id": null,
+     "nume": "parasolar «floare» apropiat",
+     "x_foto": 0.275
+    },
+    {
+     "id": "nib-200",
+     "nume": "cabine Top-up 13–16",
+     "x_foto": 0.645
+    },
+    {
+     "id": "nib-008",
+     "nume": "copertinele albe ale Porții Acces 2",
+     "x_foto": 0.825
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "comparație vizuală cu randarea (copertinele Porții 2, chioșcul Coca-Cola, cabinele Top-up)",
+   "nota": "Pe promenada de sud-est, la nord de BAR 15, privind spre sud spre ieșirea prin Poarta 2. Blocul alb din stânga e în afara festivalului. Parasolarul apropiat stă la circa 20 m, ≈(115, −127)."
+  },
+  {
+   "fisier": "Imagine cu spectacol pe promenada.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -30.0,
+    50.0,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -76.6,
+    12.3,
+    -0.9
+   ],
+   "fov_vertical_deg": 53,
+   "pozitie_px": [
+    2481,
+    891
+   ],
+   "directie_busola_deg": 231.0,
+   "inclinare_deg": -2.4,
+   "repere": [
+    {
+     "id": "nib-193",
+     "nume": "Jägermeister (firma portocalie)",
+     "x_foto": 0.18
+    },
+    {
+     "id": "nib-003",
+     "nume": "LIDL Tower #1 (cutia albastră)",
+     "x_foto": 0.242
+    },
+    {
+     "id": null,
+     "nume": "sfere albe/albastre (planete / sferă de informare)",
+     "x_foto": 0.762
+    },
+    {
+     "id": "nib-150",
+     "nume": "firmă «BAR» roz (dreapta)",
+     "x_foto": 0.938
+    }
+   ],
+   "incredere": "mică",
+   "metoda": "comparație vizuală cu randarea (LIDL Tower #1, Jägermeister, planetele din fundal, blocurile din Costinești)",
+   "nota": "Pe platoul pavat dintre Pizza Mafia și rondul verde, privind spre sud-vest spre apus; dansatoare în prim-plan, stâlpi cu ghirlande deasupra. Ansamblul de blocuri din centru e în Costinești, în afara festivalului."
+  },
+  {
+   "fisier": "Imagine tiroliana LIdl.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -106.5,
+    21.5,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -110.0,
+    78.2,
+    21.0
+   ],
+   "fov_vertical_deg": 23,
+   "pozitie_px": [
+    2251,
+    1088
+   ],
+   "directie_busola_deg": 356.5,
+   "inclinare_deg": 18.9,
+   "repere": [
+    {
+     "id": "nib-005",
+     "nume": "LIDL Tower #2 (coșul albastru)",
+     "x_foto": 0.227
+    },
+    {
+     "id": "nib-318",
+     "nume": "turn înalt cu lanțuri (pe amprenta «Pendul»)",
+     "x_foto": 0.447
+    },
+    {
+     "id": "nib-320",
+     "nume": "turn roșu-alb (pe amprenta «Enterprise»)",
+     "x_foto": 0.709
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică (3 repere, mărimea aparentă a coșului LIDL, înclinare din buza coșului)",
+   "nota": "Pe gazonul parcului de planete, la 38 m sud de turnul LIDL #2, cu teleobiectiv, privind spre nord și în sus la tiroliană. Turnul cu lanțuri din fundal iese la circa 50 m înălțime (la 153 m distanță)."
+  },
+  {
+   "fisier": "Imagine tuborg.webp",
+   "latime_px": 1280,
+   "inaltime_px": 1600,
+   "pozitie_m": [
+    -88.0,
+    -7.5,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -46.3,
+    27.5,
+    27.0
+   ],
+   "fov_vertical_deg": 50,
+   "pozitie_px": [
+    2352,
+    1165
+   ],
+   "directie_busola_deg": 50.0,
+   "inclinare_deg": 25.0,
+   "repere": [
+    {
+     "id": "nib-194",
+     "nume": "Tuborg (panoul «TUBORG DĂ TONUL!»)",
+     "x_foto": 0.195
+    },
+    {
+     "id": "nib-194",
+     "nume": "Tuborg (panoul «DRINKS»), capătul sudic",
+     "x_foto": 0.469,
+     "pozitie_m": [
+      -80.6,
+      -2.0
+     ]
+    },
+    {
+     "id": null,
+     "nume": "cablul tirolienei LIDL #2 → LIDL #1 (deasupra)",
+     "x_foto": 0.562
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "căutare numerică pe linia cablului tirolienei și capătul barului Tuborg + comparație vizuală cu randarea",
+   "nota": "Pe gazon, la sud-vest de barul Tuborg, lângă capătul nordic al BAR 12, privind spre nord-est și mult în sus spre tiroliană. Fotografia e rotită lateral cu circa 10° (rotirea nu e modelată)."
+  },
+  {
+   "fisier": "Captură de ecran 2026-12-12 172131.png",
+   "latime_px": 846,
+   "inaltime_px": 636,
+   "pozitie_m": [
+    203.0,
+    -158.0,
+    54.0
+   ],
+   "priveste_spre_m": [
+    164.4,
+    -115.1,
+    37.5
+   ],
+   "fov_vertical_deg": 57.3,
+   "pozitie_px": [
+    3557,
+    1319
+   ],
+   "directie_busola_deg": 318.0,
+   "inclinare_deg": -16.0,
+   "repere": [
+    {
+     "id": "nib-004",
+     "nume": "ecranul NIBIRU SPACE THEATER (peretele estic al Mina Square)",
+     "x_foto": 0.349
+    },
+    {
+     "id": "nib-006",
+     "nume": "Ferris Wheel (fundal)",
+     "x_foto": 0.361
+    },
+    {
+     "id": "nib-350",
+     "nume": "publicul de la Center Stage (dreapta)",
+     "x_foto": 0.887
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "reperele mari pe aceeași linie (ecranul Space Theater și roata) + mărimea ecranului; verificat prin randare",
+   "nota": "Dronă de noapte la circa 55 m, deasupra străzii de la sud-est de festival, privind spre nord-vest peste tot festivalul. În randare ecranul, roata și Center Stage cad la locul lor. Parasolarul «floare» luminat din stânga-jos cade la ≈(120…134, −123)."
+  },
+  {
+   "fisier": "Imagine bookzone.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -7.0,
+    64.0,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -17.2,
+    122.0,
+    13.0
+   ],
+   "fov_vertical_deg": 53,
+   "pozitie_px": [
+    2543,
+    813
+   ],
+   "directie_busola_deg": 350.0,
+   "inclinare_deg": 11.0,
+   "repere": [
+    {
+     "id": "nib-224",
+     "nume": "PORC (turn portocaliu-alb, fundal stânga)",
+     "x_foto": 0.18
+    },
+    {
+     "id": "nib-211",
+     "nume": "Book Zone, colțul vestic",
+     "x_foto": 0.234,
+     "pozitie_m": [
+      -13.6,
+      75.0
+     ]
+    },
+    {
+     "id": "nib-211",
+     "nume": "Book Zone, colțul sudic",
+     "x_foto": 0.75,
+     "pozitie_m": [
+      -5.6,
+      72.0
+     ]
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "potrivire numerică pe colțurile clădirii Book Zone (poziție și mărime aparentă)",
+   "nota": "La 8 m sud de colțul sudic al Book Zone, privind spre nord și în sus. Book Zone reală e un container pe două niveluri (fațada ≈6.5 m, plus două domuri geodezice pe acoperiș), mai înaltă decât cei 3.6 m oficiali."
+  },
+  {
+   "fisier": "Imagine food zone cu pizza mafia.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -35.0,
+    50.0,
+    6.0
+   ],
+   "priveste_spre_m": [
+    -94.6,
+    50.0,
+    -0.7
+   ],
+   "fov_vertical_deg": 53,
+   "pozitie_px": [
+    2464,
+    897
+   ],
+   "directie_busola_deg": 270.0,
+   "inclinare_deg": -6.4,
+   "repere": [
+    {
+     "id": null,
+     "nume": "schela mare din vestul parcului de planete (fundal)",
+     "x_foto": 0.312
+    },
+    {
+     "id": null,
+     "nume": "planeta roz NIBIRU",
+     "x_foto": 0.273,
+     "pozitie_m": [
+      -82.0,
+      37.0
+     ]
+    },
+    {
+     "id": "nib-041",
+     "nume": "Pizza Mafia (fațada cu firma)",
+     "x_foto": 0.82
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "comparație vizuală cu randarea (fațada Pizza Mafia, planeta NIBIRU, platoul cu dansatoare)",
+   "nota": "De sus (≈6 m, terasa de la etaj a Pizza Mafia sau a vecinului ei), privind spre vest peste platoul cu dansatoare spre parcul de planete. În fundal se vede o schelă mare de scenă (~25 m) la marginea de vest, care nu e în lista oficială."
+  },
+  {
+   "fisier": "Imagine cu vedere la pizza mafia.webp",
+   "latime_px": 1280,
+   "inaltime_px": 853,
+   "pozitie_m": [
+    -46.0,
+    44.0,
+    1.6
+   ],
+   "priveste_spre_m": [
+    -30.5,
+    101.8,
+    5.6
+   ],
+   "fov_vertical_deg": 46,
+   "pozitie_px": [
+    2433,
+    932
+   ],
+   "directie_busola_deg": 15.0,
+   "inclinare_deg": 3.8,
+   "repere": [
+    {
+     "id": "nib-041",
+     "nume": "Pizza Mafia, firma «PIZZA MAFIA» de la etaj",
+     "x_foto": 0.539
+    },
+    {
+     "id": null,
+     "nume": "stâlp alb cu camere CCTV în fața terasei",
+     "x_foto": 0.621
+    }
+   ],
+   "incredere": "medie",
+   "metoda": "raționament (fațadă văzută din față) + comparație vizuală cu randarea",
+   "nota": "Pe platoul din fața Pizza Mafia, la circa 12 m sud-sud-vest de fațadă, privind spre nord-nord-est; dansatoare în prim-plan."
+  }
+ ]
+}

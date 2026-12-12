@@ -69,7 +69,7 @@ Without Supabase the dashboard works from `data/*.json` (writes go to server mem
 | `npm run typecheck` / `npm run build` | typecheck both, `next build` the web app (`apps/web/.next`) |
 | `npm run seed` | upsert `data/` into Supabase (idempotent) |
 | `npm run simulate` | start the scripted demo timeline on the running server (`-- --speed 2 --reset`) |
-| `python scripts/build-walkgrid.py` | rebuild `data/walkgrid.bin` from the map image (`--preview out.png --route x1,y1,x2,y2` to check routes) |
+| `node scripts/map3d/build-walkgrid.ts` | rebuild `data/walkgrid.bin` from the official paths and footprints, over the extended map frame (the old `scripts/build-walkgrid.py` is obsolete: it would overwrite the grid) |
 | `python scripts/gen-events.py` | regenerate the mock schedule `data/events.json` |
 | `python scripts/gen-staff.py` | regenerate the mock staff `data/staff/{coordinators,employees}.json` |
 | `npm run staff:demo` | staff chat + task dispatch scenarios (in memory, demo clock, assertions); API in `docs/ARCHITECTURE.md` → "Staff chat & dispatch" |

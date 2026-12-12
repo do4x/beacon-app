@@ -14,6 +14,11 @@ import { HttpError, STAFF_STATUSES, TASK_TYPES, type StaffProfile } from "../sta
 import { resetAssistant, runAssistant } from "../staff/assistant.ts";
 import { adjacencyMap, assignZone, neighbourZones, resolveZone, updateGps } from "../staff/zones.ts";
 
+// The map frame in image pixels: the illustration (0…3840 × 0…2016) plus the area north and west of it (parking,
+// bus stop, camping), where coordinates are negative. Same numbers as MAP_SATELLITE in packages/shared/geo.ts.
+const MAP_X = z.number().min(-864).max(3840);
+const MAP_Y = z.number().min(-1344).max(2016);
+
 export const staffChatRouter = Router();
 staffChatRouter.use("/staff", (_req, _res, next) => { initStaff(); next(); });
 
@@ -57,7 +62,7 @@ staffChatRouter.patch("/staff/people/:id/status", async (req, res) => {
 });
 
 staffChatRouter.post("/staff/people/:id/gps", async (req, res) => {
-  const { x, y } = z.object({ x: z.number().min(0).max(3840), y: z.number().min(0).max(2016) }).parse(req.body);
+  const { x, y } = z.object({ x: MAP_X, y: MAP_Y }).parse(req.body);
   const r = await withDispatchLock(() => updateGps(id(req), x, y));
   res.json({ person: personView(r.person), zone_changed: r.zone_changed });
 });
@@ -132,8 +137,8 @@ staffChatRouter.post("/staff/dm", (req, res) => {
 const TaskBody = z.object({
   type: z.enum(TASK_TYPES),
   description: z.string().trim().min(1).max(1000),
-  x: z.number().min(0).max(3840).nullable().optional(),
-  y: z.number().min(0).max(2016).nullable().optional(),
+  x: MAP_X.nullable().optional(),
+  y: MAP_Y.nullable().optional(),
   zone_id: z.string().min(1).nullable().optional(),
   severity: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   source: z.enum(["fan_report", "staff", "ai_alert"]).default("staff"),

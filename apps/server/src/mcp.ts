@@ -15,6 +15,7 @@ const EXPOSED: ToolName[] = ["search_events", "whats_on_now", "get_poi", "find_n
 
 const INSTRUCTIONS = `NIBIRU Festival 2026 (Romania) visitor data. Content is mostly Romanian; times are Europe/Bucharest.
 Coordinates are image pixels {x, y} on the official festival map (3840x2016, origin top-left); there is no GPS.
+Parking, the bus stop and the camping lie north and west of that frame, so x can go down to -864 and y down to -1344.
 find_nearest needs x,y (MCP clients have no "user position"). Never state a set time that is not in a tool result.
 The schedule is mock data for the demo. report_incident files a real report to festival staff: use it only when the visitor asks for help or reports a problem.`;
 

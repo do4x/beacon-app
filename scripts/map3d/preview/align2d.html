@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <title>NIBIRU: verificarea alinierii hărții 2D</title>
+  <style>
+    html, body { margin: 0; background: #10131c; font: 12px/1.4 system-ui, sans-serif; color: #fff; }
+    #hud { position: fixed; left: 8px; bottom: 8px; background: rgba(0, 0, 0, .6); padding: 5px 9px; border-radius: 6px; white-space: pre-wrap; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <script>
+    // Reports errors raised while the modules load (before align2d.ts can install its own handlers).
+    addEventListener("error", (e) => fetch("/__log", { method: "POST", body: "[load error] " + e.message + " " + e.filename + ":" + e.lineno }));
+  </script>
+  <div id="hud">se verifică alinierea…</div>
+  <script type="module" src="/scripts/map3d/preview/align2d.ts"></script>
+</body>
+</html>

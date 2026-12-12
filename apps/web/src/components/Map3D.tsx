@@ -1,7 +1,6 @@
-// 3D view of the resort, built procedurally from the official 2D map (nibiru-map-2026.webp):
-// the map is draped on the ground, its pink/purple stall areas are extruded into cubes (voxels),
-// dark-green tree areas become trees, and POIs float as pins. Same pixel coordinates as the 2D map.
-// The light follows the hour (day / sunset / night), like the official map's 3D view.
+// 3D view of the festival: the real-scale scene from ../map3d (official footprints and positions, models after the
+// real photos), laid over the same pixel coordinates as the 2D map, with POIs floating as pins.
+// The sky follows the hour: Nibiru rising from the sea as the sun, or a starry night with Nibiru as the moon.
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -10,26 +9,25 @@ import type { MapCard, Poi, PoiCategory } from "../../../../packages/shared/type
 import { FILTERS, MAP_IMAGE, filterFor } from "../lib/map.ts";
 import { api } from "../lib/api.ts";
 import { useLang } from "../lib/i18n.ts";
-import { buildOfficialBuildings, loadOfficialScene } from "./officialBuildings3D.ts";
+import { buildingFrame, fromPx, placeFestival, pointInRing } from "../map3d/frame.ts";
+import { createLighting } from "../map3d/lighting.ts";
+import type { Lighting } from "../map3d/lighting.ts";
+import { createLogos } from "../map3d/logos.ts";
+import type { LogoIndex } from "../map3d/logos.ts";
+import { buildFestival } from "../map3d/scene.ts";
+import type { Festival } from "../map3d/scene.ts";
+import type { SceneData } from "../map3d/types.ts";
 
 type Pt = { x: number; y: number };
 const W = MAP_IMAGE.width;
 const H = MAP_IMAGE.height;
-/** World units per image pixel: the scene was tuned on the old 2414 px map, the official 2026 map is 1.48x larger. */
+/** World units per image pixel (kept from the first 3D view, so camera distances and overlays stay valid). */
 const K = 1 / 1.4802;
-const SAMPLE = 9; // image px per voxel (~3 m)
 const toWorld = (x: number, y: number, h = 0) => new THREE.Vector3((x - W / 2) * K, h, (y - H / 2) * K);
 
 let poisPromise: Promise<Poi[]> | null = null;
 const loadPois = () => (poisPromise ??= api<Poi[]>("/api/pois").catch(() => []));
 
-
-function hash(i: number) {
-  let x = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b);
-  x ^= x >>> 13;
-  x = Math.imul(x, 0xc2b2ae35);
-  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
-}
 
 function pinTexture(color: string, label: string, highlight: boolean) {
   const c = document.createElement("canvas");
@@ -58,40 +56,6 @@ function pinTexture(color: string, label: string, highlight: boolean) {
   return t;
 }
 
-function planetTexture() {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 256;
-  const g = c.getContext("2d")!;
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, "#ff9ad5");
-  grad.addColorStop(0.5, "#ec1c8c");
-  grad.addColorStop(1, "#b0126c");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 40; i++) {
-    g.fillStyle = `rgba(255,${180 + (i % 5) * 10},230,${0.08 + hash(i) * 0.18})`;
-    g.beginPath();
-    g.ellipse(hash(i * 7) * 512, hash(i * 13) * 256, 20 + hash(i * 3) * 70, 10 + hash(i * 5) * 35, hash(i) * Math.PI, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function glowTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  const r = g.createRadialGradient(128, 128, 30, 128, 128, 128);
-  r.addColorStop(0, "rgba(255,120,200,0.55)");
-  r.addColorStop(1, "rgba(255,120,200,0)");
-  g.fillStyle = r;
-  g.fillRect(0, 0, 256, 256);
-  return new THREE.CanvasTexture(c);
-}
-
 /** HTML name tag floating above a pin (CSS2DRenderer: crisp text, no textures). */
 function nameTag(text: string, kind: "target" | "suggestion" | "category", color: string) {
   const div = document.createElement("div");
@@ -115,72 +79,29 @@ function nameTag(text: string, kind: "target" | "suggestion" | "category", color
   return obj;
 }
 
-/** Classify the downsampled map image into building / tree voxels. */
-async function voxelize(url: string) {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  const w = Math.floor(W / SAMPLE);
-  const h = Math.floor(H / SAMPLE);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const g = canvas.getContext("2d", { willReadFrequently: true })!;
-  g.imageSmoothingQuality = "high";
-  g.drawImage(img, 0, 0, w, h);
-  const px = g.getImageData(0, 0, w, h).data;
-  const buildings: { x: number; y: number; color: THREE.Color }[] = [];
-  const trees: { x: number; y: number }[] = [];
-  for (let j = 0; j < h; j++) {
-    for (let i = 0; i < w; i++) {
-      const x = (i + 0.5) * SAMPLE;
-      const y = (j + 0.5) * SAMPLE;
-      if (x < 1335 && y > 600) continue; // the printed legend panel stays flat
-      if (x > 2700 && y < 420) continue; // so does the printed "NIBIRU · HARTA OFICIALA 2026" title
-      if (x < 200 || x > 3560) continue; // and the DN39 road strip / the sea (its pink boats are not buildings)
-      const k = (j * w + i) * 4;
-      const r = px[k], gg = px[k + 1], b = px[k + 2];
-      const pink = r > 170 && b > 120 && gg < r - 45;
-      const purple = b > gg + 25 && r > gg + 15 && Math.max(r, gg, b) < 175;
-      // olive/dark-green tree crowns; r > 110 excludes black text antialiased onto the lawn
-      const tree = gg > r + 10 && gg > b + 30 && gg < 205 && r < 190 && r > 110;
-      if (pink || purple) buildings.push({ x, y, color: new THREE.Color(`rgb(${r},${gg},${b})`) });
-      else if (tree && hash(j * w + i) < 0.55) trees.push({ x, y });
-    }
-  }
-  return { buildings, trees };
-}
+// ---------- the festival scene (shared by every Map3D on the page) ----------
 
-// ---------- light (follows the sun, like the official map's 3D view) ----------
+type Mood = "zi" | "apus" | "noapte";
+/** The app's sky: a starry night with Nibiru as the moon, otherwise Nibiru rising from the sea as the sun. */
+const moodAt = (hour: number): Mood => { const h = ((hour % 24) + 24) % 24; return h >= 21.25 || h < 5.5 ? "noapte" : "apus"; };
 
-type Rig = { sky: THREE.Color; hemiSky: THREE.Color; hemiGround: THREE.Color; hemiI: number; sunC: THREE.Color; sunI: number };
-const rig = (sky: string, hs: string, hg: string, hi: number, sc: string, si: number): Rig =>
-  ({ sky: new THREE.Color(sky), hemiSky: new THREE.Color(hs), hemiGround: new THREE.Color(hg), hemiI: hi, sunC: new THREE.Color(sc), sunI: si });
-/** Night = the original NIBIRU look. Day / sunset only brighten and warm it, never darker, so the cubes keep their shading. */
-const NIGHT = rig("#1d0a3a", "#c9a6ff", "#2a0f4a", 1.4, "#fff1dc", 2.2);
-const DAY = rig("#3b1d6e", "#e6d9ff", "#3a1a5c", 1.6, "#fff6e6", 2.5);
-const SUNSET = rig("#3a1450", "#ffd6e8", "#2f0f4a", 1.45, "#ffc59a", 2.3);
+/** lighting.ts is growing a mood API; until every build has it, fall back to the hour. */
+type Light = Lighting & { setMood?: (m: Mood) => void; update?: (camera: THREE.Camera, t: number) => void; nibiru?: THREE.Vector3 };
+/** Opening shot: hold on the sky, then glide to the map view (milliseconds). */
+const INTRO_HOLD_MS = 1500;
+const INTRO_MOVE_MS = 3200;
+/** Top-level parts of the festival that are ground, not models. */
+const GROUND_PARTS = new Set(["sol", "imprejurimi"]);
+const GROUND_ORDER = -10;
+const TINT_ORDER = -5;
+/** Pins never climb higher than this, even on the Ferris wheel. */
+const MAX_PIN_LIFT_M = 28;
 
-/** Sun elevation (-1..1) on a July day in Costinești: sunrise ~5:45, sunset ~20:45 (Bucharest time). */
-const sunElevation = (h: number) => Math.sin((Math.PI * (h - 5.75)) / 15);
-
-function lightAt(hour: number) {
-  const h = ((hour % 24) + 24) % 24;
-  const e = sunElevation(h);
-  const day = Math.min(1, Math.max(0, e / 0.35));
-  const dusk = Math.max(0, 1 - Math.abs(e - 0.1) / 0.18);
-  const mix = (k: keyof Rig) => {
-    const a = NIGHT[k], b = DAY[k], c = SUNSET[k];
-    if (a instanceof THREE.Color) return (a as THREE.Color).clone().lerp(b as THREE.Color, day).lerp(c as THREE.Color, dusk * 0.7);
-    return (a as number) + ((b as number) - (a as number)) * day + ((c as number) - (a as number)) * dusk * 0.5;
-  };
-  // The sun travels east -> west over the day; at night it stays where the original rig had it.
-  const arc = Math.min(Math.PI, Math.max(0, (Math.PI * (h - 5.75)) / 15));
-  const sunPos = e > 0
-    ? new THREE.Vector3(-1500 * Math.cos(arc), 450 + 1100 * e, 800)
-    : new THREE.Vector3(-700, 1400, 900);
-  return { sky: mix("sky") as THREE.Color, hemiSky: mix("hemiSky") as THREE.Color, hemiGround: mix("hemiGround") as THREE.Color, hemiI: mix("hemiI") as number, sunC: mix("sunC") as THREE.Color, sunI: mix("sunI") as number, sunPos };
-}
+let scenePromise: Promise<{ data: SceneData; logos: LogoIndex | null }> | null = null;
+const loadSceneData = () => (scenePromise ??= Promise.all([
+  fetch("/map/festival-scene.json").then((r) => { if (!r.ok) throw new Error(`festival-scene.json: HTTP ${r.status}`); return r.json() as Promise<SceneData>; }),
+  fetch("/map/logos/index.json").then((r) => (r.ok ? (r.json() as Promise<LogoIndex>) : null)).catch(() => null),
+]).then(([data, logos]) => ({ data, logos })).catch((e) => { scenePromise = null; throw e; }));
 
 // ---------- camera views + the official flight (1.4 s, ease-in-out cubic) ----------
 
@@ -234,14 +155,10 @@ type Props = {
    * and again when the function changes; return a cleanup that removes what was added.
    */
   overlay?: (ctx: Overlay3D) => void | (() => void);
-  /** false = hide the cubes and trees guessed from the map image (the overlay brings the official buildings). */
+  /** false = hide the festival models and keep only the ground (for an overlay that brings its own volumes). */
   procedural?: boolean;
-  /**
-   * The official buildings, planets and trees (data/cameras/scene.json) instead of the cubes guessed from the image.
-   * Default true; the cubes are only the fallback when the geometry can't be loaded. false = neither (an overlay
-   * draws its own, e.g. the CCTV planner).
-   */
-  official?: boolean;
+  /** false = skip the opening shot towards Nibiru (work tools open straight on the map view). */
+  intro?: boolean;
 };
 
 /** What an overlay gets to draw with. Positions are image pixels, like everywhere else in the app. */
@@ -273,13 +190,16 @@ type Scene3D = {
   fitDist: (sx: number, sz: number) => number;
   camera: THREE.PerspectiveCamera;
   dom: HTMLElement;
-  /** Cubes + trees generated from the map image. */
-  procedural: THREE.Group;
+  /** Puts an object at a map point, `h` world units above the ground or above the roof of the building there. */
+  place: (obj: THREE.Object3D, x: number, y: number, h: number) => void;
+  /** Camera azimuth (null = no known front) and distance for the building at a map point; null = no building. */
+  frontView: (x: number, y: number) => { theta: number | null; dist: number } | null;
+  /** Show / hide the festival models (the ground stays). */
+  showModels: (on: boolean) => void;
   tintMap: (color: THREE.ColorRepresentation | null) => void;
 };
 
-export default function Map3D({ card, user, className, active: activeProp, selected, onSelect, hour, onAnchor, focusUserKey, homeKey, overlay, procedural: showProcedural, official = true }: Props) {
-  const officialRef = useRef(official); // read once, when the scene is built
+export default function Map3D({ card, user, className, active: activeProp, selected, onSelect, hour, onAnchor, focusUserKey, homeKey, overlay, procedural: showProcedural, intro: introProp }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const { lang } = useLang();
@@ -291,6 +211,8 @@ export default function Map3D({ card, user, className, active: activeProp, selec
   onSelectRef.current = onSelect;
   const onAnchorRef = useRef(onAnchor);
   onAnchorRef.current = onAnchor;
+  const introRef = useRef(introProp);
+  introRef.current = introProp;
   const groupsRef = useRef(new Map<string, THREE.Group>());
   const s3d = useRef<Scene3D | null>(null);
   const [ready, setReady] = useState(0);
@@ -339,8 +261,8 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     const camera = new THREE.PerspectiveCamera(45, el.clientWidth / el.clientHeight, 5, 20000);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.maxPolarAngle = 1.32;
-    controls.minDistance = 90;
+    controls.maxPolarAngle = 1.45; // low enough to look at the facades
+    controls.minDistance = 30; // about 12 m: close enough to read a stand's sign
     controls.maxDistance = 3800;
     controls.screenSpacePanning = false;
 
@@ -367,65 +289,68 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     };
     const home = () => flyTo(homeView);
 
-    // Lights (follow the hour)
-    const hemi = new THREE.HemisphereLight("#c9a6ff", "#2a0f4a", 1.4);
-    scene.add(hemi);
-    const sun = new THREE.DirectionalLight("#fff1dc", 2.2);
-    sun.position.set(-700, 1400, 900);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -1400, right: 1400, top: 900, bottom: -900, near: 100, far: 4000 });
-    sun.shadow.bias = -0.0005;
-    scene.add(sun);
-    const setLight = (h: number) => {
-      const L = lightAt(h);
-      (scene.background as THREE.Color).copy(L.sky);
-      (scene.fog as THREE.Fog).color.copy(L.sky);
-      hemi.color.copy(L.hemiSky);
-      hemi.groundColor.copy(L.hemiGround);
-      hemi.intensity = L.hemiI;
-      sun.color.copy(L.sunC);
-      sun.intensity = L.sunI;
-      sun.position.copy(L.sunPos);
+    // Opening shot: from the west edge of the festival, low, looking across it to the sea where Nibiru is; then the
+    // camera glides to the map view. The map view looks down, so without this the sky would never be seen.
+    let intro: { t0: number; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion } | null = null;
+    /** Someone already steered the camera (a touch, a route, a selected place): no opening shot. */
+    let steered = false;
+    const endIntro = () => {
+      if (!intro) return;
+      intro = null;
+      controls.enabled = true;
+      setView(homeView);
+      controls.update();
+    };
+    const startIntro = (towards: THREE.Vector3, unitsPerMetre: number) => {
+      const rise = Math.asin(THREE.MathUtils.clamp(towards.y / (towards.length() || 1), -1, 1)); // the planet's height in the sky
+      const d = towards.clone().setY(0).normalize();
+      const p0 = toWorld(2505, 1119).addScaledVector(d, -330 * unitsPerMetre).setY(28 * unitsPerMetre);
+      const tilt = THREE.MathUtils.clamp(rise - 0.31, -0.07, 0.25); // keep the planet in the upper part of the frame
+      camera.position.copy(p0);
+      camera.lookAt(p0.clone().addScaledVector(d, 100).setY(p0.y + Math.tan(tilt) * 100));
+      const q0 = camera.quaternion.clone();
+      setView(homeView);
+      camera.lookAt(homeView.target);
+      intro = { t0: performance.now(), p0, q0, p1: camera.position.clone(), q1: camera.quaternion.clone() };
+      camera.position.copy(p0);
+      camera.quaternion.copy(q0);
+      controls.enabled = false;
     };
 
-    // Purple world + grid
-    const ground = new THREE.Mesh(track(new THREE.PlaneGeometry(16000, 16000)), track(new THREE.MeshLambertMaterial({ color: "#3a1670" })));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -1;
-    scene.add(ground);
-    const grid = new THREE.GridHelper(16000, 160, "#6d3fc0", "#4a2295");
-    grid.position.y = -0.5;
-    scene.add(grid);
-    // Ground, grid and map lie within one unit of each other: seen from far away the depth buffer cannot tell them
-    // apart, and the grid lines bleed through the map and flicker when the camera moves. Nothing is ever below the
-    // ground, so draw the three in a fixed order instead of relying on depth.
-    (ground.material as THREE.Material).depthWrite = false;
-    ground.renderOrder = -3;
-    Object.assign(grid.material as THREE.Material, { depthTest: false, depthWrite: false });
-    grid.renderOrder = -2;
+    // Sky, light and the festival itself arrive with the scene data (loader further down).
+    const bg = scene.background as THREE.Color;
+    const fog = scene.fog as THREE.Fog;
+    let lighting: Light | null = null;
+    let festival: Festival | null = null;
+    let hourNow = new Date().getHours() + new Date().getMinutes() / 60;
+    const applyLight = () => {
+      if (!lighting) return;
+      const mood = moodAt(hourNow);
+      if (lighting.setMood) lighting.setMood(mood);
+      else lighting.setHour(mood === "noapte" ? 23 : 20.3);
+    };
+    const setLight = (h: number) => { hourNow = h; applyLight(); };
 
-    // The official 2D map as the resort ground
-    const tex = track(new THREE.TextureLoader().load(MAP_IMAGE.url));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const mapPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(W * K, H * K)), track(new THREE.MeshLambertMaterial({ map: tex })));
-    mapPlane.rotation.x = -Math.PI / 2;
-    mapPlane.receiveShadow = true;
-    mapPlane.renderOrder = -1;
-    scene.add(mapPlane);
-
-    // NIBIRU planet floating over the resort
-    const planet = new THREE.Mesh(
-      track(new THREE.SphereGeometry(170, 48, 32)),
-      track(new THREE.MeshStandardMaterial({ map: track(planetTexture()), emissive: "#ec1c8c", emissiveIntensity: 0.35, roughness: 0.6 })),
+    // Darkens the ground only (multiply), for overlays that draw coloured layers on it. It is drawn right after the
+    // ground and before everything else, without depth: no flicker, and the buildings keep their colours.
+    const tint = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(1, 1)),
+      track(new THREE.MeshBasicMaterial({ color: "#ffffff", blending: THREE.MultiplyBlending, premultipliedAlpha: true, depthTest: false, depthWrite: false, fog: false })),
     );
-    planet.position.copy(toWorld(2495, 59, 380));
-    scene.add(planet);
-    const glow = new THREE.Sprite(track(new THREE.SpriteMaterial({ map: track(glowTexture()), blending: THREE.AdditiveBlending, depthWrite: false })));
-    glow.scale.set(900, 900, 1);
-    glow.position.copy(planet.position);
-    scene.add(glow);
+    tint.rotation.x = -Math.PI / 2;
+    tint.renderOrder = TINT_ORDER;
+    tint.visible = false;
+    scene.add(tint);
+
+    // Pins and name tags stand on the roof of the building they fall in, so the models never hide them.
+    let roofAt: (x: number, y: number) => number = () => 0;
+    const lifted = new Set<{ obj: THREE.Object3D; x: number; y: number; h: number }>();
+    const place = (obj: THREE.Object3D, x: number, y: number, h: number) => {
+      obj.position.copy(toWorld(x, y, h + roofAt(x, y)));
+      lifted.add({ obj, x, y, h });
+    };
+    /** How the official map frames the building at a map point: from its front, at a distance that fits it. */
+    let frontView: Scene3D["frontView"] = () => null;
 
     // Pins keep a readable size at any zoom (official: scale with camera distance).
     const pins = new Set<THREE.Sprite>();
@@ -435,7 +360,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
       sp.userData.base = [44 * s, 55 * s];
       sp.scale.set(44 * s, 55 * s, 1);
       sp.center.set(0.5, 0.02);
-      sp.position.copy(toWorld(x, y, highlight ? 16 : 10));
+      place(sp, x, y, highlight ? 16 : 10);
       sp.renderOrder = highlight ? 10 : 5;
       pins.add(sp);
       return sp;
@@ -465,7 +390,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
         pickable.push(pin);
         group.add(pin);
         const tag = nameTag(p.name, "category", f.color);
-        tag.position.copy(toWorld(p.x, p.y, 68));
+        place(tag, p.x, p.y, 68);
         group.add(tag);
         tags.push({ obj: tag, group, w: Math.min(190, p.name.length * 6.6 + 18) });
       }
@@ -482,7 +407,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
       return hit?.object.userData.poi as Poi | undefined;
     };
     let down: { x: number; y: number } | null = null;
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; flight = null; };
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; flight = null; steered = true; endIntro(); };
     const onUp = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
       onSelectRef.current?.(hitPoi(e.clientX, e.clientY) ?? null);
@@ -515,56 +440,78 @@ export default function Map3D({ card, user, className, active: activeProp, selec
       }
     };
 
-    // Buildings: the official geometry (real footprints and heights); the cubes guessed from the map image are the
-    // fallback. Both live in `procedural` so the `procedural` prop hides either.
-    const procedural = new THREE.Group();
-    scene.add(procedural);
-    const buildCubes = () => voxelize(MAP_IMAGE.url).then(({ buildings, trees }) => {
+    // The festival: official footprints and positions, models after the real photos (see ../map3d).
+    let showModels = true;
+    const groundLayer = new THREE.Group();
+    groundLayer.name = "strat-sol";
+    groundLayer.renderOrder = GROUND_ORDER;
+    const applyModels = () => { if (festival) for (const o of festival.root.children) if (o !== groundLayer) o.visible = showModels; };
+    loadSceneData().then(({ data, logos }) => {
       if (disposed) return;
-      // Stages are taller: NIBIRU Arena, Central Stage, Berăria
-      const venueSpots = [toWorld(2584, 1623), toWorld(3209, 683), toWorld(1773, 731)];
-      const box = track(new THREE.BoxGeometry(1, 1, 1));
-      box.translate(0, 0.5, 0);
-      const bMesh = new THREE.InstancedMesh(box, track(new THREE.MeshStandardMaterial({ roughness: 0.8 })), buildings.length);
-      const m = new THREE.Matrix4();
-      const q = new THREE.Quaternion();
-      const vox = SAMPLE * K * 0.98;
-      buildings.forEach((b, i) => {
-        const p = toWorld(b.x, b.y);
-        const nearVenue = venueSpots.some((v) => v.distanceTo(p) < 75);
-        const hgt = nearVenue ? 26 + hash(i) * 14 : 6 + Math.floor(hash(i) * 3) * 4;
-        m.compose(p, q, new THREE.Vector3(vox, hgt, vox));
-        bMesh.setMatrixAt(i, m);
-        bMesh.setColorAt(i, b.color.clone().offsetHSL(0, 0.05, 0.04));
-      });
-      bMesh.castShadow = true;
-      bMesh.receiveShadow = true;
-      procedural.add(bMesh);
+      const f = buildFestival(data, { logos: createLogos(logos, "/map/logos/"), batch: true });
+      festival = f;
+      const U = placeFestival(f.root, data.harta, K, [W / 2, H / 2]); // world units per metre
+      // Ground first, then the tint, then everything else (see the tint above). three.js sorts by the order of the
+      // nearest Group, so every Group of the ground gets the same one; the meshes keep their own stacking order.
+      for (const o of [...f.root.children]) {
+        if (!GROUND_PARTS.has(o.name)) continue;
+        o.traverse((c) => { if ((c as THREE.Group).isGroup) c.renderOrder = GROUND_ORDER; });
+        groundLayer.add(o);
+      }
+      f.root.add(groundLayer);
+      const fr = data.cadru_extins_px;
+      tint.scale.set((fr.x1 - fr.x0) * K * 6, (fr.y1 - fr.y0) * K * 6, 1);
+      tint.position.copy(toWorld((fr.x0 + fr.x1) / 2, (fr.y0 + fr.y1) / 2, 0));
+      scene.add(f.root);
+      applyModels();
+      lighting = createLighting(scene, f.root, U);
+      applyLight();
+      if (introRef.current !== false && !steered) {
+        const n = lighting.nibiru;
+        // No planet direction from the light module: the sea is to the east.
+        startIntro(n && n.lengthSq() > 0.25 ? n : new THREE.Vector3(1, 0, 0).transformDirection(f.root.matrixWorld), U);
+      }
 
-      const crown = track(new THREE.IcosahedronGeometry(5.5, 0));
-      crown.translate(0, 13, 0);
-      const trunk = track(new THREE.CylinderGeometry(1, 1.3, 9, 5));
-      trunk.translate(0, 4.5, 0);
-      const crowns = new THREE.InstancedMesh(crown, track(new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9 })), trees.length);
-      const trunks = new THREE.InstancedMesh(trunk, track(new THREE.MeshStandardMaterial({ color: "#6b4226" })), trees.length);
-      const greens = ["#3f9d4a", "#4caf50", "#2e7d32", "#5cb85c"].map((c) => new THREE.Color(c));
-      trees.forEach((t, i) => {
-        const s = 0.8 + hash(i + 7) * 0.6;
-        m.compose(toWorld(t.x + (hash(i) - 0.5) * 4, t.y + (hash(i + 3) - 0.5) * 4), q, new THREE.Vector3(s, s, s));
-        crowns.setMatrixAt(i, m);
-        trunks.setMatrixAt(i, m);
-        crowns.setColorAt(i, greens[i % greens.length]);
+      // Roof height (world units) under a map point: the top of the building whose official footprint contains it.
+      const boxes = data.cladiri.map((b) => {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const [e, n] of b.poligon) { x0 = Math.min(x0, e); x1 = Math.max(x1, e); y0 = Math.min(y0, n); y1 = Math.max(y1, n); }
+        return { b, x0, y0, x1, y1, top: -1 };
       });
-      crowns.castShadow = trunks.castShadow = true;
-      procedural.add(crowns, trunks);
-    });
-    if (officialRef.current) {
-      loadOfficialScene()
-        .then((sc) => { if (!disposed) procedural.add(buildOfficialBuildings(sc, toWorld, K, track)); })
-        .catch((err) => { console.warn("[map3d] official geometry unavailable, using cubes:", (err as Error).message); if (!disposed) void buildCubes(); });
-    } else if (showProcedural !== false) {
-      void buildCubes();
-    }
+      const buildingAt = (x: number, y: number) => {
+        const [e, n] = fromPx(data.harta, x, y);
+        return boxes.find((k) => e >= k.x0 && e <= k.x1 && n >= k.y0 && n <= k.y1 && pointInRing(k.b.poligon, e, n));
+      };
+      const tops = new Map(f.info.map((i) => [i.id, i.inaltime_m]));
+      roofAt = (x, y) => {
+        if (!showModels) return 0;
+        const k = buildingAt(x, y);
+        if (!k) return 0;
+        if (k.top < 0) k.top = (tops.get(k.b.id) ?? k.b.inaltime_m ?? 3.6) * U;
+        return Math.min(k.top, MAX_PIN_LIFT_M * U);
+      };
+      frontView = (x, y) => {
+        const b = buildingAt(x, y)?.b;
+        if (!b) return null;
+        // Official rule: distance 2.3 x the footprint's diagonal, between 34 and 170 m.
+        const dist = Math.min(170, Math.max(34, 2.3 * Math.hypot(b.cutie.lung, b.cutie.lat))) * U;
+        // The side the camera stands on: the official view direction, else the front edge when the place has one.
+        const front = b.fata_vedere ?? (b.fata != null || b.categorie != null ? buildingFrame(b).front : null);
+        if (!front) return { theta: null, dist };
+        const [fe, fn] = Array.isArray(front) ? front : [front.nx, front.ny];
+        const d = new THREE.Vector3(fe, 0, -fn).transformDirection(f.root.matrixWorld); // festival frame -> world
+        return { theta: Math.atan2(d.x, d.z), dist };
+      };
+      relift();
+    }).catch((e) => console.error("[Map3D] scena festivalului nu s-a încărcat:", e));
+    const relift = () => {
+      for (const l of lifted) {
+        let o: THREE.Object3D | null = l.obj;
+        while (o && o !== scene) o = o.parent;
+        if (!o) { lifted.delete(l); continue; } // its layer was removed
+        l.obj.position.y = l.h + roofAt(l.x, l.y);
+      }
+    };
 
     // Pulsing objects (selection ring, user ring): scale = 1 + amp * sin(speed * t)
     const pulses = new Set<{ obj: THREE.Object3D; amp: number; speed: number }>();
@@ -579,12 +526,15 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     renderer.setAnimationLoop((now) => {
       timer.update(now);
       const t = timer.getElapsed();
-      planet.rotation.y = t * 0.08;
-      planet.position.y = 380 + Math.sin(t * 0.6) * 12;
-      glow.position.y = planet.position.y;
+      festival?.update(t);
       for (const p of pulses) { const k = 1 + p.amp * Math.sin(p.speed * now); p.obj.scale.set(k, k, k); }
 
-      if (flight) {
+      if (intro) {
+        const k = easeInOutCubic(Math.min(1, Math.max(0, (performance.now() - intro.t0 - INTRO_HOLD_MS) / INTRO_MOVE_MS)));
+        camera.position.lerpVectors(intro.p0, intro.p1, k);
+        camera.quaternion.slerpQuaternions(intro.q0, intro.q1, k);
+        if (k >= 1) endIntro();
+      } else if (flight) {
         const k = easeInOutCubic(Math.min(1, (performance.now() - flight.t0) / FLIGHT_MS));
         const { d0, d1 } = flight;
         setView({
@@ -595,7 +545,16 @@ export default function Map3D({ card, user, className, active: activeProp, selec
         });
         if (k >= 1) flight = null;
       }
-      controls.update();
+      if (!intro) controls.update();
+
+      // Near plane follows the zoom: fine depth up close, no flicker on the ground from far away.
+      const near = Math.min(40, Math.max(1, camera.position.distanceTo(controls.target) * 0.02));
+      if (Math.abs(near - camera.near) > camera.near * 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
+      if (lighting) {
+        lighting.update?.(camera, t);
+        bg.copy(lighting.sky);
+        fog.color.copy(lighting.sky);
+      }
 
       const w = el.clientWidth, h = el.clientHeight;
       const wantY = selectedWorld && w < 700 ? 0.12 : 0;
@@ -656,8 +615,12 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     };
 
     s3d.current = {
-      scene, track, makePin, pinLabel, view, flyTo, home, setLight, pulses, fitDist, camera, dom: renderer.domElement, procedural,
-      tintMap: (color) => { (mapPlane.material as THREE.MeshLambertMaterial).color.set(color ?? "#ffffff"); },
+      scene, track, makePin, pinLabel, view, setLight, pulses, fitDist, camera, dom: renderer.domElement,
+      flyTo: (to) => { steered = true; endIntro(); flyTo(to); },
+      home: () => { steered = true; endIntro(); home(); },
+      place, frontView: (x, y) => frontView(x, y),
+      showModels: (on) => { showModels = on; applyModels(); relift(); },
+      tintMap: (color) => { tint.visible = color != null; if (color != null) (tint.material as THREE.MeshBasicMaterial).color.set(color); },
       setSelectedWorld: (p) => { selectedWorld = p; },
     };
     setReady((n) => n + 1);
@@ -672,7 +635,8 @@ export default function Map3D({ card, user, className, active: activeProp, selec
       renderer.domElement.removeEventListener("pointerleave", onLeave);
       renderer.setAnimationLoop(null);
       controls.dispose();
-      scene.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); });
+      lighting?.dispose();
+      festival?.dispose();
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
       renderer.domElement.remove();
@@ -687,7 +651,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
 
   // ---------- overlay from another feature (CCTV planner) ----------
   useEffect(() => {
-    if (s3d.current) s3d.current.procedural.visible = showProcedural !== false;
+    s3d.current?.showModels(showProcedural !== false);
   }, [showProcedural, ready]);
   useEffect(() => {
     const a = s3d.current;
@@ -703,7 +667,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     card.pois.forEach((p, i) => {
       layer.add(a.makePin(p.x, p.y, i === 0 ? "#ec1c8c" : "#b02ad1", a.pinLabel(p), i === 0));
       const tag = nameTag(p.name, i === 0 ? "target" : "suggestion", "#b02ad1");
-      tag.position.copy(toWorld(p.x, p.y, i === 0 ? 100 : 68));
+      a.place(tag, p.x, p.y, i === 0 ? 100 : 68);
       layer.add(tag);
     });
     const raw = card.route?.points ?? (card.user && card.pois[0] ? [[card.user.x, card.user.y], [card.pois[0].x, card.pois[0].y]] as [number, number][] : null);
@@ -788,16 +752,17 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     ring.position.copy(at).setY(2.2);
     const pin = a.makePin(selected.x, selected.y, "#ec1c8c", a.pinLabel(selected), true);
     const tag = nameTag(selected.name, "target", "#ec1c8c");
-    tag.position.copy(toWorld(selected.x, selected.y, 100));
+    a.place(tag, selected.x, selected.y, 100);
     g.add(ring, pin, tag);
     a.scene.add(g);
     const pulse = { obj: ring, amp: 0.07, speed: 0.004 }; // official selection ring: 1 + 0.07 sin(0.004 t)
     a.pulses.add(pulse);
     a.setSelectedWorld(at);
-    // Face the place from the resort's centre side (the official map turns to the building's front).
+    // Like the official map: turn to the building's front; with no building there, look from the resort's centre side.
     const toCentre = toWorld(2530, 1100).sub(at).setY(0);
-    const theta = toCentre.lengthSq() > 1 ? Math.atan2(toCentre.x, toCentre.z) : a.view().theta;
-    a.flyTo({ target: at, dist: 480, theta, phi: phiFromPitch(0.92) });
+    const front = a.frontView(selected.x, selected.y);
+    const theta = front?.theta ?? (toCentre.lengthSq() > 1 ? Math.atan2(toCentre.x, toCentre.z) : a.view().theta);
+    a.flyTo({ target: at, dist: front?.dist ?? 480, theta, phi: phiFromPitch(0.92) });
     return () => {
       a.pulses.delete(pulse);
       a.scene.remove(g);

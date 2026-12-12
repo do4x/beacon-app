@@ -1,0 +1,3756 @@
+{
+ "sursa": "https://nibiru.net/harta — widgetul 3D oficial (siglele sunt incluse în codul public al paginii)",
+ "atribuire": "Siglele sunt mărci ale deținătorilor lor; reproduse așa cum apar pe harta oficială NIBIRU.",
+ "extras_la": "2026-12-12",
+ "nota": [
+  "cladiri[id] = sigla unei clădiri (sau a unui etaj suprapus: vezi etaj_al). fisier e relativ la acest folder; w, h = pixeli.",
+  "branduri = toate brandurile din popup-ul oficial al clădirii, când sunt mai multe.",
+  "semne = unde atârnă harta oficială sigla pe clădire: centru [est, nord, înălțime] în metrii locali ai hărții oficiale (aceiași ca în data/cameras/official-map.json), latime_m / inaltime_m ale panoului (pătrat, vertical), normala [est, nord] = direcția în care privește panoul. brand_vechi = harta oficială mai are pe acel panou sigla unui brand care nu mai e în popup-ul clădirii; aici panoul arată sigla actuală.",
+  "sursa: lipsă = din tabelele hărții oficiale; \"nume\" = potrivit după numele oficial (harta oficială nu desenează o siglă acolo).",
+  "branduri[nume].sursa: \"date\" = imaginea originală din hartă; \"redesenat\" = harta o desenează din cod, refăcută ca SVG.",
+  "recuzita = totemuri și alte obiecte, potrivite după nume."
+ ],
+ "cladiri": {
+  "nib-002": {
+   "fisier": "hype-play.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Hype Play",
+   "nume": "Hype Play",
+   "semne": [
+    {
+     "brand": "Hype Play",
+     "fisier": "hype-play.jpg",
+     "centru": [
+      21.85,
+      -146.592,
+      6.72
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.913,
+      0.409
+     ]
+    }
+   ]
+  },
+  "nib-004": {
+   "fisier": "mina-square.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Mina Square",
+   "nume": "Mina Square",
+   "semne": [
+    {
+     "brand": "Mina Square",
+     "fisier": "mina-square.jpg",
+     "centru": [
+      47.72,
+      -45.716,
+      7
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.94,
+      -0.342
+     ]
+    }
+   ]
+  },
+  "nib-011": {
+   "fisier": "house-of-glo.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "House of Glo",
+   "nume": "House of Glo",
+   "semne": [
+    {
+     "brand": "House of Glo",
+     "fisier": "house-of-glo.jpg",
+     "centru": [
+      -89.678,
+      -79.172,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.94,
+      -0.342
+     ]
+    }
+   ]
+  },
+  "nib-016": {
+   "fisier": "made-by-society.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Made by Society",
+   "nume": "Made by Society",
+   "semne": [
+    {
+     "brand": "Made by Society",
+     "fisier": "made-by-society.jpg",
+     "centru": [
+      103.786,
+      -81.262,
+      3.84
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.94,
+      -0.342
+     ]
+    }
+   ]
+  },
+  "nib-026": {
+   "fisier": "krust.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Krust",
+   "nume": "Krust",
+   "semne": [
+    {
+     "brand": "Krust",
+     "fisier": "krust.jpg",
+     "centru": [
+      36.95,
+      -10.231,
+      3.2
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.347,
+      -0.938
+     ]
+    }
+   ]
+  },
+  "nib-027": {
+   "fisier": "ikaria.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Ikaria",
+   "nume": "Ikaria",
+   "semne": [
+    {
+     "brand": "Ikaria",
+     "fisier": "ikaria.jpg",
+     "centru": [
+      21.109,
+      -4.192,
+      3.2
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.445,
+      -0.896
+     ]
+    }
+   ]
+  },
+  "nib-029": {
+   "fisier": "5-to-go.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "5 to Go",
+   "nume": "5 to Go",
+   "semne": [
+    {
+     "brand": "5 to Go",
+     "fisier": "5-to-go.jpg",
+     "centru": [
+      -28.133,
+      18.542,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.939,
+      -0.345
+     ]
+    }
+   ]
+  },
+  "nib-030": {
+   "fisier": "signature-by-g.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Signature by G",
+   "nume": "Signature by G",
+   "semne": [
+    {
+     "brand": "Signature by G",
+     "fisier": "signature-by-g.jpg",
+     "centru": [
+      10.898,
+      17.782,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.333,
+      0.943
+     ]
+    }
+   ]
+  },
+  "nib-037": {
+   "fisier": "southside.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Southside",
+   "nume": "Southside",
+   "semne": [
+    {
+     "brand": "Southside",
+     "fisier": "southside.jpg",
+     "centru": [
+      22.664,
+      24.681,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.349,
+      -0.937
+     ]
+    }
+   ]
+  },
+  "nib-041": {
+   "fisier": "pizza-mafia.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Pizza Mafia",
+   "nume": "Pizza Mafia",
+   "semne": [
+    {
+     "brand": "Pizza Mafia",
+     "fisier": "pizza-mafia.jpg",
+     "centru": [
+      -43.902,
+      54.793,
+      3.84
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.342,
+      -0.94
+     ]
+    }
+   ]
+  },
+  "nib-059": {
+   "fisier": "kaf.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "KAF",
+   "nume": "KAF",
+   "semne": [
+    {
+     "brand": "KAF",
+     "fisier": "kaf.jpg",
+     "centru": [
+      -68.199,
+      107.93,
+      2.688
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.343,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-062": {
+   "fisier": "trenta-pizza.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Trenta Pizza",
+   "nume": "Trenta Pizza",
+   "semne": [
+    {
+     "brand": "Trenta Pizza",
+     "fisier": "trenta-pizza.jpg",
+     "centru": [
+      -2.279,
+      86.061,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.33,
+      0.944
+     ]
+    }
+   ]
+  },
+  "nib-074": {
+   "fisier": "splendid-chicken.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Splendid Chicken",
+   "nume": "Splendid Chicken",
+   "semne": [
+    {
+     "brand": "Splendid Chicken",
+     "fisier": "splendid-chicken.jpg",
+     "centru": [
+      20.694,
+      108.887,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.343,
+      -0.939
+     ]
+    }
+   ]
+  },
+  "nib-075": {
+   "fisier": "the-fool.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "The Fool",
+   "nume": "The Fool",
+   "semne": [
+    {
+     "brand": "The Fool",
+     "fisier": "the-fool.jpg",
+     "centru": [
+      28.271,
+      -79.361,
+      2.24
+     ],
+     "latime_m": 1.216,
+     "inaltime_m": 1.216,
+     "normala": [
+      -0.942,
+      0.337
+     ]
+    }
+   ]
+  },
+  "nib-079": {
+   "fisier": "noriel.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Noriel",
+   "nume": "Noriel",
+   "semne": [
+    {
+     "brand": "Noriel",
+     "fisier": "noriel.jpg",
+     "centru": [
+      136.886,
+      -103.007,
+      2.24
+     ],
+     "latime_m": 1.216,
+     "inaltime_m": 1.216,
+     "normala": [
+      -0.935,
+      0.355
+     ]
+    }
+   ]
+  },
+  "nib-080": {
+   "fisier": "dooz.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Dooz",
+   "nume": "Dooz",
+   "semne": [
+    {
+     "brand": "Dooz",
+     "fisier": "dooz.jpg",
+     "centru": [
+      92.953,
+      -74.181,
+      1.088
+     ],
+     "latime_m": 1.216,
+     "inaltime_m": 1.216,
+     "normala": [
+      -0.94,
+      0.342
+     ]
+    }
+   ]
+  },
+  "nib-085": {
+   "fisier": "japanos.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Japanos",
+   "nume": "Japanos",
+   "semne": [
+    {
+     "brand": "Japanos",
+     "fisier": "japanos.jpg",
+     "centru": [
+      -26.471,
+      13.718,
+      2.24
+     ],
+     "latime_m": 1.216,
+     "inaltime_m": 1.216,
+     "normala": [
+      -0.345,
+      -0.939
+     ]
+    }
+   ]
+  },
+  "nib-122": {
+   "fisier": "domeniile-mitroi.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Domeniile Mitroi",
+   "nume": "Domeniile Mitroi",
+   "semne": [
+    {
+     "brand": "Domeniile Mitroi",
+     "fisier": "domeniile-mitroi.jpg",
+     "centru": [
+      -65.953,
+      139.912,
+      2.24
+     ],
+     "latime_m": 1.216,
+     "inaltime_m": 1.216,
+     "normala": [
+      -0.343,
+      -0.939
+     ]
+    }
+   ]
+  },
+  "nib-140": {
+   "fisier": "energy-games-roller-rink.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Energy Games Roller Rink",
+   "nume": "Energy Games Roller Rink",
+   "semne": [
+    {
+     "brand": "Energy Games Roller Rink",
+     "fisier": "energy-games-roller-rink.jpg",
+     "centru": [
+      -217.917,
+      106.354,
+      2.8
+     ],
+     "latime_m": 1.52,
+     "inaltime_m": 1.52,
+     "normala": [
+      0.342,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-141": {
+   "fisier": "velo.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Velo",
+   "nume": "Velo",
+   "semne": [
+    {
+     "brand": "Velo",
+     "fisier": "velo.jpg",
+     "centru": [
+      -100.519,
+      94.424,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.766,
+      -0.643
+     ]
+    }
+   ]
+  },
+  "nib-142": {
+   "fisier": "ursus-cooler.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Ursus Cooler",
+   "nume": "Ursus Cooler",
+   "semne": [
+    {
+     "brand": "Ursus Cooler",
+     "fisier": "ursus-cooler.jpg",
+     "centru": [
+      -79.408,
+      113.386,
+      1.8
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.331,
+      0.944
+     ]
+    }
+   ]
+  },
+  "nib-143": {
+   "fisier": "head-shoulders-old-spice.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Head&Shoulders + Old Spice",
+   "nume": "Head&Shoulders + Old Spice",
+   "semne": [
+    {
+     "brand": "Head&Shoulders + Old Spice",
+     "fisier": "head-shoulders-old-spice.jpg",
+     "centru": [
+      -88.045,
+      88.341,
+      1.8
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.774,
+      -0.634
+     ]
+    }
+   ]
+  },
+  "nib-148": {
+   "fisier": "bt.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "BT",
+   "nume": "BT",
+   "semne": [
+    {
+     "brand": "BT",
+     "fisier": "bt.jpg",
+     "centru": [
+      -163.372,
+      67.962,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.339,
+      -0.941
+     ]
+    }
+   ]
+  },
+  "nib-152": {
+   "fisier": "ursus-remix.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Ursus Remix",
+   "nume": "Ursus Remix",
+   "semne": [
+    {
+     "brand": "Ursus Remix",
+     "fisier": "ursus-remix.jpg",
+     "centru": [
+      149.338,
+      -73.608,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.935,
+      0.354
+     ]
+    }
+   ]
+  },
+  "nib-158": {
+   "fisier": "alibaba.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Alibaba",
+   "nume": "Alibaba",
+   "semne": [
+    {
+     "brand": "Alibaba",
+     "fisier": "alibaba.jpg",
+     "centru": [
+      -118.454,
+      182.465,
+      1.224
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.324,
+      -0.946
+     ]
+    }
+   ]
+  },
+  "nib-161": {
+   "fisier": "safir-popcorn.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Safir Popcorn",
+   "nume": "Galactic Popcorn",
+   "semne": [
+    {
+     "brand": "Safir Popcorn",
+     "fisier": "safir-popcorn.jpg",
+     "centru": [
+      -113.169,
+      157.469,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.331,
+      0.944
+     ]
+    }
+   ]
+  },
+  "nib-163": {
+   "fisier": "plescavita.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Plescavita",
+   "nume": "Republica Pljeskavica",
+   "semne": [
+    {
+     "brand": "Plescavita",
+     "fisier": "plescavita.jpg",
+     "centru": [
+      -190.374,
+      183.073,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.944,
+      0.33
+     ]
+    }
+   ]
+  },
+  "nib-164": {
+   "fisier": "cartofisserie.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Cartofisserie",
+   "nume": "Cartofisserie",
+   "semne": [
+    {
+     "brand": "Cartofisserie",
+     "fisier": "cartofisserie.jpg",
+     "centru": [
+      -197.436,
+      185.883,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.321,
+      -0.947
+     ]
+    }
+   ]
+  },
+  "nib-166": {
+   "fisier": "pizza-burger-mafia.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Pizza-Burger Mafia",
+   "nume": "BBQ Mafia",
+   "semne": [
+    {
+     "brand": "Pizza-Burger Mafia",
+     "fisier": "pizza-burger-mafia.jpg",
+     "centru": [
+      -206.755,
+      171.868,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.936,
+      -0.352
+     ]
+    }
+   ]
+  },
+  "nib-179": {
+   "fisier": "pizza-vibe.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Pizza Vibe",
+   "nume": "Pizza Vibe",
+   "semne": [
+    {
+     "brand": "Pizza Vibe",
+     "fisier": "pizza-vibe.jpg",
+     "centru": [
+      -40.792,
+      130.692,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.349,
+      -0.937
+     ]
+    }
+   ]
+  },
+  "nib-180": {
+   "fisier": "nikos.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Nikos",
+   "nume": "Nikos",
+   "semne": [
+    {
+     "brand": "Nikos",
+     "fisier": "nikos.jpg",
+     "centru": [
+      -28.76,
+      126.34,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.348,
+      -0.937
+     ]
+    }
+   ]
+  },
+  "nib-181": {
+   "fisier": "burgr-factory.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Burgr Factory",
+   "nume": "Burgr Factory",
+   "semne": [
+    {
+     "brand": "Burgr Factory",
+     "fisier": "burgr-factory.jpg",
+     "centru": [
+      -16.692,
+      121.663,
+      1.224
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.353,
+      -0.936
+     ]
+    }
+   ]
+  },
+  "nib-182": {
+   "fisier": "august-rumenit.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "August Rumenit",
+   "nume": "August Rumenit",
+   "semne": [
+    {
+     "brand": "August Rumenit",
+     "fisier": "august-rumenit.jpg",
+     "centru": [
+      9.293,
+      113.837,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.345,
+      -0.939
+     ]
+    }
+   ]
+  },
+  "nib-183": {
+   "fisier": "cartofisserie.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Cartofisserie",
+   "nume": "Cartofisserie",
+   "semne": [
+    {
+     "brand": "Cartofisserie",
+     "fisier": "cartofisserie.jpg",
+     "centru": [
+      31.888,
+      107.627,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.352,
+      -0.936
+     ]
+    }
+   ]
+  },
+  "nib-184": {
+   "fisier": "la-mici.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "La Mici",
+   "nume": "La Mici",
+   "semne": [
+    {
+     "brand": "La Mici",
+     "fisier": "la-mici.jpg",
+     "centru": [
+      45.938,
+      98.92,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.342,
+      -0.94
+     ]
+    }
+   ]
+  },
+  "nib-185": {
+   "fisier": "treevi-bao-house.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Treevi-Bao House",
+   "nume": "Treevi/Bao House",
+   "semne": [
+    {
+     "brand": "Treevi-Bao House",
+     "fisier": "treevi-bao-house.jpg",
+     "centru": [
+      61.373,
+      93.043,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.352,
+      -0.936
+     ]
+    }
+   ]
+  },
+  "nib-186": {
+   "fisier": "the-food-story.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "The Food Story",
+   "nume": "The Food Story",
+   "semne": [
+    {
+     "brand": "The Food Story",
+     "fisier": "the-food-story.jpg",
+     "centru": [
+      75.456,
+      87.98,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.333,
+      -0.943
+     ]
+    }
+   ]
+  },
+  "nib-187": {
+   "fisier": "sea-you-noodles.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Sea You Noodles",
+   "nume": "Sea You Noodles",
+   "semne": [
+    {
+     "brand": "Sea You Noodles",
+     "fisier": "sea-you-noodles.jpg",
+     "centru": [
+      87.062,
+      83.53,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.339,
+      -0.941
+     ]
+    }
+   ]
+  },
+  "nib-191": {
+   "fisier": "red-bull.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Red Bull",
+   "nume": "Red Bull",
+   "semne": [
+    {
+     "brand": "Red Bull",
+     "fisier": "red-bull.jpg",
+     "centru": [
+      -69.354,
+      -37.072,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.94,
+      -0.341
+     ]
+    }
+   ]
+  },
+  "nib-192": {
+   "fisier": "stayfit.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "StayFit",
+   "nume": "StayFit",
+   "semne": [
+    {
+     "brand": "StayFit",
+     "fisier": "stayfit.jpg",
+     "centru": [
+      -60.312,
+      -10.446,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.946,
+      -0.323
+     ]
+    }
+   ]
+  },
+  "nib-193": {
+   "fisier": "jagermeister.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Jagermeister",
+   "nume": "Jagermeister",
+   "semne": [
+    {
+     "brand": "Jagermeister",
+     "fisier": "jagermeister.jpg",
+     "centru": [
+      -52.585,
+      0.983,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.94,
+      -0.342
+     ]
+    }
+   ]
+  },
+  "nib-194": {
+   "fisier": "tuborg.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Tuborg",
+   "nume": "Tuborg",
+   "semne": [
+    {
+     "brand": "Tuborg",
+     "fisier": "tuborg.jpg",
+     "centru": [
+      -78.207,
+      4.85,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.943,
+      0.332
+     ]
+    }
+   ]
+  },
+  "nib-211": {
+   "fisier": "book-zone-cafenea.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Book Zone + Cafenea",
+   "nume": "Book Zone",
+   "semne": [
+    {
+     "brand": "Book Zone + Cafenea",
+     "fisier": "book-zone-cafenea.jpg",
+     "centru": [
+      -12.809,
+      77.511,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.938,
+      0.345
+     ]
+    }
+   ]
+  },
+  "nib-212": {
+   "fisier": "shaormeria-baneasa.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Shaormeria Baneasa",
+   "nume": "Shaormeria Baneasa",
+   "semne": [
+    {
+     "brand": "Shaormeria Baneasa",
+     "fisier": "shaormeria-baneasa.jpg",
+     "centru": [
+      14.365,
+      79.893,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.335,
+      0.942
+     ]
+    }
+   ]
+  },
+  "nib-213": {
+   "fisier": "ursus-beer-station.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Ursus Beer Station",
+   "nume": "Ursus Beer Station",
+   "semne": [
+    {
+     "brand": "Ursus Beer Station",
+     "fisier": "ursus-beer-station.jpg",
+     "centru": [
+      99.008,
+      -67.25,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.341,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-219": {
+   "fisier": "american-ice-cream.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "American Ice Cream",
+   "nume": "American Ice Cream",
+   "semne": [
+    {
+     "brand": "American Ice Cream",
+     "fisier": "american-ice-cream.jpg",
+     "centru": [
+      -105.322,
+      121.755,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.342,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-220": {
+   "fisier": "eat-here-donuts.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Eat Here Donuts",
+   "nume": "Eat Here Donuts",
+   "semne": [
+    {
+     "brand": "Eat Here Donuts",
+     "fisier": "eat-here-donuts.jpg",
+     "centru": [
+      -99.966,
+      119.74,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.341,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-221": {
+   "fisier": "famous-waffles.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Famous Waffles",
+   "nume": "Famous Waffles",
+   "semne": [
+    {
+     "brand": "Famous Waffles",
+     "fisier": "famous-waffles.jpg",
+     "centru": [
+      -94.761,
+      117.731,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.347,
+      0.938
+     ]
+    }
+   ]
+  },
+  "nib-222": {
+   "fisier": "dominos.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Domino's",
+   "nume": "Domino's",
+   "semne": [
+    {
+     "brand": "Domino's",
+     "fisier": "dominos.jpg",
+     "centru": [
+      -39.716,
+      97.88,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.352,
+      0.936
+     ]
+    }
+   ]
+  },
+  "nib-224": {
+   "fisier": "porc.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "PORC",
+   "nume": "PORC",
+   "semne": [
+    {
+     "brand": "PORC",
+     "fisier": "porc.jpg",
+     "centru": [
+      -27.789,
+      93.293,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.353,
+      0.936
+     ]
+    }
+   ]
+  },
+  "nib-226": {
+   "fisier": "gold-baklava.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Gold Baklava",
+   "nume": "Gold Baklava",
+   "semne": [
+    {
+     "brand": "Gold Baklava",
+     "fisier": "gold-baklava.jpg",
+     "centru": [
+      -21.153,
+      10.931,
+      3.2
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.35,
+      -0.937
+     ]
+    }
+   ]
+  },
+  "nib-227": {
+   "fisier": "sombrero.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Sombrero",
+   "nume": "Sombrero",
+   "semne": [
+    {
+     "brand": "Sombrero",
+     "fisier": "sombrero.jpg",
+     "centru": [
+      -15.742,
+      8.766,
+      3.2
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.335,
+      -0.942
+     ]
+    }
+   ]
+  },
+  "nib-228": {
+   "fisier": "yrw.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "YRW",
+   "nume": "YRW",
+   "semne": [
+    {
+     "brand": "YRW",
+     "fisier": "yrw.jpg",
+     "centru": [
+      -20.755,
+      29.466,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.361,
+      0.933
+     ]
+    }
+   ]
+  },
+  "nib-229": {
+   "fisier": "ice-concept.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "ICE Concept",
+   "nume": "ICE Concept",
+   "semne": [
+    {
+     "brand": "ICE Concept",
+     "fisier": "ice-concept.jpg",
+     "centru": [
+      -16.604,
+      24.756,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.343,
+      0.939
+     ]
+    }
+   ]
+  },
+  "nib-230": {
+   "fisier": "eau-dubai.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Eau Dubai",
+   "nume": "Eau Dubai",
+   "semne": [
+    {
+     "brand": "Eau Dubai",
+     "fisier": "eau-dubai.jpg",
+     "centru": [
+      -0.724,
+      21.962,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.328,
+      0.945
+     ]
+    }
+   ]
+  },
+  "nib-231": {
+   "fisier": "flash-art.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Flash Art",
+   "nume": "Flash Art",
+   "semne": [
+    {
+     "brand": "Flash Art",
+     "fisier": "flash-art.jpg",
+     "centru": [
+      1.948,
+      21.019,
+      2.52
+     ],
+     "latime_m": 1.216,
+     "inaltime_m": 1.216,
+     "normala": [
+      0.366,
+      0.93
+     ]
+    }
+   ]
+  },
+  "nib-232": {
+   "fisier": "secret-fashion-society.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Secret Fashion Society",
+   "nume": "Secret Fashion Society",
+   "semne": [
+    {
+     "brand": "Secret Fashion Society",
+     "fisier": "secret-fashion-society.jpg",
+     "centru": [
+      5.754,
+      19.591,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.33,
+      0.944
+     ]
+    }
+   ]
+  },
+  "nib-233": {
+   "fisier": "modish.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Modish",
+   "nume": "Modish",
+   "semne": [
+    {
+     "brand": "Modish",
+     "fisier": "modish.jpg",
+     "centru": [
+      20.294,
+      14.665,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.366,
+      0.931
+     ]
+    }
+   ]
+  },
+  "nib-235": {
+   "fisier": "domeniile-ostrov.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Domeniile Ostrov",
+   "nume": "Domeniile Ostrov",
+   "semne": [
+    {
+     "brand": "Domeniile Ostrov",
+     "fisier": "domeniile-ostrov.jpg",
+     "centru": [
+      -10.301,
+      25.534,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.342,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-236": {
+   "fisier": "lainer.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Lainer",
+   "nume": "Lainer",
+   "semne": [
+    {
+     "brand": "Lainer",
+     "fisier": "lainer.jpg",
+     "centru": [
+      23.094,
+      13.67,
+      2.52
+     ],
+     "latime_m": 1.309,
+     "inaltime_m": 1.309,
+     "normala": [
+      0.34,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-237": {
+   "fisier": "fda.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "FDA",
+   "nume": "FDA",
+   "semne": [
+    {
+     "brand": "FDA",
+     "fisier": "fda.jpg",
+     "centru": [
+      25.77,
+      12.736,
+      2.52
+     ],
+     "latime_m": 1.299,
+     "inaltime_m": 1.299,
+     "normala": [
+      0.335,
+      0.942
+     ]
+    }
+   ]
+  },
+  "nib-240": {
+   "fisier": "codite-afro-by-nazra.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Codite Afro by Nazra",
+   "nume": "Codite Afro by Nazra",
+   "semne": [
+    {
+     "brand": "Codite Afro by Nazra",
+     "fisier": "codite-afro-by-nazra.jpg",
+     "centru": [
+      44.571,
+      6.225,
+      2.52
+     ],
+     "latime_m": 1.217,
+     "inaltime_m": 1.217,
+     "normala": [
+      0.345,
+      0.939
+     ]
+    }
+   ]
+  },
+  "nib-242": {
+   "fisier": "girl-code.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Girl Code",
+   "nume": "Girl Code",
+   "semne": [
+    {
+     "brand": "Girl Code",
+     "fisier": "girl-code.jpg",
+     "centru": [
+      55.095,
+      -1.116,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.936,
+      -0.353
+     ]
+    }
+   ]
+  },
+  "nib-243": {
+   "fisier": "hamza.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Hamza",
+   "nume": "Hamza",
+   "semne": [
+    {
+     "brand": "Hamza",
+     "fisier": "hamza.jpg",
+     "centru": [
+      56.029,
+      12.041,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.349,
+      -0.937
+     ]
+    }
+   ]
+  },
+  "nib-244": {
+   "fisier": "tanz-coffee.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Tanz Coffee",
+   "nume": "Tanz Coffee",
+   "semne": [
+    {
+     "brand": "Tanz Coffee",
+     "fisier": "tanz-coffee.jpg",
+     "centru": [
+      49.287,
+      14.455,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.34,
+      -0.941
+     ]
+    }
+   ]
+  },
+  "nib-246": {
+   "fisier": "kamalion.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Kamalion",
+   "nume": "Kamalion",
+   "semne": [
+    {
+     "brand": "Kamalion",
+     "fisier": "kamalion.jpg",
+     "centru": [
+      38.55,
+      18.197,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.319,
+      -0.948
+     ]
+    }
+   ]
+  },
+  "nib-249": {
+   "fisier": "grm.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "GRM",
+   "nume": "GRM",
+   "semne": [
+    {
+     "brand": "GRM",
+     "fisier": "grm.jpg",
+     "centru": [
+      16.014,
+      26.446,
+      2.52
+     ],
+     "latime_m": 1.332,
+     "inaltime_m": 1.332,
+     "normala": [
+      -0.361,
+      -0.932
+     ]
+    }
+   ]
+  },
+  "nib-251": {
+   "fisier": "burgerini.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Burgerini",
+   "nume": "Burgerini",
+   "semne": [
+    {
+     "brand": "Burgerini",
+     "fisier": "burgerini.jpg",
+     "centru": [
+      26.321,
+      50.105,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.341,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-252": {
+   "fisier": "dabo.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Dabo",
+   "nume": "Dabo",
+   "semne": [
+    {
+     "brand": "Dabo",
+     "fisier": "dabo.jpg",
+     "centru": [
+      31.711,
+      48.05,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.343,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-254": {
+   "fisier": "famous-waffles.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Famous Waffles",
+   "nume": "Famous Waffles",
+   "semne": [
+    {
+     "brand": "Famous Waffles",
+     "fisier": "famous-waffles.jpg",
+     "centru": [
+      69.676,
+      32.07,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.617,
+      -0.787
+     ]
+    }
+   ]
+  },
+  "nib-255": {
+   "fisier": "daiana-dines.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Daiana Dines",
+   "nume": "Daiana Dines",
+   "semne": [
+    {
+     "brand": "Daiana Dines",
+     "fisier": "daiana-dines.jpg",
+     "centru": [
+      67.93,
+      29.729,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.599,
+      -0.801
+     ]
+    }
+   ]
+  },
+  "nib-256": {
+   "fisier": "5-to-go.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "5 to Go",
+   "nume": "5 to Go",
+   "semne": [
+    {
+     "brand": "5 to Go",
+     "fisier": "5-to-go.jpg",
+     "centru": [
+      76.588,
+      34.325,
+      3.84
+     ],
+     "latime_m": 1.322,
+     "inaltime_m": 1.322,
+     "normala": [
+      0.593,
+      0.806
+     ]
+    }
+   ]
+  },
+  "nib-258": {
+   "fisier": "cannoleria.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Cannoleria",
+   "nume": "Cannoleria",
+   "semne": [
+    {
+     "brand": "Cannoleria",
+     "fisier": "cannoleria.jpg",
+     "centru": [
+      79.704,
+      31.521,
+      1.8
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.606,
+      0.796
+     ]
+    }
+   ]
+  },
+  "nib-260": {
+   "fisier": "neovista.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Neovista",
+   "nume": "Neovista",
+   "semne": [
+    {
+     "brand": "Neovista",
+     "fisier": "neovista.jpg",
+     "centru": [
+      72.476,
+      19.444,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.615,
+      -0.789
+     ]
+    }
+   ]
+  },
+  "nib-263": {
+   "fisier": "bulevard-doner.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Bulevard Doner",
+   "nume": "Bulevard Doner",
+   "semne": [
+    {
+     "brand": "Bulevard Doner",
+     "fisier": "bulevard-doner.jpg",
+     "centru": [
+      101.09,
+      12.938,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.912,
+      0.409
+     ]
+    }
+   ]
+  },
+  "nib-264": {
+   "fisier": "texas-bbq.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Texas BBQ",
+   "nume": "Texas BBQ",
+   "semne": [
+    {
+     "brand": "Texas BBQ",
+     "fisier": "texas-bbq.jpg",
+     "centru": [
+      105.893,
+      2.687,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.9,
+      0.436
+     ]
+    }
+   ]
+  },
+  "nib-265": {
+   "fisier": "american-ice-cream.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "American Ice Cream",
+   "nume": "American Ice Cream",
+   "semne": [
+    {
+     "brand": "American Ice Cream",
+     "fisier": "american-ice-cream.jpg",
+     "centru": [
+      105.701,
+      -3.811,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.899,
+      0.438
+     ]
+    }
+   ]
+  },
+  "nib-267": {
+   "fisier": "cocktail-bar-kiss-fm.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Cocktail bar + Kiss FM",
+   "nume": "Cocktail bar + Kiss FM",
+   "semne": [
+    {
+     "brand": "Cocktail bar + Kiss FM",
+     "fisier": "cocktail-bar-kiss-fm.jpg",
+     "centru": [
+      89.142,
+      -8.285,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.918,
+      -0.396
+     ]
+    }
+   ]
+  },
+  "nib-269": {
+   "fisier": "meat-inc.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Meat Inc",
+   "nume": "Meat Inc",
+   "semne": [
+    {
+     "brand": "Meat Inc",
+     "fisier": "meat-inc.jpg",
+     "centru": [
+      111.434,
+      -20.823,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.94,
+      -0.342
+     ]
+    }
+   ]
+  },
+  "nib-270": {
+   "fisier": "panadrino.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Panadrino",
+   "nume": "Panadrino",
+   "semne": [
+    {
+     "brand": "Panadrino",
+     "fisier": "panadrino.jpg",
+     "centru": [
+      109.428,
+      -26.31,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.942,
+      -0.334
+     ]
+    }
+   ]
+  },
+  "nib-271": {
+   "fisier": "vafe-obraznice.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Vafe Obraznice",
+   "nume": "Vafe Obraznice",
+   "semne": [
+    {
+     "brand": "Vafe Obraznice",
+     "fisier": "vafe-obraznice.jpg",
+     "centru": [
+      90.122,
+      -30.363,
+      3.84
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.942,
+      0.335
+     ]
+    }
+   ]
+  },
+  "nib-273": {
+   "fisier": "pick-up-coffee.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Pick Up Coffee",
+   "nume": "Pick Up Coffee",
+   "semne": [
+    {
+     "brand": "Pick Up Coffee",
+     "fisier": "pick-up-coffee.jpg",
+     "centru": [
+      88.013,
+      -36.065,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.937,
+      0.349
+     ]
+    }
+   ]
+  },
+  "nib-274": {
+   "fisier": "aryo-gaming.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Aryo Gaming",
+   "nume": "Aryo Gaming",
+   "branduri": [
+    "Aryo Gaming",
+    "No Name Lounge"
+   ],
+   "semne": [
+    {
+     "brand": "Aryo Gaming",
+     "fisier": "aryo-gaming.jpg",
+     "centru": [
+      96.772,
+      -41.5,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.364,
+      -0.931
+     ]
+    },
+    {
+     "brand": "No Name Lounge",
+     "fisier": "no-name-lounge.svg",
+     "centru": [
+      98.727,
+      -42.265,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.364,
+      -0.931
+     ]
+    }
+   ]
+  },
+  "nib-275": {
+   "fisier": "pokka.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Pokka",
+   "nume": "Pokka",
+   "semne": [
+    {
+     "brand": "Pokka",
+     "fisier": "pokka.jpg",
+     "centru": [
+      114.311,
+      -39.154,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.937,
+      -0.348
+     ]
+    }
+   ]
+  },
+  "nib-276": {
+   "fisier": "eat-here-donuts.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Eat Here Donuts",
+   "nume": "Eat Here Donuts",
+   "semne": [
+    {
+     "brand": "Eat Here Donuts",
+     "fisier": "eat-here-donuts.jpg",
+     "centru": [
+      112.169,
+      -44.329,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.933,
+      -0.359
+     ]
+    }
+   ]
+  },
+  "nib-277": {
+   "fisier": "kranz.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Kranz",
+   "nume": "Kranz",
+   "semne": [
+    {
+     "brand": "Kranz",
+     "fisier": "kranz.jpg",
+     "centru": [
+      97.336,
+      -52.449,
+      3.84
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.937,
+      0.349
+     ]
+    }
+   ]
+  },
+  "nib-278": {
+   "fisier": "buzz-over.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Buzz Over",
+   "nume": "Buzz Over",
+   "semne": [
+    {
+     "brand": "Buzz Over",
+     "fisier": "buzz-over.jpg",
+     "centru": [
+      93.364,
+      -54.22,
+      3.84
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.358,
+      0.934
+     ]
+    }
+   ]
+  },
+  "nib-279": {
+   "fisier": "ruby.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Ruby",
+   "nume": "Ruby",
+   "semne": [
+    {
+     "brand": "Ruby",
+     "fisier": "ruby.jpg",
+     "centru": [
+      91.327,
+      -59.571,
+      2.688
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.345,
+      -0.939
+     ]
+    }
+   ]
+  },
+  "nib-280": {
+   "fisier": "sound-waves.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Sound Waves",
+   "nume": "Sound Waves",
+   "semne": [
+    {
+     "brand": "Sound Waves",
+     "fisier": "sound-waves.jpg",
+     "centru": [
+      113.088,
+      -58.166,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.935,
+      -0.355
+     ]
+    }
+   ]
+  },
+  "nib-282": {
+   "fisier": "lotto.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Lotto",
+   "nume": "Lotto",
+   "semne": [
+    {
+     "brand": "Lotto",
+     "fisier": "lotto.jpg",
+     "centru": [
+      111.498,
+      -63.739,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.936,
+      -0.351
+     ]
+    }
+   ]
+  },
+  "nib-283": {
+   "fisier": "bogas.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Bogas",
+   "nume": "Bogas",
+   "semne": [
+    {
+     "brand": "Bogas",
+     "fisier": "bogas.jpg",
+     "centru": [
+      -68.058,
+      63.385,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.339,
+      -0.941
+     ]
+    }
+   ]
+  },
+  "nib-284": {
+   "fisier": "kfc.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "KFC",
+   "nume": "KFC",
+   "semne": [
+    {
+     "brand": "KFC",
+     "fisier": "kfc.jpg",
+     "centru": [
+      40.054,
+      38.675,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.348,
+      0.938
+     ]
+    }
+   ]
+  },
+  "nib-285": {
+   "fisier": "taco-bell.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Taco Bell",
+   "nume": "Taco Bell",
+   "semne": [
+    {
+     "brand": "Taco Bell",
+     "fisier": "taco-bell.jpg",
+     "centru": [
+      55.975,
+      32.897,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.344,
+      0.939
+     ]
+    }
+   ]
+  },
+  "nib-289": {
+   "fisier": "boutique-sweets.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Boutique Sweets",
+   "nume": "Boutique Sweets",
+   "semne": [
+    {
+     "brand": "Boutique Sweets",
+     "fisier": "boutique-sweets.jpg",
+     "centru": [
+      65.433,
+      -75.251,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.912,
+      -0.41
+     ]
+    }
+   ]
+  },
+  "nib-290": {
+   "fisier": "vitium-burgers.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Vitium Burgers",
+   "nume": "Vitium Burgers",
+   "semne": [
+    {
+     "brand": "Vitium Burgers",
+     "fisier": "vitium-burgers.jpg",
+     "centru": [
+      72.172,
+      -72.254,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.457,
+      0.89
+     ]
+    }
+   ]
+  },
+  "nib-291": {
+   "fisier": "la-balci.svg",
+   "w": 256,
+   "h": 256,
+   "brand": "La Bâlci",
+   "nume": "La Bâlci",
+   "semne": [
+    {
+     "brand": "La Bâlci",
+     "fisier": "la-balci.svg",
+     "centru": [
+      69.17,
+      -86.001,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.432,
+      -0.902
+     ],
+     "brand_vechi": "Seray Shaorma"
+    }
+   ]
+  },
+  "nib-299": {
+   "fisier": "mai.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "MAI",
+   "nume": "MAI",
+   "semne": [
+    {
+     "brand": "MAI",
+     "fisier": "mai.jpg",
+     "centru": [
+      96.797,
+      -204.911,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.974,
+      0.226
+     ]
+    }
+   ]
+  },
+  "nib-301": {
+   "fisier": "help-desk.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Help Desk",
+   "nume": "Help Desk",
+   "semne": [
+    {
+     "brand": "Help Desk",
+     "fisier": "help-desk.jpg",
+     "centru": [
+      159.356,
+      -49.972,
+      1.4
+     ],
+     "latime_m": 0.76,
+     "inaltime_m": 0.76,
+     "normala": [
+      -0.939,
+      0.345
+     ]
+    }
+   ]
+  },
+  "nib-303": {
+   "fisier": "mai.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "MAI",
+   "nume": "MAI",
+   "semne": [
+    {
+     "brand": "MAI",
+     "fisier": "mai.jpg",
+     "centru": [
+      -171.615,
+      180.689,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.326,
+      -0.945
+     ]
+    }
+   ]
+  },
+  "nib-304": {
+   "fisier": "red-bull.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Red Bull",
+   "nume": "B10 · Redbull",
+   "semne": [
+    {
+     "brand": "Red Bull",
+     "fisier": "red-bull.jpg",
+     "centru": [
+      -113.996,
+      118.299,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.334,
+      -0.943
+     ]
+    }
+   ]
+  },
+  "nib-309": {
+   "fisier": "essence.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Essence",
+   "nume": "Essence",
+   "semne": [
+    {
+     "brand": "Essence",
+     "fisier": "essence.jpg",
+     "centru": [
+      -156.721,
+      111.749,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.943,
+      0.331
+     ]
+    }
+   ]
+  },
+  "nib-310": {
+   "fisier": "emag.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Emag",
+   "nume": "Emag",
+   "semne": [
+    {
+     "brand": "Emag",
+     "fisier": "emag.jpg",
+     "centru": [
+      -148.851,
+      119.427,
+      1.8
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.943,
+      0.332
+     ]
+    }
+   ]
+  },
+  "nib-311": {
+   "fisier": "sprite.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Sprite",
+   "nume": "Sprite",
+   "semne": [
+    {
+     "brand": "Sprite",
+     "fisier": "sprite.jpg",
+     "centru": [
+      -134.794,
+      108.169,
+      1.8
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.938,
+      0.347
+     ]
+    }
+   ]
+  },
+  "nib-314": {
+   "fisier": "takis.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Takis",
+   "nume": "Takis",
+   "semne": [
+    {
+     "brand": "Takis",
+     "fisier": "takis.jpg",
+     "centru": [
+      -134.756,
+      80.191,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.358,
+      -0.934
+     ]
+    }
+   ]
+  },
+  "nib-315": {
+   "fisier": "asap-lidl.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "ASAP Lidl",
+   "nume": "ASAP Lidl",
+   "semne": [
+    {
+     "brand": "ASAP Lidl",
+     "fisier": "asap-lidl.jpg",
+     "centru": [
+      -123.364,
+      78.051,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      -0.323,
+      -0.947
+     ]
+    }
+   ]
+  },
+  "nib-316": {
+   "fisier": "bumbu.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Bumbu",
+   "nume": "Bumbu",
+   "semne": [
+    {
+     "brand": "Bumbu",
+     "fisier": "bumbu.jpg",
+     "centru": [
+      -109.397,
+      80.957,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.344,
+      0.939
+     ]
+    }
+   ]
+  },
+  "nib-317": {
+   "fisier": "oppo.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Oppo",
+   "nume": "Oppo",
+   "semne": [
+    {
+     "brand": "Oppo",
+     "fisier": "oppo.jpg",
+     "centru": [
+      -99.304,
+      74.525,
+      2.52
+     ],
+     "latime_m": 1.368,
+     "inaltime_m": 1.368,
+     "normala": [
+      0.344,
+      0.939
+     ]
+    }
+   ]
+  },
+  "nib-320": {
+   "fisier": "enterprise.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Enterprise",
+   "nume": "Enterprise",
+   "semne": [
+    {
+     "brand": "Enterprise",
+     "fisier": "enterprise.jpg",
+     "centru": [
+      -92.287,
+      194.464,
+      6.72
+     ],
+     "latime_m": 1.164,
+     "inaltime_m": 1.164,
+     "normala": [
+      0.303,
+      0.953
+     ]
+    }
+   ]
+  },
+  "nib-326": {
+   "fisier": "american-ice-cream.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "American Ice Cream",
+   "nume": "American Ice Cream",
+   "etaj_al": "nib-219",
+   "semne": [
+    {
+     "brand": "American Ice Cream",
+     "fisier": "american-ice-cream.jpg",
+     "centru": [
+      -106.431,
+      118.707,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.342,
+      -0.94
+     ]
+    }
+   ]
+  },
+  "nib-327": {
+   "fisier": "eat-here-donuts.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Eat Here Donuts",
+   "nume": "Eat Here Donuts",
+   "etaj_al": "nib-220",
+   "semne": [
+    {
+     "brand": "Eat Here Donuts",
+     "fisier": "eat-here-donuts.jpg",
+     "centru": [
+      -99.966,
+      119.74,
+      2.688
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.341,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-328": {
+   "fisier": "famous-waffles.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Famous Waffles",
+   "nume": "Famous Waffles",
+   "etaj_al": "nib-221",
+   "semne": [
+    {
+     "brand": "Famous Waffles",
+     "fisier": "famous-waffles.jpg",
+     "centru": [
+      -94.761,
+      117.731,
+      2.688
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.347,
+      0.938
+     ]
+    }
+   ]
+  },
+  "nib-329": {
+   "fisier": "bogas.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Bogas",
+   "nume": "Bogas",
+   "etaj_al": "nib-283",
+   "semne": [
+    {
+     "brand": "Bogas",
+     "fisier": "bogas.jpg",
+     "centru": [
+      -70.999,
+      70.426,
+      3.2
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.339,
+      0.941
+     ]
+    }
+   ]
+  },
+  "nib-330": {
+   "fisier": "bogas.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Bogas",
+   "nume": "Bogas",
+   "etaj_al": "nib-283",
+   "semne": [
+    {
+     "brand": "Bogas",
+     "fisier": "bogas.jpg",
+     "centru": [
+      -60.396,
+      60.188,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.94,
+      -0.34
+     ]
+    }
+   ]
+  },
+  "nib-331": {
+   "fisier": "porc.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "PORC",
+   "nume": "PORC",
+   "etaj_al": "nib-224",
+   "semne": [
+    {
+     "brand": "PORC",
+     "fisier": "porc.jpg",
+     "centru": [
+      -30.775,
+      85.385,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.354,
+      -0.935
+     ]
+    }
+   ]
+  },
+  "nib-332": {
+   "fisier": "pizza-vibe.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Pizza Vibe",
+   "nume": "Pizza Vibe",
+   "etaj_al": "nib-179",
+   "semne": [
+    {
+     "brand": "Pizza Vibe",
+     "fisier": "pizza-vibe.jpg",
+     "centru": [
+      -40.764,
+      130.767,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.349,
+      -0.937
+     ]
+    }
+   ]
+  },
+  "nib-333": {
+   "fisier": "book-zone-cafenea.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Book Zone + Cafenea",
+   "nume": "Book Zone",
+   "etaj_al": "nib-211",
+   "semne": [
+    {
+     "brand": "Book Zone + Cafenea",
+     "fisier": "book-zone-cafenea.jpg",
+     "centru": [
+      -4.233,
+      74.404,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.938,
+      -0.345
+     ]
+    }
+   ]
+  },
+  "nib-334": {
+   "fisier": "shaormeria-baneasa.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Shaormeria Baneasa",
+   "nume": "Shaormeria Baneasa",
+   "etaj_al": "nib-212",
+   "semne": [
+    {
+     "brand": "Shaormeria Baneasa",
+     "fisier": "shaormeria-baneasa.jpg",
+     "centru": [
+      8.363,
+      75.682,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.342,
+      -0.94
+     ]
+    }
+   ]
+  },
+  "nib-335": {
+   "fisier": "burgerini.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Burgerini",
+   "nume": "Burgerini",
+   "etaj_al": "nib-251",
+   "semne": [
+    {
+     "brand": "Burgerini",
+     "fisier": "burgerini.jpg",
+     "centru": [
+      24.292,
+      44.607,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.347,
+      -0.938
+     ]
+    }
+   ]
+  },
+  "nib-336": {
+   "fisier": "dabo.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Dabo",
+   "nume": "Dabo",
+   "etaj_al": "nib-252",
+   "semne": [
+    {
+     "brand": "Dabo",
+     "fisier": "dabo.jpg",
+     "centru": [
+      31.651,
+      47.885,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.343,
+      0.94
+     ]
+    }
+   ]
+  },
+  "nib-337": {
+   "fisier": "tanz-coffee.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Tanz Coffee",
+   "nume": "Tanz Coffee",
+   "etaj_al": "nib-244",
+   "semne": [
+    {
+     "brand": "Tanz Coffee",
+     "fisier": "tanz-coffee.jpg",
+     "centru": [
+      49.278,
+      14.432,
+      3.2
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.34,
+      -0.941
+     ]
+    }
+   ]
+  },
+  "nib-340": {
+   "fisier": "famous-waffles.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Famous Waffles",
+   "nume": "Famous Waffles",
+   "etaj_al": "nib-254",
+   "semne": [
+    {
+     "brand": "Famous Waffles",
+     "fisier": "famous-waffles.jpg",
+     "centru": [
+      71.364,
+      34.443,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.564,
+      -0.826
+     ]
+    }
+   ]
+  },
+  "nib-341": {
+   "fisier": "cannoleria.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Cannoleria",
+   "nume": "Cannoleria",
+   "etaj_al": "nib-258",
+   "semne": [
+    {
+     "brand": "Cannoleria",
+     "fisier": "cannoleria.jpg",
+     "centru": [
+      79.855,
+      31.719,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.606,
+      0.796
+     ]
+    }
+   ]
+  },
+  "nib-344": {
+   "fisier": "bulevard-doner.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Bulevard Doner",
+   "nume": "Bulevard Doner",
+   "etaj_al": "nib-263",
+   "semne": [
+    {
+     "brand": "Bulevard Doner",
+     "fisier": "bulevard-doner.jpg",
+     "centru": [
+      98.601,
+      11.494,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.909,
+      -0.417
+     ]
+    }
+   ]
+  },
+  "nib-345": {
+   "fisier": "pokka.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Pokka",
+   "nume": "Pokka",
+   "etaj_al": "nib-275",
+   "semne": [
+    {
+     "brand": "Pokka",
+     "fisier": "pokka.jpg",
+     "centru": [
+      111.449,
+      -38.089,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.919,
+      0.395
+     ]
+    }
+   ]
+  },
+  "nib-346": {
+   "fisier": "eat-here-donuts.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Eat Here Donuts",
+   "nume": "Eat Here Donuts",
+   "etaj_al": "nib-276",
+   "semne": [
+    {
+     "brand": "Eat Here Donuts",
+     "fisier": "eat-here-donuts.jpg",
+     "centru": [
+      109.341,
+      -43.261,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.933,
+      0.359
+     ]
+    }
+   ]
+  },
+  "nib-347": {
+   "fisier": "sound-waves.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Sound Waves",
+   "nume": "Sound Waves",
+   "etaj_al": "nib-280",
+   "semne": [
+    {
+     "brand": "Sound Waves",
+     "fisier": "sound-waves.jpg",
+     "centru": [
+      110.226,
+      -57.104,
+      4.48
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      -0.935,
+      0.355
+     ]
+    }
+   ]
+  },
+  "nib-349": {
+   "fisier": "vitium-burgers.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Vitium Burgers",
+   "nume": "Vitium Burgers",
+   "etaj_al": "nib-290",
+   "semne": [
+    {
+     "brand": "Vitium Burgers",
+     "fisier": "vitium-burgers.jpg",
+     "centru": [
+      76.989,
+      -73.036,
+      3.2
+     ],
+     "latime_m": 1.9,
+     "inaltime_m": 1.9,
+     "normala": [
+      0.893,
+      0.451
+     ]
+    }
+   ]
+  },
+  "nib-151": {
+   "fisier": "taco-bell.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Taco Bell",
+   "nume": "TacoBell",
+   "sursa": "nume"
+  },
+  "nib-153": {
+   "fisier": "red-bull.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Red Bull",
+   "nume": "RedBull",
+   "sursa": "nume"
+  }
+ },
+ "recuzita": {
+  "tot-emag": {
+   "fisier": "emag.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Emag",
+   "nume": "Totem eMAG",
+   "sursa": "nume"
+  },
+  "tot-hype": {
+   "fisier": "hype-play.jpg",
+   "w": 128,
+   "h": 128,
+   "brand": "Hype Play",
+   "nume": "Totem Hype Play",
+   "sursa": "nume"
+  }
+ },
+ "branduri": {
+  "5 to Go": {
+   "fisier": "5-to-go.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Alibaba": {
+   "fisier": "alibaba.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "American Ice Cream": {
+   "fisier": "american-ice-cream.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Aryo Gaming": {
+   "fisier": "aryo-gaming.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "ASAP Lidl": {
+   "fisier": "asap-lidl.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "August Rumenit": {
+   "fisier": "august-rumenit.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Bogas": {
+   "fisier": "bogas.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Book Zone + Cafenea": {
+   "fisier": "book-zone-cafenea.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Boutique Sweets": {
+   "fisier": "boutique-sweets.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "BT": {
+   "fisier": "bt.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Bulevard Doner": {
+   "fisier": "bulevard-doner.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Bumbu": {
+   "fisier": "bumbu.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Burgerini": {
+   "fisier": "burgerini.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Burgr Factory": {
+   "fisier": "burgr-factory.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Buzz Over": {
+   "fisier": "buzz-over.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Cannoleria": {
+   "fisier": "cannoleria.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Cartofisserie": {
+   "fisier": "cartofisserie.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Cocktail bar + Kiss FM": {
+   "fisier": "cocktail-bar-kiss-fm.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Codite Afro by Nazra": {
+   "fisier": "codite-afro-by-nazra.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Dabo": {
+   "fisier": "dabo.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Daiana Dines": {
+   "fisier": "daiana-dines.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Domeniile Mitroi": {
+   "fisier": "domeniile-mitroi.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Domeniile Ostrov": {
+   "fisier": "domeniile-ostrov.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Domino's": {
+   "fisier": "dominos.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Dooz": {
+   "fisier": "dooz.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Eat Here Donuts": {
+   "fisier": "eat-here-donuts.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Eau Dubai": {
+   "fisier": "eau-dubai.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Emag": {
+   "fisier": "emag.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Energy Games Roller Rink": {
+   "fisier": "energy-games-roller-rink.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Enterprise": {
+   "fisier": "enterprise.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Essence": {
+   "fisier": "essence.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Famous Waffles": {
+   "fisier": "famous-waffles.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "FDA": {
+   "fisier": "fda.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Flash Art": {
+   "fisier": "flash-art.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Girl Code": {
+   "fisier": "girl-code.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Gold Baklava": {
+   "fisier": "gold-baklava.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "GRM": {
+   "fisier": "grm.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Hamza": {
+   "fisier": "hamza.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Head&Shoulders + Old Spice": {
+   "fisier": "head-shoulders-old-spice.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Help Desk": {
+   "fisier": "help-desk.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "House of Glo": {
+   "fisier": "house-of-glo.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Hype Play": {
+   "fisier": "hype-play.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "ICE Concept": {
+   "fisier": "ice-concept.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Ikaria": {
+   "fisier": "ikaria.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Jagermeister": {
+   "fisier": "jagermeister.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Japanos": {
+   "fisier": "japanos.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "KAF": {
+   "fisier": "kaf.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Kamalion": {
+   "fisier": "kamalion.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "KFC": {
+   "fisier": "kfc.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Kranz": {
+   "fisier": "kranz.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Krust": {
+   "fisier": "krust.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "La Mici": {
+   "fisier": "la-mici.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Lainer": {
+   "fisier": "lainer.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Lotto": {
+   "fisier": "lotto.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Made by Society": {
+   "fisier": "made-by-society.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "MAI": {
+   "fisier": "mai.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Meat Inc": {
+   "fisier": "meat-inc.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Mina Square": {
+   "fisier": "mina-square.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Modish": {
+   "fisier": "modish.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Neovista": {
+   "fisier": "neovista.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Nikos": {
+   "fisier": "nikos.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Noriel": {
+   "fisier": "noriel.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Oppo": {
+   "fisier": "oppo.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Panadrino": {
+   "fisier": "panadrino.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Pick Up Coffee": {
+   "fisier": "pick-up-coffee.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Pizza Mafia": {
+   "fisier": "pizza-mafia.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Pizza Vibe": {
+   "fisier": "pizza-vibe.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Pizza-Burger Mafia": {
+   "fisier": "pizza-burger-mafia.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Plescavita": {
+   "fisier": "plescavita.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Pokka": {
+   "fisier": "pokka.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "PORC": {
+   "fisier": "porc.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Red Bull": {
+   "fisier": "red-bull.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Ruby": {
+   "fisier": "ruby.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Safir Popcorn": {
+   "fisier": "safir-popcorn.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Sea You Noodles": {
+   "fisier": "sea-you-noodles.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Secret Fashion Society": {
+   "fisier": "secret-fashion-society.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Seray Shaorma": {
+   "fisier": "seray-shaorma.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Shaormeria Baneasa": {
+   "fisier": "shaormeria-baneasa.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Signature by G": {
+   "fisier": "signature-by-g.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Sombrero": {
+   "fisier": "sombrero.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Sound Waves": {
+   "fisier": "sound-waves.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Southside": {
+   "fisier": "southside.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Splendid Chicken": {
+   "fisier": "splendid-chicken.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Sprite": {
+   "fisier": "sprite.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "StayFit": {
+   "fisier": "stayfit.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Taco Bell": {
+   "fisier": "taco-bell.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Takis": {
+   "fisier": "takis.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Tanz Coffee": {
+   "fisier": "tanz-coffee.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Texas BBQ": {
+   "fisier": "texas-bbq.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "The Food Story": {
+   "fisier": "the-food-story.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "The Fool": {
+   "fisier": "the-fool.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Treevi-Bao House": {
+   "fisier": "treevi-bao-house.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Trenta Pizza": {
+   "fisier": "trenta-pizza.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Tuborg": {
+   "fisier": "tuborg.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Ursus Beer Station": {
+   "fisier": "ursus-beer-station.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Ursus Cooler": {
+   "fisier": "ursus-cooler.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Ursus Remix": {
+   "fisier": "ursus-remix.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Vafe Obraznice": {
+   "fisier": "vafe-obraznice.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Velo": {
+   "fisier": "velo.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "Vitium Burgers": {
+   "fisier": "vitium-burgers.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "YRW": {
+   "fisier": "yrw.jpg",
+   "w": 128,
+   "h": 128,
+   "sursa": "date"
+  },
+  "No Name Lounge": {
+   "fisier": "no-name-lounge.svg",
+   "w": 256,
+   "h": 256,
+   "sursa": "redesenat"
+  },
+  "La Bâlci": {
+   "fisier": "la-balci.svg",
+   "w": 256,
+   "h": 256,
+   "sursa": "redesenat"
+  }
+ }
+}

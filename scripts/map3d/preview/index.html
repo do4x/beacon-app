@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <title>NIBIRU 3D: previzualizare</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #10131c; overflow: hidden; font: 12px/1.4 system-ui, sans-serif; color: #fff; }
+    canvas { display: block; }
+    #hud { position: fixed; left: 8px; bottom: 8px; max-width: 70vw; background: rgba(0, 0, 0, .55); padding: 5px 9px; border-radius: 6px; white-space: pre-wrap; }
+    #hud.err { background: rgba(160, 0, 0, .8); }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="hud">se încarcă…</div>
+  <script type="module" src="/scripts/map3d/preview/main.ts"></script>
+</body>
+</html>

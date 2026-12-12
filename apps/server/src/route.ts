@@ -12,11 +12,11 @@ function loadGrid(): WalkGrid | null {
   const bin = path.join(DATA_DIR, "walkgrid.bin");
   const meta = path.join(DATA_DIR, "walkgrid.json");
   if (!existsSync(bin) || !existsSync(meta)) {
-    console.warn("[route] data/walkgrid.bin missing (python scripts/build-walkgrid.py): using straight lines");
+    console.warn("[route] data/walkgrid.bin missing (node scripts/map3d/build-walkgrid.ts): using straight lines");
     return (grid = null);
   }
-  const m = JSON.parse(readFileSync(meta, "utf8")) as { cell: number; width: number; height: number };
-  grid = { ...m, data: new Uint8Array(readFileSync(bin)) };
+  const m = JSON.parse(readFileSync(meta, "utf8")) as { cell: number; width: number; height: number; x0?: number; y0?: number };
+  grid = { cell: m.cell, width: m.width, height: m.height, x0: m.x0 ?? 0, y0: m.y0 ?? 0, data: new Uint8Array(readFileSync(bin)) };
   return grid;
 }
 

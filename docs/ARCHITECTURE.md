@@ -91,9 +91,11 @@ geo-referenced (deliberate: 24 h, simulated positions). POI positions were estim
 corrected by editing `data/pois.json` (zones: `data/zones.json`) and re-running `npm run seed`.
 
 ### Walking routes
-`scripts/build-walkgrid.py` classifies the map image into a 4-px grid (`data/walkgrid.bin`, 603×340): beige alleys and
-grey plazas = walkway (cost 1), lawns = walkable but costly (cost 4), stalls / trees / water / labels = blocked. Only the
-largest connected region is kept, so endpoints never snap into isolated pockets; the rail crossing is forced open.
+`scripts/map3d/build-walkgrid.ts` builds a 6-px grid (`data/walkgrid.bin`, 784×560, origin −864, −1344 in image pixels)
+from the official map data: paths, plazas, terraces and concrete = walkway (cost 1), grass and sand = walkable but costly
+(cost 4), building footprints and ground outside any official surface = blocked. It covers the extended frame, so parking,
+the bus stop and the camping are reachable; the railway is crossed only where the official path crosses it. (The older
+`scripts/build-walkgrid.py` classified the illustration and is obsolete.)
 `packages/shared/route.ts` runs A* (octile heuristic, no corner cutting) and then line-of-sight smoothing, which takes
 2–11 ms per route. The server attaches the route to every map card, and all quoted distances are walking distances.
 

@@ -13,8 +13,9 @@ dataRouter.get("/zones", (_req, res) => void res.json(cache.zones));
 dataRouter.get("/events", (_req, res) => void res.json(cache.events)); // mock schedule (data/events.json)
 
 // Walking route between two image-pixel points: /api/route?from=x,y&to=x,y
+// (coordinates are negative north and west of the old map frame: parking, bus stop, camping)
 dataRouter.get("/route", (req, res) => {
-  const pt = z.string().regex(/^\d+(\.\d+)?,\d+(\.\d+)?$/).transform((s) => { const [x, y] = s.split(",").map(Number); return { x, y }; });
+  const pt = z.string().regex(/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/).transform((s) => { const [x, y] = s.split(",").map(Number); return { x, y }; });
   const q = z.object({ from: pt, to: pt }).parse(req.query);
   const r = walkingRoute(q.from, q.to);
   res.json(r ? { points: r.points.map(([x, y]) => [Math.round(x), Math.round(y)]), distance_m: Math.round(r.lengthPx * env.pxToM) } : null);

@@ -102,7 +102,7 @@ export function Staff() {
             </OpsMap>
           ) : (
             <Suspense fallback={<div className="grid h-full place-items-center text-white/60">Se încarcă 3D…</div>}>
-              {cams.plan ? <Map3D active={NO_FILTERS} overlay={cams.overlay} procedural={false} official={false} /> : <div className="grid h-full place-items-center text-white/60">Se încarcă planul de camere…</div>}
+              {cams.plan ? <Map3D active={NO_FILTERS} overlay={cams.overlay} intro={false} /> : <div className="grid h-full place-items-center text-white/60">Se încarcă planul de camere…</div>}
             </Suspense>
           )}
 

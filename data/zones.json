@@ -4,7 +4,7 @@
  {"id": "central-stage", "name": "Central Stage", "capacity_estimate": 6000,
   "polygon": [[2991, 488], [3487, 488], [3487, 784], [3132, 784], [2991, 725]]},
  {"id": "food-corner", "name": "Food Corner", "capacity_estimate": 3000,
-  "polygon": [[2488, 710], [3013, 710], [3147, 828], [3147, 1243], [2947, 1243], [2947, 1036], [2865, 1036], [2865, 925], [2488, 925]]},
+  "polygon": [[2488, 710], [3013, 710], [3147, 828], [3147, 1243], [3162, 1243], [3162, 1332], [2947, 1332], [2947, 1036], [2865, 1036], [2865, 925], [2488, 925]]},
  {"id": "fashion-street", "name": "Fashion Street", "capacity_estimate": 1500,
   "polygon": [[2488, 925], [2865, 925], [2865, 1036], [2488, 1036]]},
  {"id": "promenada-nord", "name": "Promenada Nord", "capacity_estimate": 2500,
@@ -22,5 +22,5 @@
  {"id": "promenada-est", "name": "Promenada Est (Str. Emil Costinescu)", "capacity_estimate": 2000,
   "polygon": [[3147, 784], [3487, 784], [3487, 1243], [3147, 1243]]},
  {"id": "parcare-autobuz", "name": "Parcare & Stația de autobuz", "capacity_estimate": 2000,
-  "polygon": [[0, 0], [1430, 0], [1430, 560], [0, 560]]}
+  "polygon": [[-720, -240], [150, -240], [150, -1320], [530, -1320], [530, -950], [1090, -950], [1090, -240], [1430, -240], [1430, 560], [-720, 560]]}
 ]

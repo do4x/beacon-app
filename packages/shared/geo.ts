@@ -3,8 +3,18 @@ import type { Zone } from "./types.ts";
 /** Official NIBIRU map 2026 (nibiru.net/harta, v2). Every coordinate in the app is a pixel on this image. */
 export const MAP_IMAGE = { url: "/map/nibiru-map-2026.webp", width: 3840, height: 2016 } as const;
 
-/** Default metres per pixel; the server can override via PX_TO_M. */
-export const DEFAULT_PX_TO_M = 0.338;
+/**
+ * "Satellite" map: the 3D scene seen from straight above (scripts/map3d/render-2d.ts), 1 image pixel = 1 map pixel, on
+ * the extended frame. Its top-left corner sits at (x0, y0) in the coordinates of MAP_IMAGE, so every existing
+ * coordinate (POIs, routes, camera grid) lands on the same place; x0 and y0 are negative (the frame grows north and west).
+ */
+export const MAP_SATELLITE = { url: "/map/nibiru-satelit-2026.webp", x0: -864, y0: -1344, width: 4704, height: 3360 } as const;
+
+/**
+ * Default metres per pixel; the server can override via PX_TO_M. It is 1 / 3.70804, the scale found when the official
+ * metric map was laid over the image (data/cameras/config.json → harta.px_pe_m), so distances match the real ones.
+ */
+export const DEFAULT_PX_TO_M = 0.2697;
 
 export function distancePx(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);

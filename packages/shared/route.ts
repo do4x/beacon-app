@@ -1,11 +1,16 @@
-// Walking routes on the map image. The walk grid (data/walkgrid.bin, built by scripts/build-walkgrid.py)
+// Walking routes on the map image. The walk grid (data/walkgrid.bin, built by scripts/map3d/build-walkgrid.ts)
 // has one byte per CELL×CELL block: 0 = blocked, 1 = walkway (preferred), 4 = lawn (walkable, costlier).
+// The grid may start outside the old map frame (parking, bus stop and camping lie north and west of it):
+// (x0, y0) is the image pixel of its top-left corner.
 // A* with an octile heuristic, then line-of-sight smoothing so routes look like paths, not staircases.
 
 export interface WalkGrid {
   cell: number;
   width: number;
   height: number;
+  /** Image pixel of the grid's top-left corner. Default 0, 0. */
+  x0?: number;
+  y0?: number;
   data: Uint8Array;
 }
 
@@ -95,8 +100,9 @@ function lineOfSight(g: WalkGrid, a: number, b: number, maxCost: number): boolea
 
 export function findRoute(g: WalkGrid, from: { x: number; y: number }, to: { x: number; y: number }): Route | null {
   const W = g.width;
-  const s = snap(g, Math.floor(from.x / g.cell), Math.floor(from.y / g.cell));
-  const t = snap(g, Math.floor(to.x / g.cell), Math.floor(to.y / g.cell));
+  const ox = g.x0 ?? 0, oy = g.y0 ?? 0;
+  const s = snap(g, Math.floor((from.x - ox) / g.cell), Math.floor((from.y - oy) / g.cell));
+  const t = snap(g, Math.floor((to.x - ox) / g.cell), Math.floor((to.y - oy) / g.cell));
   if (s < 0 || t < 0) return null;
   const tx = t % W, ty = (t / W) | 0;
   const n = g.width * g.height;
@@ -158,7 +164,7 @@ export function findRoute(g: WalkGrid, from: { x: number; y: number }, to: { x: 
     i = best;
   }
 
-  const center = (c: number): [number, number] => [((c % W) + 0.5) * g.cell, (((c / W) | 0) + 0.5) * g.cell];
+  const center = (c: number): [number, number] => [ox + ((c % W) + 0.5) * g.cell, oy + (((c / W) | 0) + 0.5) * g.cell];
   const points: [number, number][] = [[from.x, from.y], ...kept.map(center), [to.x, to.y]];
   let lengthPx = 0;
   for (let k = 1; k < points.length; k++) lengthPx += Math.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]);
