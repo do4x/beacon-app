@@ -1,9 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { INCIDENT_TYPES, type Alert, type Incident, type IncidentType, type Zone } from "../../../../packages/shared/types.ts";
 import { pointInPolygon } from "../../../../packages/shared/geo.ts";
-import { reassignments } from "../../../../packages/shared/assign.ts";
 import { zonePressure } from "../../../../packages/shared/pressure.ts";
-import { INTENT_LABEL, OpsMap, SEV_COLOR, TEAMS, TYPE_META, WINDOW_MIN, ago } from "../components/OpsMap.tsx";
+import { INTENT_LABEL, OpsMap, TEAMS, TYPE_META, WINDOW_MIN, ago } from "../components/OpsMap.tsx";
 import { api } from "../lib/api.ts";
 import { useOpsData } from "../lib/useOpsData.ts";
 import { DemoPanel } from "../components/DemoPanel.tsx";
@@ -11,11 +10,12 @@ import { LineupStrip } from "../components/LineupStrip.tsx";
 import { StagesLayer } from "../components/StagesLayer.tsx";
 import { useLineupData } from "../lib/useLineup.ts";
 import { Icon, type IconName } from "../components/Icon.tsx";
-import { Badge, Button, Card, Chip, Empty, IconButton, IconTile, SELECT, Tag, type Tone } from "../components/ui.tsx";
+import { CaseCard, CaseProgress, DoneList } from "../components/CaseCard.tsx";
+import { Badge, Button, Chip, Empty, Fig, IconButton, KindBadge, SELECT, Segmented, Tag, type Kind } from "../components/ui.tsx";
 import { useTheme } from "../lib/theme.ts";
 import { CaseActions } from "../components/CaseActions.tsx";
-import { ChatPanel, IdentityPicker, TasksPanel } from "../components/StaffChat.tsx";
-import { useMyChannels, useStaffIdentity, useStaffOps, staffApi, type StaffOps, type StaffTask } from "../lib/staffChat.ts";
+import { CaseNote, ChatPanel, IdentityPicker, TaskChips, TasksPanel } from "../components/StaffChat.tsx";
+import { clockTime, useMyChannels, useStaffIdentity, useStaffOps, staffApi, type StaffOps, type StaffTask } from "../lib/staffChat.ts";
 import { CamerasLayers2D, CamerasLegend, CamerasPanel, CamerasToolbar, CamerasViews, useCameras, type CamView } from "../components/CamerasLayer.tsx";
 
 const Map3D = lazy(() => import("../components/Map3D.tsx"));
@@ -29,17 +29,17 @@ const TABS = [
   { id: "signals", label: "Semnale", icon: "signal" },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 type Tab = (typeof TABS)[number]["id"];
-const ALERT_META: Record<string, { icon: IconName; label: string; tone: Tone }> = {
-  crowd_forecast: { icon: "clock", label: "Predicție aglomerație", tone: "accent" },
-  crowd: { icon: "users", label: "Aglomerație", tone: "warn" },
-  water: { icon: "drop", label: "Apă / căldură", tone: "sky" },
-  toilet: { icon: "broom", label: "Toalete", tone: "sky" },
-  queue: { icon: "users", label: "Cozi", tone: "warn" },
-  safety: { icon: "shield", label: "Siguranță", tone: "critical" },
-  medical: { icon: "cross", label: "Medical", tone: "critical" },
-  transport_surge: { icon: "bus", label: "Transport", tone: "sky" },
-  spike: { icon: "signal", label: "Val de mesaje", tone: "warn" },
-  fan_reports: { icon: "megaphone", label: "Rapoarte de la fani", tone: "warn" },
+const ALERT_META: Record<string, { icon: IconName; label: string; kind: Kind }> = {
+  crowd_forecast: { icon: "clock", label: "Predicție aglomerație", kind: "aglomeratie" },
+  crowd: { icon: "users", label: "Aglomerație", kind: "aglomeratie" },
+  water: { icon: "drop", label: "Apă / căldură", kind: "toaleta" },
+  toilet: { icon: "broom", label: "Toalete", kind: "toaleta" },
+  queue: { icon: "users", label: "Cozi", kind: "warn" },
+  safety: { icon: "shield", label: "Siguranță", kind: "securitate" },
+  medical: { icon: "cross", label: "Medical", kind: "medical" },
+  transport_surge: { icon: "bus", label: "Transport", kind: "me" },
+  spike: { icon: "signal", label: "Val de mesaje", kind: "warn" },
+  fan_reports: { icon: "megaphone", label: "Rapoarte de la fani", kind: "brand" },
 };
 
 export function Staff() {
@@ -94,6 +94,9 @@ export function Staff() {
       .reduce<Record<string, number>>((acc, m) => ((acc[m.intent!] = (acc[m.intent!] ?? 0) + 1), acc), {}),
   ).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const activeAlerts = ops.alerts.filter((a) => a.status !== "resolved");
+  const urgentOpen = openIncidents.some((i) => i.severity === 3);
+  // The page's glow says the state before a word is read: urgent, something to watch, calm, no data.
+  const mood: Kind = ops.mode === "offline" ? "neutral" : urgentOpen ? "crit" : openIncidents.length || activeAlerts.length ? "warn" : "ok";
   const clock = ops.serverNow ? new Date(ops.serverNow.demo + (Date.now() - ops.serverNow.real)) : null;
 
   const incidentsShown = ops.incidents.filter((i) => (filter.status === "all" || i.status !== "resolved") && (filter.type === "all" || i.type === filter.type));
@@ -101,25 +104,29 @@ export function Staff() {
   const badges: Partial<Record<Tab, number>> = { chat: unread, alerts: activeAlerts.length, incidents: openIncidents.length, tasks: activeTasks, cameras: cams.hot.length };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden text-sm">
-      {/* Wordmark, KPIs, clock */}
-      <header className="flex shrink-0 items-center gap-6 px-5 py-3">
-        <h1 className="flex items-baseline gap-1.5 font-display text-[26px] font-extrabold leading-none tracking-tight">Beacon <span className="t-eyebrow text-accent">Staff</span></h1>
-        <dl className="hidden min-w-0 flex-1 items-center gap-7 pl-6 md:flex">
-          <Kpi label="Incidente" value={String(openIncidents.length)} accent={openIncidents.some((i) => i.severity === 3) ? "text-critical-text" : undefined} />
-          <Kpi label="Alerte" value={String(activeAlerts.length)} accent={activeAlerts.length ? "text-accent" : undefined} />
-          <Kpi label="Timp de răspuns" value={avgResponse == null ? "–" : `${avgResponse.toFixed(1).replace(".", ",")} min`} />
-          <Kpi label="Mesaje / min" value={perMin.toFixed(1).replace(".", ",")} title={`Media pe ultimele ${WINDOW_MIN} min`} />
-          <div className="hidden min-w-0 xl:block">
-            <dt className="t-eyebrow text-fg3">Ce întreabă fanii</dt>
-            <dd className="truncate text-[15px] font-semibold leading-[25px]">{topIntents.length ? topIntents.map(([k, v]) => `${INTENT_LABEL[k] ?? k} ${v}`).join(" · ") : "–"}</dd>
+    <div className="relative isolate flex h-full flex-col overflow-hidden text-sm">
+      <div aria-hidden="true" className={`glow k-${mood} -z-10`} />
+      {/* Wordmark, key figures, clock */}
+      <header className="flex shrink-0 items-center gap-6 px-5 pb-3 pt-3.5">
+        <div>
+          <h1 className="t-large">Beacon</h1>
+          <p className="t-foot whitespace-nowrap text-fg3">Centru operațional · Date simulate</p>
+        </div>
+        <dl className="hidden min-w-0 flex-1 items-center pl-4 md:flex">
+          <Kpi label="incidente" value={String(openIncidents.length)} accent={urgentOpen ? "text-critical-text" : undefined} />
+          <Kpi label="alerte" value={String(activeAlerts.length)} accent={activeAlerts.length ? "text-warn-text" : undefined} />
+          <Kpi label="timp de răspuns" value={avgResponse == null ? "–" : avgResponse.toFixed(1).replace(".", ",")} unit={avgResponse == null ? undefined : "min"} />
+          <Kpi label="mesaje pe minut" value={perMin.toFixed(1).replace(".", ",")} title={`Media pe ultimele ${WINDOW_MIN} min`} />
+          <div className="hidden min-w-0 flex-col-reverse border-l border-line px-5 xl:flex">
+            <dt className="t-foot text-fg3">ce întreabă fanii</dt>
+            <dd className="truncate text-[15px] font-semibold leading-[26px]">{topIntents.length ? topIntents.map(([k, v]) => `${INTENT_LABEL[k] ?? k} ${v}`).join(" · ") : "–"}</dd>
           </div>
         </dl>
         <div className="ml-auto flex items-center gap-3">
           <div className="text-right">
             <p className="t-metric">{clock ? clock.toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" }) : "--:--"}</p>
-            <p className={`flex items-center justify-end gap-1.5 text-xs ${ops.mode === "offline" ? "text-critical-text" : "text-fg3"}`} title={ops.mode === "realtime" ? "Date în timp real" : "Date actualizate la câteva secunde"}>
-              <span className={`h-2 w-2 rounded-full ${ops.mode === "offline" ? "bg-critical" : ops.mode === "realtime" || ops.mode === "polling" ? "bg-ok" : "bg-warn"}`} />
+            <p className={`t-foot flex items-center justify-end gap-1.5 ${ops.mode === "offline" ? "text-critical-text" : "text-fg3"}`} title={ops.mode === "realtime" ? "Date în timp real" : "Date actualizate la câteva secunde"}>
+              <span className={`h-[7px] w-[7px] rounded-full bg-k ${ops.mode === "offline" ? "k-crit" : ops.mode === "realtime" || ops.mode === "polling" ? "k-ok live-dot" : "k-warn"}`} />
               {ops.mode === "offline" ? "Server offline" : ops.mode === "realtime" || ops.mode === "polling" ? "Conectat" : "Conectare…"}
             </p>
           </div>
@@ -132,7 +139,7 @@ export function Staff() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3 lg:flex-row">
         {/* Map */}
-        <main className="relative isolate min-h-0 min-w-0 flex-[0_0_44%] overflow-hidden rounded-[26px] border border-line lg:flex-1">
+        <main className="relative isolate min-h-0 min-w-0 flex-[0_0_44%] overflow-hidden rounded-[26px] shadow-(--shadow-float) lg:flex-1">
           {mode === "2d" ? (
             <OpsMap scheme={scheme} zones={ops.zones} pressure={pressure} activeAlerts={activeAlerts} openIncidents={openIncidents} isNew={ops.isNew}
               staffOps={staff.ops} showStaff={showStaff} draft={draft} focusZone={focusZone} focusPoint={focusPoint} focusOverride={camFocus}
@@ -173,12 +180,12 @@ export function Staff() {
 
         {/* Right panel */}
         <aside className="flex min-h-0 flex-1 flex-col lg:w-[468px] lg:flex-none">
-          <nav role="tablist" aria-label="Panou" className="mb-3 flex shrink-0 rounded-[26px] border border-line bg-surface p-1">
+          <nav role="tablist" aria-label="Panou" className="card mb-3 flex shrink-0 !rounded-[26px] p-1">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[22px] py-2 ${tab === t.id ? "bg-accent-soft text-accent" : "text-fg3 hover:text-fg"}`}>
+                className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[22px] py-2 ${tab === t.id ? "bg-sunk text-fg" : "text-fg3 hover:text-fg"}`}>
                 <span className="relative"><Icon name={t.icon} size={21} /><Badge n={badges[t.id]} className="absolute -top-2 left-3.5" /></span>
-                <span className="text-[10.5px] font-bold uppercase tracking-wide">{t.label}</span>
+                <span className="text-[11.5px] font-semibold">{t.label}</span>
               </button>
             ))}
           </nav>
@@ -186,7 +193,7 @@ export function Staff() {
           <div key={tab} className="rise flex min-h-0 flex-1 flex-col overflow-hidden">
           {!(tab === "chat" && openChannel) && (
             <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3">
-              <h2 className="t-display">{TABS.find((t) => t.id === tab)!.label}</h2>
+              <h2 className="t-large">{TABS.find((t) => t.id === tab)!.label}</h2>
               {(tab === "incidents" || tab === "tasks" || tab === "chat") && <IdentityPicker ops={staff.ops} me={me} setMe={(id) => { setMe(id); setOpenChannel(null); }} />}
               {tab === "cameras" && <Tag tone="warn">Simulat</Tag>}
             </div>
@@ -195,21 +202,23 @@ export function Staff() {
           {tab === "alerts" && (
             <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-4">
               {ops.alerts.length === 0 && <Empty>Nicio alertă. Verificăm zonele la fiecare 30 de secunde.</Empty>}
-              {ops.alerts.map((a) => (
+              {activeAlerts.map((a) => (
                 <AlertCard key={a.id} a={a} zoneName={zoneName(a.zone_id)} isNew={ops.isNew(a.id)} onFocus={() => { setFocusPoint(null); setFocusZone(focusZone === a.zone_id ? null : a.zone_id); }}
                   onAssign={(team) => ops.patchAlert(a.id, { status: "assigned", assigned_to: team })} onResolve={() => ops.patchAlert(a.id, { status: "resolved" })}
                   onDispatch={async () => { await api(`/api/alerts/${a.id}/dispatch`, { method: "POST" }); ops.reload(); staff.reload(); }} />
               ))}
+              {activeAlerts.length === 0 && ops.alerts.length > 0 && <p className="card flex items-center gap-3 p-4 text-[14px] font-medium"><KindBadge kind="ok" icon="check" />Nicio alertă activă. Zonele sunt verificate la fiecare 30 de secunde.</p>}
+              <DoneList items={ops.alerts.filter((a) => a.status === "resolved").map((a) => {
+                const meta = alertMeta(a.kind);
+                return { id: a.id, kind: meta.kind, icon: meta.icon, title: `${meta.label} · ${zoneName(a.zone_id)}`, sub: `Rezolvat${a.assigned_to ? ` · ${a.assigned_to}` : ""}`, time: ago(a.created_at), text: a.message };
+              })} />
             </div>
           )}
 
           {tab === "incidents" && (
             <>
               <div className="flex gap-2 px-4 pb-3">
-                <select value={filter.status} aria-label="Stare" onChange={(e) => setFilter({ ...filter, status: e.target.value as "active" | "all" })} className={`${SELECT} flex-1`}>
-                  <option value="active">Active</option>
-                  <option value="all">Toate, și cele rezolvate</option>
-                </select>
+                <Segmented label="Stare" value={filter.status} onChange={(status) => setFilter({ ...filter, status })} options={[{ value: "active", label: "Active" }, { value: "all", label: "Toate" }]} />
                 <select value={filter.type} aria-label="Tip" onChange={(e) => setFilter({ ...filter, type: e.target.value as IncidentType | "all" })} className={`${SELECT} flex-1`}>
                   <option value="all">Toate tipurile</option>
                   {INCIDENT_TYPES.map((t) => <option key={t} value={t}>{TYPE_META[t].label}</option>)}
@@ -217,11 +226,15 @@ export function Staff() {
               </div>
               <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-4">
                 {incidentsShown.length === 0 && <Empty>Niciun incident. Click pe hartă pentru a adăuga unul.</Empty>}
-                {incidentsShown.map((i) => (
+                {incidentsShown.filter((i) => i.status !== "resolved").map((i) => (
                   <IncidentCard key={i.id} i={i} zoneName={zoneName(i.zone_id)} isNew={ops.isNew(i.id)} task={taskByIncident.get(i.id)} ops={staff.ops} me={me} onOpenChannel={goChannel}
                     onAssign={async (id) => { await staffApi.assignIncident(i.id, id, me); await Promise.all([ops.reload(), staff.reload()]); }}
-                    onResolve={async () => { await ops.patchIncident(i.id, { status: "resolved", by: me }); await staff.reload(); }} />
+                    onResolve={async () => { await ops.patchIncident(i.id, { status: "resolved", by: me }); await staff.reload(); }} onFocus={i.x != null && i.y != null ? () => focusOn({ x: i.x!, y: i.y! }) : undefined} />
                 ))}
+                <DoneList items={incidentsShown.filter((i) => i.status === "resolved").map((i) => {
+                  const t = taskByIncident.get(i.id);
+                  return { id: i.id, kind: TYPE_META[i.type].kind, icon: TYPE_META[i.type].icon, title: `${TYPE_META[i.type].label} · ${zoneName(i.zone_id)}`, sub: `Rezolvat${t?.resolved_by_name ? ` de ${t.resolved_by_name}` : ""}`, time: ago(i.created_at), text: i.description, events: t?.events };
+                })} />
               </div>
             </>
           )}
@@ -239,7 +252,7 @@ export function Staff() {
               <p className="mb-3 px-1 text-[13px] text-fg3">Fiecare mesaj al unui fan e un senzor: ce vrea, cât de urgent și din ce zonă scrie.</p>
               {ops.messages.length === 0 && <Empty icon="signal">Încă nu sunt mesaje de la fani.</Empty>}
               {ops.messages.length > 0 && (
-                <ul className="overflow-hidden rounded-card border border-line bg-surface">
+                <ul className="card overflow-hidden">
                   {ops.messages.slice(0, 150).map((m) => (
                     <li key={m.id} className="border-t border-line px-4 py-3 first:border-t-0">
                       <div className="flex items-center gap-2 text-xs text-fg3">
@@ -261,104 +274,69 @@ export function Staff() {
   );
 }
 
-function Kpi({ label, value, accent, title }: { label: string; value: string; accent?: string; title?: string }) {
-  return <div className="shrink-0" title={title}><dt className="t-eyebrow text-fg3">{label}</dt><dd className={`t-metric ${accent ?? ""}`}>{value}</dd></div>;
+function Kpi({ label, value, unit, accent, title }: { label: string; value: string; unit?: string; accent?: string; title?: string }) {
+  return <div className="flex shrink-0 flex-col-reverse border-l border-line px-5" title={title}><dt className="t-foot text-fg3">{label}</dt><dd className={`t-metric ${accent ?? ""}`}><Fig v={value} u={unit} /></dd></div>;
 }
 
-function AssignResolve({ status, assignedTo, defaultTeam, onAssign, onResolve }: { status: string; assignedTo: string | null; defaultTeam: string; onAssign: (t: string) => void; onResolve: () => void }) {
-  const [team, setTeam] = useState(assignedTo ?? defaultTeam);
-  if (status === "resolved") return <Tag tone="ok" icon="check">Rezolvat{assignedTo ? ` · ${assignedTo}` : ""}</Tag>;
-  return (
-    <div className="flex items-center gap-2">
-      <select value={team} aria-label="Echipa" onChange={(e) => setTeam(e.target.value)} className={`${SELECT} flex-1`}>
-        {TEAMS.map((t) => <option key={t}>{t}</option>)}
-      </select>
-      <Button variant={status === "assigned" ? "soft" : "accent"} onClick={() => onAssign(team)}>{status === "assigned" ? "Reasignează" : "Asignează"}</Button>
-      <Button variant="ink" icon="check" onClick={onResolve}>Rezolvă</Button>
-    </div>
-  );
-}
+const alertMeta = (kind: string) => ALERT_META[kind] ?? { icon: "alert" as const, label: kind.replace(/_/g, " "), kind: "neutral" as const };
 
 function AlertCard({ a, zoneName, isNew, onFocus, onAssign, onResolve, onDispatch }: { a: Alert; zoneName: string; isNew: boolean; onFocus: () => void; onAssign: (t: string) => void; onResolve: () => void; onDispatch: () => Promise<void> }) {
-  const ev = a.evidence ?? { counts: {}, window_min: WINDOW_MIN, message_ids: [] };
-  const forecast = a.kind === "crowd_forecast";
-  const meta = ALERT_META[a.kind] ?? { icon: "alert" as const, label: a.kind.replace(/_/g, " "), tone: "neutral" as const };
+  const meta = alertMeta(a.kind);
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const defaultTeam = a.kind.includes("medical") ? "Echipa Medicală" : a.kind.includes("safety") ? "Securitate A" : a.kind.includes("transport") ? "Staff Transport" : a.zone_id === "arena" ? "Staff Arena" : "Staff Food Corner";
-  const done = a.status === "resolved";
+  const [team, setTeam] = useState(a.assigned_to ?? (a.kind.includes("medical") ? "Echipa Medicală" : a.kind.includes("safety") ? "Securitate A" : a.kind.includes("transport") ? "Staff Transport" : a.zone_id === "arena" ? "Staff Arena" : "Staff Food Corner"));
+  const dispatch = async () => { setSending(true); setErr(null); try { await onDispatch(); } catch (e) { setErr((e as Error).message); } setSending(false); };
   return (
-    <Card className={done ? "opacity-60" : isNew ? "!border-accent" : ""}>
-      <div className="flex items-center gap-3">
-        <IconTile name={meta.icon} tone={done ? "neutral" : meta.tone} />
-        <div className="min-w-0 flex-1">
-          <p className="t-eyebrow text-fg3">{meta.label}</p>
-          <button onClick={onFocus} title="Arată zona pe hartă" className="t-heading block max-w-full truncate text-left hover:text-accent">{zoneName}</button>
-        </div>
-        <span className="self-start text-xs tabular-nums text-fg3">{ago(a.created_at)}</span>
+    <CaseCard kind={meta.kind} icon={meta.icon} label={meta.label} meta={`acum ${ago(a.created_at)}`} isNew={isNew} title={zoneName} onTitle={onFocus} description={a.message} note={a.evidence?.summary}
+      chips={a.assigned_to ? <Tag tone="ok" icon="users">Asignat: {a.assigned_to}</Tag> : undefined}>
+      <div className="mt-4 flex gap-3 rounded-2xl bg-soft p-3">
+        <span className="orb grid h-7 w-7 shrink-0 place-items-center rounded-full"><Icon name="spark" size={14} /></span>
+        <p className="min-w-0 flex-1 text-[13.5px] leading-snug"><b className="block font-semibold">Propunere</b><span className="text-fg2">{a.suggested_action}</span></p>
       </div>
-      <p className="mt-3 text-[15px] font-semibold leading-snug">{a.message}</p>
-      {ev.summary && <p className="mt-1 text-[13px] leading-snug text-fg3">{ev.summary}</p>}
-      <p className="mt-3 rounded-[14px] bg-soft px-3 py-2.5 text-[13px] leading-snug"><span className="text-fg3">Propunere: </span>{a.suggested_action}</p>
-      {a.assigned_to && !done && <p className="mt-2 text-[13px] text-fg2">Asignat: <b className="font-semibold">{a.assigned_to}</b></p>}
-      <div className="mt-3">
-        {forecast && !done ? (
-          <div className="flex items-center gap-2">
-            <Button icon="walk" disabled={sending} className="flex-1" onClick={async () => { setSending(true); setErr(null); try { await onDispatch(); } catch (e) { setErr((e as Error).message); } setSending(false); }}>Trimite echipa</Button>
+      <div className="mt-4 flex items-center gap-2">
+        {a.kind === "crowd_forecast" ? (
+          <>
+            <Button icon="walk" disabled={sending} className="flex-1" onClick={dispatch}>Trimite echipa</Button>
             <Button variant="soft" onClick={onResolve}>Ignoră</Button>
-          </div>
-        ) : <AssignResolve status={a.status} assignedTo={a.assigned_to ?? null} defaultTeam={defaultTeam} onAssign={onAssign} onResolve={onResolve} />}
+          </>
+        ) : (
+          <>
+            <select value={team} aria-label="Echipa" onChange={(e) => setTeam(e.target.value)} className={`${SELECT} flex-1`}>
+              {TEAMS.map((t) => <option key={t}>{t}</option>)}
+            </select>
+            <Button variant={a.status === "assigned" ? "soft" : "ink"} onClick={() => onAssign(team)}>{a.status === "assigned" ? "Reasignează" : "Asignează"}</Button>
+            <Button variant={a.status === "assigned" ? "ink" : "soft"} icon="check" onClick={onResolve}>Rezolvă</Button>
+          </>
+        )}
       </div>
-      {err && <p className="mt-2 text-xs text-critical-text">{err}</p>}
-    </Card>
+      {err && <p role="alert" className="mt-2 text-xs text-critical-text">{err}</p>}
+    </CaseCard>
   );
 }
-
-const SEV_TONE: Record<number, Tone> = { 1: "neutral", 2: "warn", 3: "critical" };
 
 const SOURCE_LABEL: Record<Incident["source"], string> = { fan_report: "Fan (raport din aplicație)", ai_alert: "AI (automat)", staff: "Staff" };
 const AUTO_ASSIGN_MS = 10_000; // a new incident without a task yet: the dispatcher is still working on it
 
-function IncidentCard({ i, zoneName, isNew, task, ops, me, onOpenChannel, onAssign, onResolve }: {
-  i: Incident; zoneName: string; isNew: boolean; task?: StaffTask; ops: StaffOps | null; me: string;
+function IncidentCard({ i, zoneName, isNew, task, ops, me, onOpenChannel, onFocus, onAssign, onResolve }: {
+  i: Incident; zoneName: string; isNew: boolean; task?: StaffTask; ops: StaffOps | null; me: string; onFocus?: () => void;
   onOpenChannel: (id: string) => void; onAssign: (staffId: string) => Promise<unknown>; onResolve: () => Promise<unknown>;
 }) {
-  const done = i.status === "resolved";
   const workers = (task?.assignees ?? []).filter((x) => x.role === "worker");
   // No task (the server restarted): the names synced on the incident row are all we know.
   const names = task ? workers.map((x) => x.name).join(", ") : i.assigned_to;
   const missing = task && names ? task.staff_still_needed : 0;
   const assigning = task ? task.status === "in_coada" && !task.queued_at : Date.now() - Date.parse(i.created_at) < AUTO_ASSIGN_MS;
+  const meta = TYPE_META[i.type];
   return (
-    <Card className={done ? "opacity-60" : isNew ? "!border-accent" : ""}>
-      <div className="flex items-center gap-3">
-        <IconTile name={TYPE_META[i.type].icon} tone={done ? "neutral" : SEV_TONE[i.severity]} />
-        <div className="min-w-0 flex-1">
-          <p className="t-eyebrow text-fg3">{TYPE_META[i.type].label}</p>
-          <p className="t-heading truncate">{zoneName}</p>
-        </div>
-        <div className="flex flex-col items-end gap-1 self-start">
-          <Tag tone={SEV_TONE[i.severity]} solid={i.severity === 3 && !done}>Nivel {i.severity}</Tag>
-          <span className="text-xs tabular-nums text-fg3">{ago(i.created_at)}</span>
-        </div>
+    <CaseCard kind={meta.kind} icon={meta.icon} label={meta.label} meta={`${task ? `${clockTime(task.created_at)} · ` : ""}acum ${ago(i.created_at)}`} urgent={i.severity === 3} isNew={isNew}
+      title={zoneName} onTitle={onFocus} description={i.description} note={task ? <CaseNote t={task} /> : `Raportat de ${SOURCE_LABEL[i.source]}`}
+      chips={<>{i.severity === 2 && <Tag tone="warn" dot>Nivel mediu</Tag>}{i.severity === 1 && <Tag dot>Minor</Tag>}{!task && names && <Tag tone="ok" icon="users">Se ocupă {names}</Tag>}{task && <TaskChips t={task} />}</>}>
+      {task && <CaseProgress task={task} kind={meta.kind} />}
+      <div className="mt-4">
+        <CaseActions ops={ops} me={me} need={task ?? i} workerIds={workers.map((x) => x.staff_id)} assigned={!!names} missing={missing} assigning={assigning}
+          onChat={task?.channel_id ? () => onOpenChannel(task.channel_id!) : undefined} onAssign={onAssign} onResolve={onResolve} />
       </div>
-      <p className="mt-3 text-[15px] leading-snug">{i.description}</p>
-      <div className="mt-3 flex items-end gap-2 rounded-[14px] bg-soft py-2.5 pl-3 pr-2 text-[13px] leading-snug">
-        <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-          <dt className="text-fg3">Se ocupă</dt>
-          <dd className="font-semibold">{names || <span className="text-warn-text">Nimeni încă</span>}</dd>
-          <dt className="text-fg3">Raportat de</dt>
-          <dd>{task?.reporter_name ?? SOURCE_LABEL[i.source]}</dd>
-          <dt className="text-fg3" title="De câte ori un om potrivit a fost luat de alt caz în timpul asignării">Concurență</dt>
-          <dd>{task ? reassignments(task.concurrency.moves) : "–"}</dd>
-        </dl>
-        {task?.channel_id && <Button variant="ink" icon="chat" className="!h-8 !px-3" onClick={() => onOpenChannel(task.channel_id!)}>Chat</Button>}
-      </div>
-      <div className="mt-3">
-        {done ? <Tag tone="ok" icon="check">Rezolvat{task?.resolved_by_name ? ` de ${task.resolved_by_name}` : ""}</Tag>
-          : <CaseActions ops={ops} me={me} need={task ?? i} workerIds={workers.map((x) => x.staff_id)} assigned={!!names} missing={missing} assigning={assigning} onAssign={onAssign} onResolve={onResolve} />}
-      </div>
-    </Card>
+    </CaseCard>
   );
 }
 
@@ -378,7 +356,7 @@ function IncidentForm({ draft, zones, zoneName, onCancel, onCreate }: {
   return (
     <div className="glass rise absolute right-4 top-4 z-[1001] w-[340px] max-w-[calc(100%-2rem)] space-y-3 rounded-card p-4">
       <div className="flex items-start justify-between gap-2">
-        <div><p className="t-eyebrow text-fg3">Incident nou</p><p className="t-heading">{zone ? zone.name : zoneName(null)}</p></div>
+        <div><p className="t-foot text-fg3">Incident nou</p><p className="t-section">{zone ? zone.name : zoneName(null)}</p></div>
         <IconButton name="close" label="Anulează" onClick={onCancel} className="!h-8 !w-8" />
       </div>
       <div className="flex flex-wrap gap-1">
@@ -391,8 +369,7 @@ function IncidentForm({ draft, zones, zoneName, onCancel, onCreate }: {
       </div>
       <div className="flex gap-1">
         {[1, 2, 3].map((s) => (
-          <button key={s} onClick={() => setSeverity(s)} aria-pressed={severity === s} className={`h-9 flex-1 rounded-full text-[13px] font-semibold ${severity === s ? "" : "bg-sunk text-fg2"}`}
-            style={severity === s ? { background: SEV_COLOR[s as 1 | 2 | 3], color: s === 3 ? "#fff" : "#0b0b12" } : undefined}>{s === 1 ? "Minor" : s === 2 ? "Mediu" : "Urgent"}</button>
+          <button key={s} onClick={() => setSeverity(s)} aria-pressed={severity === s} className={`h-9 flex-1 rounded-full text-[13px] font-semibold ${severity === s ? `k-${s === 3 ? "crit" : s === 2 ? "warn" : "neutral"} card-signal bg-k-tint text-k-ink` : "bg-sunk text-fg2"}`}>{s === 1 ? "Minor" : s === 2 ? "Mediu" : "Urgent"}</button>
         ))}
       </div>
       <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Ce s-a întâmplat? (opțional)" aria-label="Descriere" className="w-full resize-none rounded-[14px] bg-sunk px-3 py-2 text-sm placeholder:text-fg3" />

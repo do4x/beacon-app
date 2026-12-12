@@ -415,7 +415,7 @@ function Legend({ layers, mode, lost, anyDown, selected, sim, snap, scale }: { l
   return (
     <>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="pointer-events-auto flex w-full items-center gap-2 text-left">
-        <span className="t-eyebrow text-fg2">{heat ? `Oameni / m² · ${snapLabel(snap)}` : "Legendă"}</span>
+        <span className="t-foot text-fg2">{heat ? `Oameni / m² · ${snapLabel(snap)}` : "Legendă"}</span>
         {heat && <Tag tone="warn">Simulat</Tag>}
         {sim && <Tag tone="critical">Simulare defecțiuni</Tag>}
         <span className={`ml-auto transition ${open ? "" : "rotate-180"}`}><Icon name="down" size={14} /></span>

@@ -79,7 +79,7 @@ export function ForecastBar({ f }: { f: ForecastCtl }) {
       )}
       {night && ts && (
         <label className="flex min-w-48 flex-1 items-center gap-2">
-          <input type="range" aria-label="Ora prezisă" className="min-w-0 flex-1 accent-accent" min={0} max={Math.floor((ms(night.inchidere) - ms(firstStep(night))) / 60_000 / STEP_MIN)}
+          <input type="range" aria-label="Ora prezisă" className="min-w-0 flex-1 accent-ink" min={0} max={Math.floor((ms(night.inchidere) - ms(firstStep(night))) / 60_000 / STEP_MIN)}
             value={Math.max(0, Math.round((ms(ts) - ms(firstStep(night))) / 60_000 / STEP_MIN))}
             onChange={(e) => setWhen({ ts: addMin(firstStep(night), Number(e.target.value) * STEP_MIN) })} />
           <b className="tabular-nums">{ts.slice(11)}</b>

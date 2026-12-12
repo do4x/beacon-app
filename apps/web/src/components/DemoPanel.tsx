@@ -50,14 +50,14 @@ export function DemoPanel({ onChanged }: { onChanged: () => void }) {
         <span>{s?.state ?? "…"} · {s?.t ?? 0}s / {s?.duration ?? 180}s</span>
         <span>ceas festival {clock}</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-sunk"><div className="h-full bg-fill text-on-fill transition-all" style={{ width: `${pct}%` }} /></div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-sunk"><div className="h-full bg-ink text-on-ink transition-all" style={{ width: `${pct}%` }} /></div>
       <p className="min-h-4 text-accent">{s?.phase || "—"}</p>
       <p className="text-fg3">mesaje {s?.fired ?? 0}/{s?.total_messages ?? 0}{s?.errors ? ` · erori ${s.errors}` : ""}</p>
       <div className="flex flex-wrap gap-1.5">
         {s?.state === "running" ? (
           <button onClick={() => call("/api/demo/pause")} className="rounded-lg bg-sunk px-3 py-1.5 font-semibold">Pauză</button>
         ) : (
-          <button onClick={() => call(s?.state === "paused" ? "/api/demo/resume" : "/api/demo/start", {})} className="rounded-lg bg-fill text-on-fill px-3 py-1.5 font-semibold">
+          <button onClick={() => call(s?.state === "paused" ? "/api/demo/resume" : "/api/demo/start", {})} className="rounded-lg bg-ink text-on-ink px-3 py-1.5 font-semibold">
             {s?.state === "paused" ? "Continuă" : "Start"}
           </button>
         )}

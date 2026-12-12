@@ -1,53 +1,68 @@
 @import "tailwindcss";
 
 /*
- * Design tokens of Beacon, the staff phone app (crowd-ops-mobile/src/theme.js), for the web. Keep the two in step.
+ * Design tokens of the Beacon redesign (design/beacon-redesign: DESIGN.md, css/tokens.css), sized for a laptop.
  * light-dark() follows `color-scheme`: the system's, or the one picked in the dashboard (data-theme, lib/theme.ts).
  */
 :root {
   color-scheme: light dark;
-  --c-bg: light-dark(#f3f3f7, #000000);
-  --c-surface: light-dark(#ffffff, #111117);
-  --c-soft: light-dark(#f6f6fa, #18181f);
-  --c-sunk: light-dark(#ececf2, #1e1e27);
-  --c-line: light-dark(#e2e2ea, #272731);
-  --c-line2: light-dark(#c9c9d6, #4a4a58);
-  --c-fg: light-dark(#0b0b12, #f7f7fa);
-  --c-fg2: light-dark(#3a3a48, #cfcfda);
-  --c-fg3: light-dark(#5e5e6e, #9c9cac);
-  --c-ink: light-dark(#0b0b12, #f7f7fa);
-  --c-on-ink: light-dark(#ffffff, #000000);
-  --c-accent: light-dark(#c0127a, #ffa0d1);
-  --c-fill: #ffa0d1;
-  --c-on-fill: #1f0613;
-  --c-accent-soft: light-dark(#ffe6f3, #2a1222);
-  --c-sky: #ade2ff;
-  --c-sky-soft: light-dark(#e7f5ff, #10222f);
-  --c-sky-text: light-dark(#0b5e92, #ade2ff);
-  --c-critical: light-dark(#d92d20, #f04438);
-  --c-critical-text: light-dark(#b42318, #ff9c92);
-  --c-critical-soft: light-dark(#feecea, #2b1413);
-  --c-warn: light-dark(#f5a524, #fdb022);
-  --c-warn-text: light-dark(#8a4b00, #fec84b);
-  --c-warn-soft: light-dark(#fff4de, #2a1f0c);
-  --c-ok: light-dark(#0e9384, #15b79e);
-  --c-ok-text: light-dark(#0a6b61, #5fe9d0);
-  --c-ok-soft: light-dark(#e3f6f3, #0c2622);
-  --c-glass: light-dark(rgb(255 255 255 / 0.94), rgb(24 24 31 / 0.93));
-  --c-glass-line: light-dark(rgb(11 11 18 / 0.08), rgb(255 255 255 / 0.1));
-  --c-hero: light-dark(#0b0b12, #111117); /* the black poster card, dark by day too */
+  --c-bg: light-dark(#f3f3f5, #0a0b0f);
+  --c-surface: light-dark(#ffffff, #15171d);
+  --c-soft: light-dark(#f7f7f9, #1b1d24);
+  --c-sunk: light-dark(#ededf1, #22252d);
+  --c-press: light-dark(#e3e3e8, #2a2d36);
+  --c-line: light-dark(rgb(12 12 24 / 0.08), rgb(255 255 255 / 0.07));
+  --c-line2: light-dark(rgb(12 12 24 / 0.14), rgb(255 255 255 / 0.13));
+  --c-fg: light-dark(#0b0b0f, #f4f5f7);
+  --c-fg2: light-dark(#44444c, #c3c6ce);
+  --c-fg3: light-dark(#5f5f67, #a3a7b1);
+  --c-ink: light-dark(#0b0b0f, #f4f5f7); /* the action colour: buttons, the active pill, my messages */
+  --c-on-ink: light-dark(#ffffff, #0b0b0f);
+  --c-accent: light-dark(#a0145d, #ff9fd0);
+  --c-me: light-dark(#0a84ff, #3d9bff);
+  --c-critical: light-dark(#e0281f, #ff5a4f);
+  --c-critical-text: light-dark(#b42318, #ff9a90);
+  --c-critical-soft: light-dark(#ffecea, rgb(255 90 79 / 0.16));
+  --c-warn: light-dark(#f59e0b, #ffb020);
+  --c-warn-text: light-dark(#8a5300, #ffcb66);
+  --c-ok: light-dark(#1fa463, #32d27f);
+  --c-ok-text: light-dark(#0e7a43, #7be3a9);
+  --c-ok-soft: light-dark(#e3f6eb, rgb(50 210 127 / 0.14));
+  --c-accent-soft: light-dark(#fde8f2, rgb(255 79 166 / 0.16));
+  --c-glass: light-dark(rgb(255 255 255 / 0.94), rgb(26 28 35 / 0.94));
+  --c-glass-line: light-dark(rgb(12 12 24 / 0.06), rgb(255 255 255 / 0.08));
+  --c-thumb: light-dark(#ffffff, #3a3e49);
   --c-map: light-dark(#a3ff8a, #05030f); /* the map image's own edge colour */
+  --shadow-card: 0 1px 2px light-dark(rgb(15 15 30 / 0.04), transparent), 0 10px 24px -14px light-dark(rgb(15 15 30 / 0.16), transparent), inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.06));
+  --shadow-float: 0 12px 32px -12px light-dark(rgb(15 15 30 / 0.3), rgb(0 0 0 / 0.7)), 0 2px 8px light-dark(rgb(15 15 30 / 0.08), transparent);
 }
 [data-theme="light"] { color-scheme: light; }
 [data-theme="dark"] { color-scheme: dark; }
 
+/*
+ * Signal colours: one per task type / department. A `k-…` class sets --k (solid), --k2 (lighter gradient start),
+ * --k-tint (soft fill) and --k-ink (text on the tint); `text-k`, `bg-k-tint`, … read them.
+ */
+:root, .k-neutral, .k-altele { --k: #8e8e96; --k2: light-dark(#c9c9cf, #b9b9c0); --k-tint: light-dark(#efeff2, rgb(142 142 150 / 0.16)); --k-ink: light-dark(#55555d, #c2c2c9); }
+.k-medical, .k-crit { --k: light-dark(#f0453a, #ff5a4f); --k2: #ff9b85; --k-tint: light-dark(#ffecea, rgb(255 90 79 / 0.16)); --k-ink: light-dark(#b42318, #ff9a90); }
+.k-securitate { --k: light-dark(#2e7cf6, #4c93ff); --k2: light-dark(#8cc2ff, #9ccbff); --k-tint: light-dark(#e9f1ff, rgb(76 147 255 / 0.16)); --k-ink: light-dark(#1552be, #9cc6ff); }
+.k-copil_pierdut, .k-warn { --k: light-dark(#f59e0b, #ffb020); --k2: #ffd780; --k-tint: light-dark(#fff4de, rgb(255 176 32 / 0.15)); --k-ink: light-dark(#8a5300, #ffcb66); }
+.k-aglomeratie { --k: light-dark(#ff7a1a, #ff8a33); --k2: #ffbc80; --k-tint: light-dark(#fff0e4, rgb(255 138 51 / 0.15)); --k-ink: light-dark(#a3470a, #ffb27a); }
+.k-curatenie { --k: light-dark(#12b5a0, #2cd1ba); --k2: light-dark(#7de8d6, #8af0de); --k-tint: light-dark(#e1f7f3, rgb(44 209 186 / 0.14)); --k-ink: light-dark(#0b6f63, #7fe6d4); }
+.k-toaleta { --k: light-dark(#0aa6cc, #22bfe6); --k2: light-dark(#7ed9f0, #8adff3); --k-tint: light-dark(#e0f5fa, rgb(34 191 230 / 0.14)); --k-ink: light-dark(#0a6a84, #84d9ef); }
+.k-tehnic { --k: light-dark(#8b5cf6, #a07bff); --k2: light-dark(#c9b4ff, #cdb9ff); --k-tint: light-dark(#f1ecff, rgb(160 123 255 / 0.16)); --k-ink: light-dark(#5b35c9, #c6b2ff); }
+.k-bar_logistica { --k: light-dark(#e0a800, #f5c518); --k2: #ffe27a; --k-tint: light-dark(#fff8d9, rgb(245 197 24 / 0.14)); --k-ink: light-dark(#7e5d00, #f7d35c); }
+.k-coordonare, .k-brand { --k: light-dark(#e0338e, #ff4fa6); --k2: light-dark(#ff9ccb, #ffa6d3); --k-tint: light-dark(#fde8f2, rgb(255 79 166 / 0.16)); --k-ink: light-dark(#a0145d, #ff9fd0); }
+.k-ok { --k: light-dark(#1fa463, #32d27f); --k2: light-dark(#7fe0aa, #8df0b8); --k-tint: light-dark(#e3f6eb, rgb(50 210 127 / 0.14)); --k-ink: light-dark(#0e7a43, #7be3a9); }
+.k-me { --k: light-dark(#0a84ff, #3d9bff); --k2: light-dark(#8cc8ff, #9ccbff); --k-tint: light-dark(#e6f2ff, rgb(61 155 255 / 0.16)); --k-ink: light-dark(#0a5bc4, #9cc6ff); }
+
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, sans-serif;
   --color-bg: var(--c-bg);
   --color-surface: var(--c-surface);
   --color-soft: var(--c-soft);
   --color-sunk: var(--c-sunk);
+  --color-press: var(--c-press);
   --color-line: var(--c-line);
   --color-line2: var(--c-line2);
   --color-fg: var(--c-fg);
@@ -56,43 +71,58 @@
   --color-ink: var(--c-ink);
   --color-on-ink: var(--c-on-ink);
   --color-accent: var(--c-accent);
-  --color-fill: var(--c-fill);
-  --color-on-fill: var(--c-on-fill);
+  --color-me: var(--c-me);
+  --color-k: var(--k);
+  --color-k2: var(--k2);
+  --color-k-tint: var(--k-tint);
+  --color-k-ink: var(--k-ink);
   --color-accent-soft: var(--c-accent-soft);
-  --color-sky: var(--c-sky);
-  --color-sky-soft: var(--c-sky-soft);
-  --color-sky-text: var(--c-sky-text);
   --color-critical: var(--c-critical);
   --color-critical-text: var(--c-critical-text);
   --color-critical-soft: var(--c-critical-soft);
   --color-warn: var(--c-warn);
   --color-warn-text: var(--c-warn-text);
-  --color-warn-soft: var(--c-warn-soft);
   --color-ok: var(--c-ok);
   --color-ok-text: var(--c-ok-text);
   --color-ok-soft: var(--c-ok-soft);
-  --color-hero: var(--c-hero);
-  --radius-card: 20px;
+  --radius-card: 22px;
 }
 
-/* Type roles and surfaces shared by every panel (Beacon's TYPE and glass()). */
-@utility t-display { font: 800 30px/1.1 var(--font-display); letter-spacing: -0.02em; text-transform: uppercase; }
-@utility t-heading { font: 700 16px/1.3 var(--font-display); letter-spacing: -0.01em; }
-@utility t-metric { font: 800 22px/1.15 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-@utility t-eyebrow { font: 700 11px/1.3 var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+/* Type roles and surfaces shared by every panel. Sentence case everywhere, no tracked capitals. */
+@utility t-large { font: 650 25px/1.15 var(--font-sans); letter-spacing: -0.025em; }
+@utility t-title { font: 600 20px/1.25 var(--font-sans); letter-spacing: -0.02em; }
+@utility t-section { font: 600 16px/1.3 var(--font-sans); letter-spacing: -0.015em; }
+@utility t-heading { font: 600 15px/1.35 var(--font-sans); letter-spacing: -0.01em; }
+@utility t-metric { font: 600 22px/1.2 var(--font-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+@utility t-foot { font: 500 12.5px/1.35 var(--font-sans); }
+@utility card { background: var(--c-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+@utility card-signal { outline: 1.5px solid color-mix(in srgb, var(--k) 40%, transparent); outline-offset: -1.5px; }
+@utility bg-signal { background: linear-gradient(140deg, var(--k2), var(--k)); }
 @utility glass {
   background: var(--c-glass);
   border: 1px solid var(--c-glass-line);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  box-shadow: var(--shadow-float);
 }
+/* The assistant's spark: the one place where NIBIRU pink and sky meet. */
+@utility orb { color: #fff; background: radial-gradient(circle at 30% 25%, #ffd3ea 0%, #ff8ac4 38%, #8fd3ff 100%); }
+
+/* The beacon: a soft wash at the top of the page in the colour of the current state. */
+.glow {
+  position: absolute; inset: 0 -10% auto; height: 420px; pointer-events: none;
+  background: radial-gradient(60% 70% at 50% 0%, color-mix(in srgb, var(--k) 26%, transparent) 0%, color-mix(in srgb, var(--k2) 9%, transparent) 48%, transparent 76%);
+}
+@keyframes live { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--k) 55%, transparent); } 60% { box-shadow: 0 0 0 5px transparent; } }
+.live-dot { animation: live 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.55; } }
+.breathe { animation: breathe 2.2s ease-in-out infinite; }
 
 html, body { height: 100%; }
-body { @apply bg-bg text-fg font-sans antialiased; }
+body { @apply bg-bg text-fg font-sans antialiased; font-optical-sizing: auto; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 button, a, select { transition: background-color 0.15s, color 0.15s, transform 0.15s cubic-bezier(0.23, 1, 0.32, 1); }
 button:active:not(:disabled) { transform: scale(0.97); }
-:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--c-me); outline-offset: 2px; }
 option, optgroup { background: var(--c-surface); color: var(--c-fg); }
 * { scrollbar-width: thin; scrollbar-color: var(--c-line2) transparent; }
 
@@ -101,10 +131,10 @@ option, optgroup { background: var(--c-surface); color: var(--c-fg); }
 .leaflet-div-icon { background: transparent; border: none; }
 .leaflet-tooltip {
   background: var(--c-surface); color: var(--c-fg); border: 1px solid var(--c-line); border-radius: 12px;
-  padding: 7px 11px; font: 400 12.5px/1.4 var(--font-sans); box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+  padding: 7px 11px; font: 400 12.5px/1.4 var(--font-sans); box-shadow: var(--shadow-float);
 }
 .leaflet-tooltip::before { display: none; }
-.leaflet-touch .leaflet-bar, .leaflet-bar { border: 0; border-radius: 999px; overflow: hidden; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); }
+.leaflet-touch .leaflet-bar, .leaflet-bar { border: 0; border-radius: 999px; overflow: hidden; box-shadow: var(--shadow-float); }
 .leaflet-bar a, .leaflet-bar a:hover { background: var(--c-glass); color: var(--c-fg); border-color: var(--c-glass-line); }
 .leaflet-right .leaflet-control { margin: 0 16px 16px 0; }
 

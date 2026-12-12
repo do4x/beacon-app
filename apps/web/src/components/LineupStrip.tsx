@@ -24,9 +24,9 @@ export function LineupStrip({ data, now, onFocus, select }: {
 
   return (
     <section aria-label="Program pe scene" className="flex shrink-0 items-stretch gap-2 px-3 pb-3">
-      <div className="hidden w-[92px] shrink-0 flex-col justify-center gap-1.5 pl-2 sm:flex">
-        <p className="t-eyebrow flex items-center gap-1.5 text-fg3"><Icon name="music" size={14} />Pe scene</p>
-        <Tag tone="warn" title="Program fictiv pentru demo (data/events.json)">Demo</Tag>
+      <div className="hidden w-[100px] shrink-0 flex-col justify-center gap-1.5 pl-2 sm:flex">
+        <p className="t-section">Pe scene</p>
+        <p className="t-foot whitespace-nowrap text-fg3" title="Program fictiv pentru demo (data/events.json)">Program demo</p>
       </div>
       <div className="flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
         {!data && <p className="flex h-[84px] items-center px-3 text-xs text-fg3">Se încarcă programul…</p>}
@@ -48,23 +48,23 @@ function StageCard({ l, now, onOpen }: { l: StageLineup; now: number; onOpen: (s
   if (!main) return null;
   const color = stageColor(l.stage.id);
   return (
-    <div className="flex w-[250px] shrink-0 snap-start flex-col rounded-[20px] border border-l-4 border-line bg-surface px-3.5 py-2.5" style={{ borderLeftColor: color }}>
+    <div className="flex w-[250px] shrink-0 flex-col card snap-start px-4 py-3">
       <p className="flex min-w-0 items-center gap-1.5">
         <StageTag name={l.stage.name} color={color} />
-        {l.current ? <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] font-bold text-critical-text"><span className="h-2 w-2 animate-pulse rounded-full bg-critical" />LIVE</span>
+        {l.current ? <span className="k-crit t-foot ml-auto flex shrink-0 items-center gap-1.5 text-k-ink"><span className="live-dot h-[7px] w-[7px] rounded-full bg-k" />Live</span>
           : <span className="ml-auto shrink-0 text-fg3"><Icon name="clock" size={12} /></span>}
       </p>
-      <button onClick={() => onOpen(main)} className="mt-1 min-w-0 text-left hover:text-accent">
-        <p className="truncate text-[15px] font-bold leading-5">{main.event.artist}</p>
+      <button onClick={() => onOpen(main)} className="mt-1 min-w-0 text-left hover:underline">
+        <p className="truncate t-heading">{main.event.artist}</p>
         <p className="text-xs text-fg2">
           {hhmm(main.start)}–{hhmm(main.end)}
           <span className="text-fg3"> · {l.current ? `mai are ${duration(main.end - now)}` : `pauză, începe ${inTime(main.start, now)}`}</span>
         </p>
       </button>
       {l.current && <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-sunk"><div className="h-full rounded-full" style={{ width: `${l.progress * 100}%`, background: color }} /></div>}
-      <p className="mt-1.5 truncate text-[11.5px] text-fg3">
+      <p className="mt-1.5 truncate text-[12px] text-fg3">
         {next.length ? <>Urmează: {next.map((s, i) => (
-          <span key={s.event.id}>{i > 0 && " · "}<button onClick={() => onOpen(s)} className="font-semibold text-fg2 hover:text-accent">{s.event.artist}</button> {hhmm(s.start)}</span>
+          <span key={s.event.id}>{i > 0 && " · "}<button onClick={() => onOpen(s)} className="font-semibold text-fg2 hover:underline">{s.event.artist}</button> {hhmm(s.start)}</span>
         ))}</> : "Ultimul set în seara asta"}
       </p>
     </div>
@@ -99,31 +99,31 @@ function ArtistDialog({ slot, stage, now, onClose, onPick, onFocus }: {
   return (
     <div className="fixed inset-0 z-[3000] grid place-items-end bg-black/40 sm:place-items-center" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={e.artist} onClick={(ev) => ev.stopPropagation()}
-        className="rise max-h-[85vh] w-full overflow-y-auto rounded-t-[26px] border border-t-4 border-line bg-surface p-5 sm:w-[420px] sm:rounded-[26px]" style={{ borderTopColor: color }}>
+        className="rise max-h-[85vh] w-full overflow-y-auto rounded-t-[26px] bg-surface p-5 shadow-(--shadow-float) sm:w-[420px] sm:rounded-[26px]">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap gap-1.5">
-              {live ? <Tag tone="critical" solid>Live acum</Tag> : done ? <Tag>Terminat</Tag> : <Tag tone="accent">Începe {inTime(slot.start, now)}</Tag>}
+              {live ? <Tag tone="critical" live>Live acum</Tag> : done ? <Tag>Terminat</Tag> : <Tag tone="sky">Începe {inTime(slot.start, now)}</Tag>}
               <StageTag name={stage?.stage.name ?? e.venue_poi_id} color={color} />
               <Tag tone="warn" title="Date fictive pentru demo">Date demo</Tag>
             </div>
-            <h3 className="t-display truncate">{e.artist}</h3>
+            <h3 className="t-large truncate">{e.artist}</h3>
             {e.title !== e.artist && <p className="text-[13px] text-fg2">{e.title}</p>}
           </div>
           <IconButton name="close" label="Închide" onClick={onClose} />
         </div>
         {live && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunk"><div className="h-full rounded-full" style={{ width: `${((now - slot.start) / (slot.end - slot.start)) * 100}%`, background: color }} /></div>}
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5">
-          {facts.map(([k, v]) => <div key={k}><dt className="t-eyebrow text-fg3">{k}</dt><dd className="text-[14px] font-semibold">{v}</dd></div>)}
+          {facts.map(([k, v]) => <div key={k}><dt className="t-foot text-fg3">{k}</dt><dd className="text-[14px] font-semibold">{v}</dd></div>)}
         </dl>
         {e.description && <p className="mt-4 text-[12.5px] text-fg3">{e.description}{info?.fictiv ? " Artist fictiv." : info ? " Cifre estimate." : ""}</p>}
         {rest.length > 1 && (
           <>
-            <p className="t-eyebrow mt-5 text-fg3">În seara asta pe {stage!.stage.name}</p>
+            <p className="t-foot mt-5 text-fg3">În seara asta pe {stage!.stage.name}</p>
             <ul className="mt-2 divide-y divide-line">
               {rest.map((s) => (
                 <li key={s.event.id}>
-                  <button onClick={() => onPick(s)} className={`flex w-full items-center gap-3 py-2 text-left hover:text-accent ${s.event.id === e.id ? "text-accent" : ""}`}>
+                  <button onClick={() => onPick(s)} className={`flex w-full items-center gap-3 py-2 text-left hover:underline ${s.event.id === e.id ? "font-semibold" : ""}`}>
                     <span className="w-[92px] shrink-0 text-xs tabular-nums text-fg3">{hhmm(s.start)}–{hhmm(s.end)}</span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{s.event.artist}</span>
                     {s.start <= now && now < s.end && <span className="h-2 w-2 rounded-full" style={{ background: color }} />}
@@ -139,10 +139,10 @@ function ArtistDialog({ slot, stage, now, onClose, onPick, onFocus }: {
   );
 }
 
-/** Stage name on the stage's colour (tinted pill + solid dot, readable in light and dark). */
+/** Stage name with the stage's colour as a dot. */
 export function StageTag({ name, color }: { name: string; color: string }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold text-fg" style={{ background: `${color}2e` }}>
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] font-medium text-fg3">
       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
       <span className="truncate">{name}</span>
     </span>

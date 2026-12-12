@@ -8,22 +8,23 @@ import { pressureColor, type ZonePressure } from "../../../../packages/shared/pr
 import { MapView } from "./MapView.tsx";
 import { StaffLayer } from "./StaffChat.tsx";
 import { iconHtml, type IconName } from "./Icon.tsx";
+import type { Kind } from "./ui.tsx";
 import { toLatLng } from "../lib/map.ts";
 import type { StaffOps } from "../lib/staffChat.ts";
 
 export const WINDOW_MIN = 5;
 /** The festival grounds (the rest of the sheet is the legend, parking and the beach). Same frame as Beacon. */
 const GROUNDS: L.LatLngBoundsExpression = [toLatLng(1430, 2000), toLatLng(3620, 300)];
-export const TYPE_META: Record<IncidentType, { icon: IconName; label: string }> = {
-  medical: { icon: "cross", label: "Medical" },
-  security: { icon: "shield", label: "Securitate" },
-  crowd: { icon: "users", label: "Aglomerație" },
-  lost_person: { icon: "child", label: "Persoană pierdută" },
-  technical: { icon: "wrench", label: "Tehnic" },
-  cleanliness: { icon: "broom", label: "Curățenie" },
-  other: { icon: "alert", label: "Altele" },
+export const TYPE_META: Record<IncidentType, { kind: Kind; icon: IconName; label: string }> = {
+  medical: { kind: "medical", icon: "cross", label: "Medical" },
+  security: { kind: "securitate", icon: "shield", label: "Securitate" },
+  crowd: { kind: "aglomeratie", icon: "users", label: "Aglomerație" },
+  lost_person: { kind: "copil_pierdut", icon: "child", label: "Persoană pierdută" },
+  technical: { kind: "tehnic", icon: "wrench", label: "Tehnic" },
+  cleanliness: { kind: "curatenie", icon: "broom", label: "Curățenie" },
+  other: { kind: "altele", icon: "alert", label: "Altele" },
 };
-export const SEV_COLOR = { 1: "#8b8b99", 2: "#f5a524", 3: "#d92d20" } as const;
+const SEV_COLOR = { 1: "#8b8b99", 2: "#f5a524", 3: "#d92d20" } as const;
 export const TEAMS = ["Echipa Medicală", "Securitate A", "Securitate B", "Staff Arena", "Staff Food Corner", "Staff Transport", "Curățenie", "Help Desk"];
 export const INTENT_LABEL: Record<string, string> = {
   water: "apă", toilet: "toalete", queue: "cozi", crowd: "aglomerație", safety: "siguranță", medical: "medical", transport: "transport",

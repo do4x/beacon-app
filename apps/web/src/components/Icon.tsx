@@ -52,7 +52,7 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 const partsOf = (name: IconName): Part[] => ICONS[name];
 
-export function Icon({ name, size = 20, stroke = 2, className = "" }: { name: IconName; size?: number; stroke?: number; className?: string }): ReactElement {
+export function Icon({ name, size = 20, stroke = 1.8, className = "" }: { name: IconName; size?: number; stroke?: number; className?: string }): ReactElement {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round"
       aria-hidden="true" className={`shrink-0 ${className}`}>

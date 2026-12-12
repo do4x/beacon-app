@@ -2,6 +2,7 @@
 // the staff state lives in the API server's memory (MOCK people, no Supabase tables), so there is no Realtime feed.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { IconName } from "../components/Icon.tsx";
+import type { Kind } from "../components/ui.tsx";
 import { api } from "./api.ts";
 
 export type DeptId = "securitate" | "medical" | "curatenie" | "bar_logistica" | "tehnic" | "coordonare";
@@ -93,16 +94,19 @@ export const DEPT_COLOR: Record<DeptId, string> = {
   coordonare: "#ec1c8c",
 };
 
-export const TASK_META: Record<string, { icon: IconName; label: string }> = {
-  medical: { icon: "cross", label: "Medical" },
-  securitate: { icon: "shield", label: "Securitate" },
-  copil_pierdut: { icon: "child", label: "Copil pierdut" },
-  toaleta: { icon: "broom", label: "Toaletă" },
-  curatenie: { icon: "broom", label: "Curățenie" },
-  tehnic: { icon: "wrench", label: "Tehnic" },
-  bar_logistica: { icon: "cup", label: "Bar / logistică" },
-  aglomeratie: { icon: "users", label: "Aglomerație" },
-  altele: { icon: "alert", label: "Altele" },
+/** Server texts carry emoji markers ("✅ … asignat automat"); the dashboard has its own icons. */
+export const noEmoji = (t: string) => t.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, "").replace(/\s{2,}/g, " ").trim();
+
+export const TASK_META: Record<string, { kind: Kind; icon: IconName; label: string }> = {
+  medical: { kind: "medical", icon: "cross", label: "Medical" },
+  securitate: { kind: "securitate", icon: "shield", label: "Securitate" },
+  copil_pierdut: { kind: "copil_pierdut", icon: "child", label: "Copil pierdut" },
+  toaleta: { kind: "toaleta", icon: "broom", label: "Toaletă" },
+  curatenie: { kind: "curatenie", icon: "broom", label: "Curățenie" },
+  tehnic: { kind: "tehnic", icon: "wrench", label: "Tehnic" },
+  bar_logistica: { kind: "bar_logistica", icon: "cup", label: "Bar / logistică" },
+  aglomeratie: { kind: "aglomeratie", icon: "users", label: "Aglomerație" },
+  altele: { kind: "altele", icon: "alert", label: "Altele" },
 };
 
 function usePoll(fn: () => Promise<void>, ms: number, deps: unknown[]) {
