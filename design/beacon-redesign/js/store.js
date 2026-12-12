@@ -375,7 +375,7 @@
 
   // ------------------------------------------------------------------ scenarios (prototype panel, Profile → Demo)
   B.resetDemo = () => {
-    const keep = { themeMode: state.themeMode, systemScheme: state.systemScheme };
+    const keep = { themeMode: state.themeMode, systemScheme: state.systemScheme, compare: state.compare };
     state = { ...initialState(), ...keep };
     subs.forEach((f) => f());
   };

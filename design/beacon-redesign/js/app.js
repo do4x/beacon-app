@@ -108,8 +108,31 @@
   SH.newdm ??= stubSheet('Mesaj nou');
 
   // ------------------------------------------------------------------ the app
+  // ------------------------------------------------------------------ the current Expo design, for comparison
+  // Screenshots of crowd-ops-mobile (web export, same simulated night) in reference/before/.
+  function beforeName(s, scheme) {
+    const dark = scheme === 'dark';
+    if (s.sheet?.name === 'profile') return ['08-profile-sheet', 'Profil'];
+    if (s.sheet?.name === 'report') return ['09-report-sheet', 'Raportează'];
+    if (s.tab === 'map') return dark ? ['12-map-dark', 'Hartă'] : ['04-map-heat', 'Hartă'];
+    if (s.tab === 'chat') return s.openChannel ? ['06-chat-thread', 'Conversație'] : dark ? ['13-chat-dark', 'Chat'] : ['05-chat-list', 'Chat'];
+    if (s.tab === 'assistant') return ['07-assistant', 'Asistent'];
+    if (!B.sel.task(s)) return ['10-task-idle', 'Sarcină'];
+    return dark ? ['11-task-dark', 'Sarcină'] : ['01-task-active', 'Sarcină'];
+  }
+  function BeforeShot() {
+    const s = B.useStore((x) => x);
+    const scheme = B.useScheme();
+    if (!s.compare) return null;
+    const [name, title] = beforeName(s, scheme);
+    return html`<div class="before-shot" role="img" aria-label=${`Designul actual: ${title}`} title="Clic pentru redesign" onClick=${() => B.setState({ compare: false })}>
+      <img src=${`reference/before/${name}.png`} alt="" draggable="false" />
+    </div>`;
+  }
+
   function App({ framed }) {
     const s = B.useStore((x) => ({ tab: x.tab, openChannel: x.openChannel }));
+    const compare = B.useStore((x) => !!x.compare);
     const scheme = B.useScheme();
     const [visited, setVisited] = useState(() => new Set([s.tab]));
     if (!visited.has(s.tab)) setVisited(new Set(visited).add(s.tab));
@@ -127,7 +150,8 @@
       ${s.tab === 'chat' && s.openChannel ? null : html`<div class="edge-fade" aria-hidden="true"></div><${TabBar} />`}
       <${SheetHost} />
       <${Toast} />
-      ${framed ? html`<div class="home-ind" style=${{ color: scheme === 'dark' ? '#FFF' : '#000' }}></div>` : null}
+      ${framed ? html`<${BeforeShot} />` : null}
+      ${framed && !compare ? html`<div class="home-ind" style=${{ color: scheme === 'dark' ? '#FFF' : '#000' }}></div>` : null}
     </div>`;
   }
 
@@ -161,6 +185,7 @@
 
   function Panel() {
     const mode = B.useStore((x) => x.themeMode);
+    const compare = B.useStore((x) => x.compare);
     const scheme = B.useScheme();
     const groups = [...new Set(B.SCENARIOS.map((x) => x.group))];
     return html`<aside class=${`panel theme-${scheme}`} style="background:none;color:var(--page-ink)" aria-label="Prototip">
@@ -175,6 +200,13 @@
           <span class="grow">${x.title}<small>${x.sub}</small></span>
         </button>`)}
       </div>`)}
+      <div class="group">
+        <h2>Comparație</h2>
+        <div class="seg3 seg2" role="group" aria-label="Comparație">
+          ${[[false, 'Redesign'], [true, 'Design actual']].map(([v, l]) => html`<button key=${l} type="button" aria-pressed=${String(!!compare === v)} onClick=${() => B.setState({ compare: v })}>${l}</button>`)}
+        </div>
+        <p class="note" style="margin:2px 0 0">Aceeași seară simulată, capturată din aplicația Expo de acum, pe ecranul pe care ești.</p>
+      </div>
       <div class="group">
         <h2>Aspect (ca în Profil)</h2>
         <div class="seg3" role="group" aria-label="Aspect">
@@ -202,11 +234,12 @@
       return () => window.removeEventListener('resize', on);
     }, []);
     const scheme = B.useScheme();
+    const compare = B.useStore((x) => !!x.compare);
     if (!m.framed) return html`<div class="stage bare"><${App} framed=${false} /></div>`;
     return html`<div class="stage">
       ${m.panel ? html`<${Panel} />` : null}
       <div class="device-wrap" style=${{ width: 414 * m.scale, height: 868 * m.scale }}>
-        <div class=${`device theme-${scheme}`} style=${{ transform: `scale(${m.scale})` }}>
+        <div class=${`device theme-${scheme}${compare ? ' comparing' : ''}`} style=${{ transform: `scale(${m.scale})` }}>
           <${App} framed=${true} />
         </div>
       </div>
