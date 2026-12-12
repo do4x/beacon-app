@@ -1,0 +1,98 @@
+{
+  "ts": "2026-08-15T22:30",
+  "simulated": true,
+  "note": "Densitate de aglomerare SIMULATĂ (snapshot de camere, celule de 5 × 5 m). Nu sunt date reale; Beacon doar estimează densitatea mulțimii.",
+  "scale": [
+    {
+      "id": "lime",
+      "label": "liber",
+      "color": "#bef264",
+      "upTo": 1
+    },
+    {
+      "id": "verde",
+      "label": "aerisit",
+      "color": "#4ade80",
+      "upTo": 2
+    },
+    {
+      "id": "galben",
+      "label": "plin",
+      "color": "#facc15",
+      "upTo": 3.5
+    },
+    {
+      "id": "portocaliu",
+      "label": "de monitorizat",
+      "color": "#f97316",
+      "upTo": 5
+    },
+    {
+      "id": "rosu",
+      "label": "risc de aglomerare",
+      "color": "#dc2626",
+      "upTo": null
+    }
+  ],
+  "alert": 5,
+  "watch": 3.5,
+  "people": 81277,
+  "covered_m2": 94115,
+  "hotspot_limit": 2.5,
+  "hotspots": [
+    {
+      "x": 3114,
+      "y": 726,
+      "max": 6.2,
+      "cells": 178
+    },
+    {
+      "x": 1945,
+      "y": 558,
+      "max": 3.3,
+      "cells": 21
+    },
+    {
+      "x": 2389,
+      "y": 1291,
+      "max": 3.2,
+      "cells": 35
+    },
+    {
+      "x": 2537,
+      "y": 1646,
+      "max": 3.2,
+      "cells": 37
+    },
+    {
+      "x": 1794,
+      "y": 751,
+      "max": 3.1,
+      "cells": 33
+    },
+    {
+      "x": 2769,
+      "y": 1540,
+      "max": 3.1,
+      "cells": 13
+    },
+    {
+      "x": 3051,
+      "y": 1172,
+      "max": 3.1,
+      "cells": 16
+    },
+    {
+      "x": 3173,
+      "y": 1642,
+      "max": 3,
+      "cells": 14
+    },
+    {
+      "x": 2713,
+      "y": 927,
+      "max": 2.9,
+      "cells": 21
+    }
+  ]
+}
