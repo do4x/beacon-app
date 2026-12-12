@@ -1,0 +1,125 @@
+/* Beacon design tokens. The app root carries .theme-light or .theme-dark (Profile → Aspect, or the system).
+   Mirrors DESIGN.md; the Expo port copies these values into src/theme.js. */
+
+.theme-light {
+  color-scheme: light;
+  --bg: #F3F3F5;
+  --card: #FFFFFF;
+  --card-2: #F7F7F9;
+  --fill: #EDEDF1;
+  --fill-press: #E3E3E8;
+  --line: rgba(12, 12, 24, 0.08);
+  --line-strong: rgba(12, 12, 24, 0.14);
+  --text: #0B0B0F;
+  --text-2: #5F5F67;
+  --text-3: #8C8C94;
+  --ink: #0B0B0F;
+  --on-ink: #FFFFFF;
+  --me: #0A84FF;
+  --me-halo: rgba(10, 132, 255, 0.18);
+  --glass: rgba(255, 255, 255, 0.74);
+  --glass-strong: rgba(255, 255, 255, 0.9);
+  --glass-line: rgba(12, 12, 24, 0.06);
+  --scrim: rgba(10, 10, 16, 0.32);
+  --shadow-card: 0 1px 2px rgba(15, 15, 30, 0.04), 0 10px 24px -14px rgba(15, 15, 30, 0.14);
+  --shadow-float: 0 12px 32px -12px rgba(15, 15, 30, 0.28), 0 2px 8px rgba(15, 15, 30, 0.06);
+  --card-ring: 0 0 #0000;
+  --glow-strength: 30%;
+  --bubble-theirs: #FFFFFF;
+  --st-ok: #1FA463;
+  --st-warn: #F59E0B;
+  --st-off: #A0A0A8;
+  --map-dim: 0;
+  --toast: rgba(14, 14, 18, 0.94);
+  --on-toast: #FFFFFF;
+  --on-toast-2: rgba(255, 255, 255, 0.68);
+}
+
+.theme-dark {
+  color-scheme: dark;
+  --bg: #0A0B0F;
+  --card: #15171D;
+  --card-2: #1B1D24;
+  --fill: #22252D;
+  --fill-press: #2A2D36;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-strong: rgba(255, 255, 255, 0.13);
+  --text: #F4F5F7;
+  --text-2: #A3A7B1;
+  --text-3: #6C707B;
+  --ink: #F4F5F7;
+  --on-ink: #0B0B0F;
+  --me: #3D9BFF;
+  --me-halo: rgba(61, 155, 255, 0.22);
+  --glass: rgba(26, 28, 35, 0.72);
+  --glass-strong: rgba(30, 32, 40, 0.92);
+  --glass-line: rgba(255, 255, 255, 0.08);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 0 #0000;
+  --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, 0.7);
+  --card-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --glow-strength: 36%;
+  --bubble-theirs: #1E2028;
+  --st-ok: #32D27F;
+  --st-warn: #FFB020;
+  --st-off: #6C707B;
+  --map-dim: 0.08;
+  --toast: rgba(36, 38, 46, 0.96);
+  --on-toast: #FFFFFF;
+  --on-toast-2: rgba(255, 255, 255, 0.66);
+}
+
+/* Signal colours: --k solid, --k-2 lighter ring start, --k-tint soft fill, --k-ink text on tint. */
+.theme-light {
+  --k: #8E8E96; --k-2: #C9C9CF; --k-tint: #EFEFF2; --k-ink: #55555D;
+}
+.theme-light .k-medical, .theme-light.k-medical { --k: #F0453A; --k-2: #FF9B85; --k-tint: #FFECEA; --k-ink: #B42318; }
+.theme-light .k-securitate, .theme-light.k-securitate { --k: #2E7CF6; --k-2: #8CC2FF; --k-tint: #E9F1FF; --k-ink: #1552BE; }
+.theme-light .k-copil_pierdut, .theme-light.k-copil_pierdut { --k: #F59E0B; --k-2: #FFD780; --k-tint: #FFF4DE; --k-ink: #8A5300; }
+.theme-light .k-aglomeratie, .theme-light.k-aglomeratie { --k: #FF7A1A; --k-2: #FFBC80; --k-tint: #FFF0E4; --k-ink: #A3470A; }
+.theme-light .k-curatenie, .theme-light.k-curatenie { --k: #12B5A0; --k-2: #7DE8D6; --k-tint: #E1F7F3; --k-ink: #0B6F63; }
+.theme-light .k-toaleta, .theme-light.k-toaleta { --k: #0AA6CC; --k-2: #7ED9F0; --k-tint: #E0F5FA; --k-ink: #0A6A84; }
+.theme-light .k-tehnic, .theme-light.k-tehnic { --k: #8B5CF6; --k-2: #C9B4FF; --k-tint: #F1ECFF; --k-ink: #5B35C9; }
+.theme-light .k-bar_logistica, .theme-light.k-bar_logistica { --k: #E0A800; --k-2: #FFE27A; --k-tint: #FFF8D9; --k-ink: #7E5D00; }
+.theme-light .k-altele, .theme-light.k-altele, .theme-light .k-neutral { --k: #8E8E96; --k-2: #C9C9CF; --k-tint: #EFEFF2; --k-ink: #55555D; }
+.theme-light .k-coordonare, .theme-light.k-coordonare, .theme-light .k-brand { --k: #E0338E; --k-2: #FF9CCB; --k-tint: #FDE8F2; --k-ink: #A0145D; }
+.theme-light .k-ok, .theme-light.k-ok { --k: #1FA463; --k-2: #7FE0AA; --k-tint: #E3F6EB; --k-ink: #0E7A43; }
+.theme-light .k-warn, .theme-light.k-warn { --k: #F59E0B; --k-2: #FFD780; --k-tint: #FFF4DE; --k-ink: #8A5300; }
+.theme-light .k-crit, .theme-light.k-crit { --k: #F0453A; --k-2: #FF9B85; --k-tint: #FFECEA; --k-ink: #B42318; }
+.theme-light .k-me, .theme-light.k-me { --k: #0A84FF; --k-2: #8CC8FF; --k-tint: #E6F2FF; --k-ink: #0A5BC4; }
+
+.theme-dark {
+  --k: #8E8E96; --k-2: #B9B9C0; --k-tint: rgba(142, 142, 150, 0.16); --k-ink: #C2C2C9;
+}
+.theme-dark .k-medical, .theme-dark.k-medical { --k: #FF5A4F; --k-2: #FF9B85; --k-tint: rgba(255, 90, 79, 0.16); --k-ink: #FF9A90; }
+.theme-dark .k-securitate, .theme-dark.k-securitate { --k: #4C93FF; --k-2: #9CCBFF; --k-tint: rgba(76, 147, 255, 0.16); --k-ink: #9CC6FF; }
+.theme-dark .k-copil_pierdut, .theme-dark.k-copil_pierdut { --k: #FFB020; --k-2: #FFD780; --k-tint: rgba(255, 176, 32, 0.15); --k-ink: #FFCB66; }
+.theme-dark .k-aglomeratie, .theme-dark.k-aglomeratie { --k: #FF8A33; --k-2: #FFBC80; --k-tint: rgba(255, 138, 51, 0.15); --k-ink: #FFB27A; }
+.theme-dark .k-curatenie, .theme-dark.k-curatenie { --k: #2CD1BA; --k-2: #8AF0DE; --k-tint: rgba(44, 209, 186, 0.14); --k-ink: #7FE6D4; }
+.theme-dark .k-toaleta, .theme-dark.k-toaleta { --k: #22BFE6; --k-2: #8ADFF3; --k-tint: rgba(34, 191, 230, 0.14); --k-ink: #84D9EF; }
+.theme-dark .k-tehnic, .theme-dark.k-tehnic { --k: #A07BFF; --k-2: #CDB9FF; --k-tint: rgba(160, 123, 255, 0.16); --k-ink: #C6B2FF; }
+.theme-dark .k-bar_logistica, .theme-dark.k-bar_logistica { --k: #F5C518; --k-2: #FFE27A; --k-tint: rgba(245, 197, 24, 0.14); --k-ink: #F7D35C; }
+.theme-dark .k-altele, .theme-dark.k-altele, .theme-dark .k-neutral { --k: #8E8E96; --k-2: #B9B9C0; --k-tint: rgba(142, 142, 150, 0.16); --k-ink: #C2C2C9; }
+.theme-dark .k-coordonare, .theme-dark.k-coordonare, .theme-dark .k-brand { --k: #FF4FA6; --k-2: #FFA6D3; --k-tint: rgba(255, 79, 166, 0.16); --k-ink: #FF9FD0; }
+.theme-dark .k-ok, .theme-dark.k-ok { --k: #32D27F; --k-2: #8DF0B8; --k-tint: rgba(50, 210, 127, 0.14); --k-ink: #7BE3A9; }
+.theme-dark .k-warn, .theme-dark.k-warn { --k: #FFB020; --k-2: #FFD780; --k-tint: rgba(255, 176, 32, 0.15); --k-ink: #FFCB66; }
+.theme-dark .k-crit, .theme-dark.k-crit { --k: #FF5A4F; --k-2: #FF9B85; --k-tint: rgba(255, 90, 79, 0.16); --k-ink: #FF9A90; }
+.theme-dark .k-me, .theme-dark.k-me { --k: #3D9BFF; --k-2: #9CCBFF; --k-tint: rgba(61, 155, 255, 0.16); --k-ink: #9CC6FF; }
+
+/* Crowd density scale (assets/heat.json), shared by both themes. */
+.app {
+  --d-liber: #BEF264;
+  --d-aerisit: #4ADE80;
+  --d-plin: #FACC15;
+  --d-monitor: #F97316;
+  --d-risc: #DC2626;
+  --brand-pink: #FF8AC4;
+  --brand-sky: #8FD3FF;
+  --r-tile: 18px;
+  --r-card: 24px;
+  --r-hero: 28px;
+  --r-sheet: 32px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --font: var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+}

@@ -1,5 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
+import "leaflet/dist/leaflet.css";
+import "../../globals.css";
 
 // In-app WebView page for the Expo app (apps/mobile). Leaflet needs `window`: client-side only.
 const View = dynamic(() => import("../../../views/EmbedOps.tsx").then((m) => m.EmbedOps), {

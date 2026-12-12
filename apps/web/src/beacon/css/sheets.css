@@ -1,0 +1,121 @@
+/* Sheets: Profil (js/sheets/profile.js) and Raportează (js/sheets/report.js). Everything is scoped under the
+   sheet's own content root (.sh-profile, .sh-report, .sh-report-foot); the few rules that touch B.Sheet's own parts
+   (focus ring, close button, body padding) reach them only through :has(> .sheet-body > .sh-*), so other sheets
+   and the screens stay untouched. Colours only through tokens.css variables and the k-<kind> classes. */
+
+/* B.Sheet focuses the dialog itself when it opens (for screen readers). Framing the whole sheet in a focus ring
+   helps nobody, so drop it on these two; every control inside keeps its own ring. */
+.sheet:has(> .sheet-body > .sh-profile):focus-visible,
+.sheet:has(> .sheet-body > .sh-report):focus-visible { outline: none; }
+
+/* ------------------------------------------------------------------ shared by both sheets */
+.sh-profile, .sh-report { padding-bottom: 6px; }
+.sh-profile .sh-sec, .sh-report .sh-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 4px 8px; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--text-2); }
+.sh-profile .sh-hint, .sh-report .sh-hint { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.sh-profile .sh-block, .sh-report .sh-block { display: block; }
+/* Touch: the small pill buttons reach 44 px to the finger without growing on screen; choice tracks are 44 tall. */
+.sh-profile .seg { height: 44px; }
+
+/* Lists clip their rows (rounded card), so a row's focus ring goes inside the row instead of around it. */
+.sh-profile .list .row:focus-visible, .sh-report .list .row:focus-visible { outline-offset: -3px; border-radius: 20px; }
+.sh-profile .sh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+/* The close button is drawn at 34 px; its touch area reaches 44. */
+.sheet:has(> .sheet-body > .sh-profile) .sheet-head .ibtn::before,
+.sheet:has(> .sheet-body > .sh-report) .sheet-head .ibtn::before { inset: -5px; }
+/* A button that is working keeps its full colour (the spinner says it is busy; .38 would read as "not allowed"). */
+.sh-profile .btn[aria-busy=true], .sh-report-foot .btn[aria-busy=true] { opacity: 1; }
+/* Content that scrolls up under the title fades out there instead of being sliced. */
+.sh-profile .sh-topfade, .sh-report .sh-topfade { position: sticky; top: -6px; z-index: 3; height: 20px; margin: -6px -20px -14px; background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); opacity: 0; transition: opacity .18s ease; pointer-events: none; }
+.sh-profile.scrolled .sh-topfade, .sh-report.scrolled .sh-topfade { opacity: 1; }
+/* "a · b · c" lines break only between their parts. */
+.sh-profile .sh-parts > span { display: inline-block; }
+
+/* ------------------------------------------------------------------ Profil */
+.sh-profile { padding-bottom: calc(var(--safe-bottom) + 8px); }
+
+/* who: big avatar with the status ring, name, role line */
+.sh-profile .sh-who { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 8px 22px; }
+.sh-profile .sh-who .av.ringed { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--status, var(--text-3)); }
+.sh-profile .sh-name { margin-top: 18px; }
+.sh-profile .sh-role { margin-top: 3px; max-width: 300px; }
+
+/* today: shift left as one big figure, a slim capsule, three small figures */
+.sh-profile .sh-today { padding: 16px 20px 18px; }
+.sh-profile .sh-today-h { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.sh-profile .sh-today-v { margin-top: 6px; white-space: nowrap; }
+.sh-profile .sh-today-l { margin-left: 8px; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
+.sh-profile .sh-today-none { font-size: 22px; line-height: 30px; letter-spacing: -0.02em; }
+.sh-profile .sh-bar { margin-top: 12px; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.sh-profile .sh-bar > span { display: block; height: 100%; min-width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--k-2), var(--k)); transition: width .9s var(--ease-out); }
+.sh-profile .sh-stats { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+/* state card: a block on top (segmented control or coordinator scope), then the end-of-shift row */
+.sh-profile .sh-split { position: relative; padding: 16px 16px 14px; }
+.sh-profile .sh-split::after { content: ""; position: absolute; left: 16px; right: 0; bottom: 0; height: 1px; background: var(--line); }
+.sh-profile .sh-split > .sh-hint { margin: 10px 4px 0; }
+.sh-profile .sh-coord { display: flex; align-items: flex-start; gap: 14px; }
+.sh-profile .sh-coord .grow { padding-top: 1px; }
+.sh-profile .sh-coord .sh-coord-solo { padding-top: 9px; }
+.sh-profile .sh-zones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sh-profile .sh-coord-hint { margin-top: 10px; }
+.sh-profile .sh-off { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 14px 16px; }
+.sh-profile .sh-off .btn { flex: none; }
+
+/* appearance */
+.sh-profile .sh-pad { padding: 16px; }
+.sh-profile .sh-pad > .sh-hint { margin: 10px 4px 0; }
+
+/* test accounts */
+.sh-profile .sh-person { min-height: 64px; }
+.sh-profile .sh-check { color: var(--text); }
+.sh-profile .sh-group + .sh-group { border-top: 1px solid var(--line); }
+.sh-profile .sh-group-h { padding: 14px 16px 2px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+.sh-profile .sh-group .row:first-of-type::before { display: none; }
+.sh-profile .sh-more { min-height: 56px; }
+.sh-profile .sh-group + .sh-more::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 1px; background: var(--line); }
+.sh-profile .sh-more .row-t { font-weight: 600; }
+.sh-profile .sh-chev { color: var(--text-3); transition: transform .25s var(--ease-out); }
+.sh-profile .sh-more[aria-expanded=true] .sh-chev { transform: rotate(180deg); }
+
+/* server */
+.sh-profile .sh-server { min-height: 60px; }
+.sh-profile .sh-dot { width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; flex: none; background: var(--st-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-ok) 18%, transparent); }
+
+/* ------------------------------------------------------------------ Raportează */
+/* The footer button stays put, so the body needs no deep bottom padding: the whole form fits a 390 x 844 phone
+   with its safe areas (the framed phone). */
+.sheet-body:has(> .sh-report) { padding-bottom: 8px; }
+.sh-report { padding-bottom: 0; }
+.sh-report .sh-q { margin: 2px 4px 0; }
+.sh-report .sh-q-sub { margin: 4px 4px 0; }
+
+/* kinds: 3 x 3, each in its signal colour until one is chosen; then only the choice keeps its colour */
+.sh-report .sh-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.sh-report .sh-kind { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 74px; padding: 9px 6px 8px; border: 0; border-radius: var(--r-tile); background: var(--card); box-shadow: var(--shadow-card), var(--card-ring); color: var(--text); font: inherit; text-align: center; cursor: pointer; transition: transform .12s var(--ease-out), background-color .2s ease, box-shadow .2s ease; }
+.sh-report .sh-kind:active { transform: scale(.96); }
+.sh-report .sh-kind .kb { transition: background-color .2s ease, color .2s ease; }
+.sh-report .sh-kind-l { font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.sh-report .sh-kind.dim .sh-kind-l { color: var(--text-2); }
+.sh-report .sh-kind[aria-checked=true] { background: linear-gradient(var(--k-tint), var(--k-tint)), var(--card); box-shadow: inset 0 0 0 2px var(--k); }
+.sh-report .sh-kind[aria-checked=true] .sh-kind-l { color: var(--k-ink); }
+
+/* details */
+.sh-report .sh-sec { margin: 18px 4px 7px; }
+.sh-report .sh-opt { font-weight: 500; }
+.sh-report .sh-desc { display: block; min-height: 74px; max-height: 168px; overflow-y: auto; scrollbar-width: none; }
+.sh-report .sh-desc::placeholder { color: color-mix(in srgb, var(--text-2) 60%, var(--text-3)); }
+.sh-report .sh-desc:focus-visible { outline: none; }
+.sh-report .sh-count { margin: 6px 6px 0; text-align: right; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+
+/* urgent + where */
+.sh-report .sh-list { margin-top: 10px; }
+.sh-report .sh-urgent { cursor: pointer; }
+.sh-report .sh-urgent .row-ic { transition: background-color .2s ease, color .2s ease; }
+.sh-report .sh-urgent .row-s { text-wrap: pretty; }
+/* a long zone name breaks into even lines ("Locația ta · Promenada Est" / "(Str. Emil Costinescu)") */
+.sh-report .sh-list .row-t { text-wrap: balance; }
+
+/* footer: the one action; when the form runs on below it (small phones), it fades out there instead of being cut */
+.sh-report-foot { position: relative; }
+.sh-report-foot::before { content: ""; position: absolute; left: -20px; right: -20px; top: -34px; height: 24px; background: linear-gradient(to top, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; opacity: 0; transition: opacity .18s ease; }
+.sh-report-foot.more::before { opacity: 1; }

@@ -1,0 +1,97 @@
+/* Asistent tab (js/screens/assistant.js): greeting and suggestion cards, the conversation (my questions in ink
+   bubbles, answers as plain text with a small spark mark, receipts and links under them), the "working" line and
+   the glass composer above the tab bar. Everything sits under .scr-assistant. */
+
+/* clip, not hidden: the glow is 10% wider than the screen on each side, and .app (overflow: hidden) can still be
+   scrolled by script, so a scrollIntoView or a focus jump would slide the whole app 39px sideways. */
+.scr-assistant { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: clip; }
+/* The shell layers .screen > .glow/.scroll/.bar; this root sits in between, so restate them. */
+.scr-assistant > .glow { z-index: 0; }
+.scr-assistant > .scroll { z-index: 1; scroll-padding-bottom: 24px; }
+.scr-assistant > .bar { z-index: 3; }
+.scr-assistant .as-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ------------------------------------------------------------------ empty: orb, greeting, suggestions */
+/* Centred in the room between the title and the composer when the screen is tall, top-aligned when it is not. */
+.scr-assistant .as-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100% - var(--safe-top) - 84px); text-align: center; padding: 6px 0 0; }
+.scr-assistant .as-hero { width: 68px; height: 68px; box-shadow: 0 20px 44px -16px color-mix(in srgb, var(--brand-pink) 80%, transparent), 0 10px 30px -18px color-mix(in srgb, var(--brand-sky) 90%, transparent); }
+.scr-assistant .as-hello { margin-top: 18px; }
+.scr-assistant .as-lead { max-width: 300px; margin-top: 6px; }
+.scr-assistant .as-sugg { width: 100%; margin-top: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }
+.scr-assistant .as-card { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 124px; padding: 13px 14px 14px; border: 0; border-radius: var(--r-card); background: var(--card); color: var(--text); text-align: left; cursor: pointer; transition: transform .12s var(--ease-out), background-color .15s; }
+.scr-assistant .as-card:active { transform: scale(.97); background: var(--card-2); }
+.scr-assistant .as-card-ic { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--text); }
+.scr-assistant .as-card-txt { display: block; width: 100%; }
+.scr-assistant .as-card-t { display: block; font-size: 15.5px; line-height: 20px; font-weight: 600; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+.scr-assistant .as-card-s { display: block; margin-top: 4px; font-size: 13px; line-height: 17px; font-weight: 500; color: var(--text-2); }
+
+/* ------------------------------------------------------------------ conversation */
+.scr-assistant .as-log { display: flex; flex-direction: column; gap: 24px; padding-top: 4px; }
+.scr-assistant .as-turn { animation: as-in .26s var(--ease-out) both; }
+@keyframes as-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.scr-assistant .as-me { align-self: flex-end; max-width: 82%; padding: 9px 14px 10px; border-radius: 20px 20px 6px 20px; background: var(--ink); color: var(--on-ink); font-size: 16px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.scr-assistant .as-ai { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.scr-assistant .as-mark { width: 28px; height: 28px; margin-top: -2px; box-shadow: 0 4px 10px -5px color-mix(in srgb, var(--brand-pink) 80%, transparent); }
+.scr-assistant .as-body { min-width: 0; }
+.scr-assistant .as-text { font-size: 16px; line-height: 23px; color: var(--text); overflow-wrap: anywhere; }
+.scr-assistant .as-text p, .scr-assistant .as-text ul { margin: 0; }
+.scr-assistant .as-text > p + p, .scr-assistant .as-text > p + ul, .scr-assistant .as-text > ul + p, .scr-assistant .as-text > ul + ul { margin-top: 8px; }
+.scr-assistant .as-text strong { font-weight: 620; }
+.scr-assistant .as-text ul { padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.scr-assistant .as-text li { position: relative; padding-left: 17px; }
+.scr-assistant .as-text li::before { content: ""; position: absolute; left: 3px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--text-2); }
+
+/* Receipts: what the assistant did. Tappable when they point at a task or a chat. */
+.scr-assistant .as-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.scr-assistant .as-act { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px 10px 12px; border: 0; border-radius: var(--r-tile); background: var(--card); color: var(--text); text-align: left; font: inherit; }
+.scr-assistant button.as-act { cursor: pointer; transition: transform .12s var(--ease-out), background-color .15s; }
+.scr-assistant button.as-act:active { transform: scale(.985); background: var(--card-2); }
+.scr-assistant .as-act-ic { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--k-tint); color: var(--k-ink); }
+.scr-assistant .as-act-t { display: block; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+/* Two lines before it cuts: "Curățenie · Promenada Est (Str. Emil Costinescu)" keeps its zone. */
+.scr-assistant .as-act-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); overflow-wrap: anywhere; }
+.scr-assistant .as-act-go { flex: none; display: inline-flex; align-items: center; gap: 1px; font-size: 14px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+.scr-assistant .as-act.is-pending .as-act-t { color: var(--text-2); }
+.scr-assistant .as-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: as-spin .8s linear infinite; }
+@keyframes as-spin { to { transform: rotate(360deg); } }
+
+/* Links to the screens an answer is about. */
+.scr-assistant .as-refs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.scr-assistant .as-ref { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px 0 13px; border: 0; border-radius: 20px; background: var(--card); color: var(--text); font-size: 14px; line-height: 18px; font-weight: 600; cursor: pointer; transition: transform .12s var(--ease-out), background-color .15s; }
+.scr-assistant .as-ref::before { content: ""; position: absolute; inset: -2px 0; }
+.scr-assistant .as-ref:active:not([disabled]) { transform: scale(.96); background: var(--card-2); }
+.scr-assistant .as-ref svg { color: var(--text-2); }
+.scr-assistant .as-ref[disabled] { opacity: .45; cursor: default; }
+
+/* "Conversație nouă": B.IconButton's look, disabled while an answer is on its way. */
+.scr-assistant .as-new[disabled] { opacity: .38; cursor: default; }
+.scr-assistant .as-new[disabled]:active { transform: none; }
+
+/* Working: the mark breathes, the line says what it is looking at. */
+.scr-assistant .as-typing .as-mark { animation: as-breathe 1.5s ease-in-out infinite; }
+@keyframes as-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(.84); } }
+.scr-assistant .as-shimmer { display: inline-block; font-size: 16px; line-height: 23px; font-weight: 500; color: var(--text-2); background: linear-gradient(90deg, var(--text-2) 0%, var(--text-2) 38%, var(--text) 50%, var(--text-2) 62%, var(--text-2) 100%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: as-shimmer 2.1s linear infinite; }
+@keyframes as-shimmer { from { background-position: 115% 0; } to { background-position: -115% 0; } }
+
+/* ------------------------------------------------------------------ composer above the tab bar */
+.scr-assistant .as-fade { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: calc(var(--safe-bottom) + 84px + var(--as-h, 56px) + 26px); pointer-events: none; background: linear-gradient(to top, var(--bg) 0%, var(--bg) 52%, color-mix(in srgb, var(--bg) 70%, transparent) 76%, transparent); }
+.scr-assistant .as-composer { position: absolute; z-index: 45; left: 16px; right: 16px; bottom: calc(var(--safe-bottom) + 84px); margin: 0; display: flex; align-items: flex-end; gap: 8px; min-height: 56px; padding: 5px 5px 5px 20px; border-radius: 28px; background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(190%); backdrop-filter: blur(26px) saturate(190%); border: 1px solid var(--glass-line); box-shadow: var(--shadow-float); transition: box-shadow .15s; }
+.scr-assistant .as-composer:focus-within { box-shadow: var(--shadow-float), 0 0 0 1.5px color-mix(in srgb, var(--ink) 40%, transparent); }
+.scr-assistant .as-input { flex: 1; min-width: 0; display: block; height: 44px; max-height: 124px; margin: 0; padding: 11px 0; border: 0; outline: 0; background: none; resize: none; font: 400 16px/22px var(--font); color: var(--text); overflow-y: auto; scrollbar-width: none; }
+.scr-assistant .as-input::-webkit-scrollbar { display: none; }
+.scr-assistant .as-input:focus-visible { outline: none; }
+.scr-assistant .as-input::placeholder { color: var(--text-2); opacity: 1; }
+.scr-assistant .as-send { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--on-ink); cursor: pointer; transition: transform .12s var(--ease-out), background-color .15s, color .15s; }
+.scr-assistant .as-send:active:not([disabled]) { transform: scale(.92); }
+.scr-assistant .as-send[disabled] { background: var(--fill); color: var(--text-3); cursor: default; }
+
+/* Cards lift on the light canvas and get a hairline in the dark. (Each theme takes its one value: tokens.css sets
+   --card-ring: none in light and --shadow-card: none in dark, which voids app.css's comma list.) */
+.theme-light .scr-assistant .as-card, .theme-light .scr-assistant .as-act, .theme-light .scr-assistant .as-ref, .theme-light .scr-assistant .ibtn-card { box-shadow: var(--shadow-card); }
+.theme-dark .scr-assistant .as-card, .theme-dark .scr-assistant .as-act, .theme-dark .scr-assistant .as-ref, .theme-dark .scr-assistant .ibtn-card { box-shadow: var(--card-ring); }
+
+@media (prefers-reduced-motion: reduce) {
+  .scr-assistant .as-shimmer { -webkit-text-fill-color: currentColor; background: none; }
+}

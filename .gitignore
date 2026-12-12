@@ -8,5 +8,3 @@ dist/
 .next/
 *.tsbuildinfo
 data/staff/runtime-state.json
-# copied from design/beacon-redesign by apps/web/next.config.ts
-apps/web/public/beacon/lib/

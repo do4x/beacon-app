@@ -1,0 +1,30 @@
+/* The page around the phone: colours, the device frame, and the four phones side by side on a laptop. */
+:root { color-scheme: light dark; --page: light-dark(#E7E7EB, #040406); --page-ink: light-dark(#0B0B0F, #F4F5F7); --page-ink-2: light-dark(#5F5F67, #A3A7B1); --page-card: light-dark(#FFFFFF, #121318); --page-line: light-dark(rgba(12,12,24,.08), rgba(255,255,255,.08)); }
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--page); color: var(--page-ink); font: 16px/1.5 var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; font-optical-sizing: auto; }
+button { font: inherit; color: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--me, #0A84FF); outline-offset: 2px; }
+
+.stage { height: 100%; display: flex; align-items: center; justify-content: center; gap: 56px; padding: 24px; }
+.stage .boot { font-size: 15px; color: var(--page-ink-2); }
+.device-wrap { flex: none; position: relative; }
+.device { position: absolute; left: 0; top: 0; width: 414px; height: 868px; padding: 12px; border-radius: 66px; background: #0C0C10; box-shadow: 0 0 0 1.5px #2A2B31, 0 40px 80px -30px rgba(0,0,0,.45), 0 18px 36px -18px rgba(0,0,0,.35); transform-origin: 0 0; }
+.device::after { content: ""; position: absolute; top: 23px; left: 50%; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #000; z-index: 50; pointer-events: none; }
+.device .app { width: 390px; height: 844px; border-radius: 54px; }
+.home-ind { position: absolute; bottom: 20px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: currentColor; opacity: .85; z-index: 100; pointer-events: none; }
+
+/* Phone-sized viewports: the app is the page. */
+.stage.bare { padding: 0; gap: 0; display: block; }
+.stage.bare .app { position: fixed; inset: 0; width: auto; height: auto; border-radius: 0; }
+
+/* Four phones */
+.wall { height: 100%; display: flex; flex-direction: column; }
+.wall-bar { flex: none; display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 24px; }
+.wall-bar h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
+.wall-bar p { margin: 0; font-size: 14px; color: var(--page-ink-2); }
+.wall-link { margin-left: auto; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 999px; background: var(--page-card); box-shadow: 0 0 0 1px var(--page-line); color: var(--page-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+.wall-phones { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.wall .device { outline: 5px solid transparent; }
