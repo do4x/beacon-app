@@ -81,6 +81,9 @@ export const STRINGS = {
       mapSatellite: "Satelit",
       mapIllustration: "Ilustrație",
       mapStyle: "Stil hartă",
+      sky: "Cerul hărții 3D",
+      skySunset: "Apus",
+      skyNight: "Noapte",
     },
   },
   en: {
@@ -161,6 +164,9 @@ export const STRINGS = {
       mapSatellite: "Satellite",
       mapIllustration: "Illustration",
       mapStyle: "Map style",
+      sky: "3D map sky",
+      skySunset: "Sunset",
+      skyNight: "Night",
     },
   },
 };

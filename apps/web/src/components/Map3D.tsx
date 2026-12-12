@@ -84,6 +84,12 @@ function nameTag(text: string, kind: "target" | "suggestion" | "category", color
 type Mood = "zi" | "apus" | "noapte";
 /** The app's sky: a starry night with Nibiru as the moon, otherwise Nibiru rising from the sea as the sun. */
 const moodAt = (hour: number): Mood => { const h = ((hour % 24) + 24) % 24; return h >= 21.25 || h < 5.5 ? "noapte" : "apus"; };
+/** The sky the user picked with the sunset / night switch, shared by every 3D map; null = follow the hour. */
+type SkyPick = "apus" | "noapte" | null;
+const SKY_KEY = "nibiru.sky3d";
+const readSky = (): SkyPick => {
+  try { const v = localStorage.getItem(SKY_KEY); return v === "apus" || v === "noapte" ? v : null; } catch { return null; }
+};
 
 /** lighting.ts is growing a mood API; until every build has it, fall back to the hour. */
 type Light = Lighting & { setMood?: (m: Mood) => void; update?: (camera: THREE.Camera, t: number) => void; nibiru?: THREE.Vector3 };
@@ -185,6 +191,8 @@ type Scene3D = {
   flyTo: (to: Partial<View>) => void;
   home: () => void;
   setLight: (hour: number) => void;
+  /** Sky picked by the user (null = by the hour). */
+  setSky: (pick: SkyPick) => void;
   pulses: Set<{ obj: THREE.Object3D; amp: number; speed: number }>;
   setSelectedWorld: (p: THREE.Vector3 | null) => void;
   fitDist: (sx: number, sz: number) => number;
@@ -202,7 +210,8 @@ type Scene3D = {
 export default function Map3D({ card, user, className, active: activeProp, selected, onSelect, hour, onAnchor, focusUserKey, homeKey, overlay, procedural: showProcedural, intro: introProp }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
-  const { lang } = useLang();
+  const { lang, t } = useLang();
+  const [sky, setSkyState] = useState<SkyPick>(readSky);
   const [ownActive, setOwnActive] = useState<Set<string>>(() => new Set()); // no category highlighted by default
   const active = activeProp ?? ownActive;
   const activeRef = useRef(active);
@@ -323,13 +332,15 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     let lighting: Light | null = null;
     let festival: Festival | null = null;
     let hourNow = new Date().getHours() + new Date().getMinutes() / 60;
+    let skyPick: SkyPick = null;
     const applyLight = () => {
       if (!lighting) return;
-      const mood = moodAt(hourNow);
+      const mood = skyPick ?? moodAt(hourNow);
       if (lighting.setMood) lighting.setMood(mood);
       else lighting.setHour(mood === "noapte" ? 23 : 20.3);
     };
     const setLight = (h: number) => { hourNow = h; applyLight(); };
+    const setSky = (pick: SkyPick) => { skyPick = pick; applyLight(); };
 
     // Darkens the ground only (multiply), for overlays that draw coloured layers on it. It is drawn right after the
     // ground and before everything else, without depth: no flicker, and the buildings keep their colours.
@@ -615,7 +626,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     };
 
     s3d.current = {
-      scene, track, makePin, pinLabel, view, setLight, pulses, fitDist, camera, dom: renderer.domElement,
+      scene, track, makePin, pinLabel, view, setLight, setSky, pulses, fitDist, camera, dom: renderer.domElement,
       flyTo: (to) => { steered = true; endIntro(); flyTo(to); },
       home: () => { steered = true; endIntro(); home(); },
       place, frontView: (x, y) => frontView(x, y),
@@ -648,6 +659,12 @@ export default function Map3D({ card, user, className, active: activeProp, selec
   useEffect(() => {
     s3d.current?.setLight(hour ?? new Date().getHours() + new Date().getMinutes() / 60);
   }, [hour, ready]);
+  useEffect(() => { s3d.current?.setSky(sky); }, [sky, ready]);
+  const shownSky = sky ?? moodAt(hour ?? new Date().getHours() + new Date().getMinutes() / 60);
+  const pickSky = (m: "apus" | "noapte") => {
+    setSkyState(m);
+    try { localStorage.setItem(SKY_KEY, m); } catch { /* storage blocked */ }
+  };
 
   // ---------- overlay from another feature (CCTV planner) ----------
   useEffect(() => {
@@ -792,6 +809,15 @@ export default function Map3D({ card, user, className, active: activeProp, selec
           })}
         </div>
       )}
+      {/* Sky switch: sunset (Nibiru rising from the sea) or night (stars, Nibiru as the moon). */}
+      <div role="group" aria-label={t.explore.sky} className="absolute bottom-3 right-3 z-10 flex rounded-full bg-night-3/95 p-1 text-xs font-semibold shadow-xl">
+        {([["apus", "🌅", t.explore.skySunset], ["noapte", "🌙", t.explore.skyNight]] as const).map(([id, icon, label]) => (
+          <button key={id} type="button" onClick={() => pickSky(id)} aria-pressed={shownSky === id}
+            className={`flex items-center gap-1 rounded-full px-3 py-1.5 transition ${shownSky === id ? "bg-pink-soft text-night" : "text-white/70 hover:text-white"}`}>
+            <span aria-hidden>{icon}</span>{label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
