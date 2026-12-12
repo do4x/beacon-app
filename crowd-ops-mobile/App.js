@@ -43,7 +43,7 @@ export default function App() {
 }
 
 function Root({ fontsReady }) {
-  const { C, scheme } = useTheme();
+  const { C } = useTheme();
 
   // The window behind the app (seen during keyboard and sheet animations) follows the theme too.
   useEffect(() => {
@@ -57,7 +57,6 @@ function Root({ fontsReady }) {
         <SessionProvider>
           <Tabs />
         </SessionProvider>
-        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -69,10 +68,9 @@ const SCREENS = { task: TaskScreen, map: MapScreen, chat: ChatScreen, assistant:
 // A tab stays mounted once opened, so the map keeps its zoom and the assistant its conversation.
 function Tabs() {
   const { tab, setTab, myTasks, unread, openChannel } = useSession();
+  const { scheme } = useTheme();
   const [visited, setVisited] = useState(() => new Set([tab]));
-  useEffect(() => {
-    setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab)));
-  }, [tab]);
+  if (!visited.has(tab)) setVisited(new Set(visited).add(tab));
 
   const tabs = [
     { key: 'task', label: 'Sarcină', icon: 'task', badge: tab === 'task' ? 0 : myTasks.length },
@@ -98,6 +96,7 @@ function Tabs() {
       {/* an open conversation gets the whole screen for its composer; the back button returns to the list */}
       {!(tab === 'chat' && openChannel) && <TabBar tabs={tabs} active={tab} onChange={setTab} />}
       <TaskToast />
+      <StatusBar style={tab === 'chat' || scheme === 'dark' ? 'light' : 'dark'} />
     </View>
   );
 }
