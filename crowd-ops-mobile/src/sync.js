@@ -4,11 +4,23 @@
 // Transport: the web dashboard's dev-server relay. `npm run dev` in crowd-ops re-broadcasts
 // 'nibiru:sync' events to every client on Vite's WebSocket (see nibiruSyncRelay in vite.config.js),
 // so the phone app and the laptop dashboard share incidents and chat live.
-// Set EXPO_PUBLIC_SYNC_URL=http://<laptop-ip>:5173 in crowd-ops-mobile/.env.local to turn it on.
-// Without it the app runs on its own mock data. Replace with the backend WebSocket later.
+// In development it finds the dashboard by itself: crowd-ops' dev server (port 5173) on the same
+// computer as the Expo server that loaded the app. EXPO_PUBLIC_SYNC_URL overrides that.
+// If nothing answers, the app runs on its own mock data. Replace with the backend WebSocket later.
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-const SYNC_URL = (process.env.EXPO_PUBLIC_SYNC_URL || '').replace(/\/+$/, '');
+const EXPLICIT_URL = (process.env.EXPO_PUBLIC_SYNC_URL || '').replace(/\/+$/, '');
+
+function guessSyncUrl() {
+  if (!__DEV__) return '';
+  // Expo Go on a phone: hostUri is "<laptop IP>:8081", the address the app was loaded from.
+  const host = Platform.OS === 'web' ? globalThis.location?.hostname : Constants.expoConfig?.hostUri?.split(':')[0];
+  return host ? `http://${host}:5173` : '';
+}
+
+const SYNC_URL = EXPLICIT_URL || guessSyncUrl();
 const RELAY_EVENT = 'nibiru:sync';
 const clientId = Math.random().toString(36).slice(2);
 
@@ -16,7 +28,11 @@ const listeners = new Set(); // { name, onMessage }
 const outbox = []; // messages posted before the socket is open
 let socket = null;
 let retry = 0;
-let status = SYNC_URL ? 'connecting' : 'off'; // 'off' | 'connecting' | 'live'
+let opening = false;
+let everLive = false;
+// A guessed address stays quiet until it answers, so a phone without the dashboard shows no badge.
+const waiting = () => (EXPLICIT_URL || everLive ? 'connecting' : 'off');
+let status = SYNC_URL ? waiting() : 'off'; // 'off' | 'connecting' | 'live'
 const statusListeners = new Set();
 
 function setStatus(next) {
@@ -35,19 +51,24 @@ async function fetchToken() {
 }
 
 async function connect() {
-  if (!SYNC_URL || socket) return;
-  setStatus('connecting');
+  // Both stores call this at startup; only the first opens the shared socket.
+  if (!SYNC_URL || socket || opening) return;
+  opening = true;
+  setStatus(waiting());
   let token = '';
   try {
     token = await fetchToken();
   } catch {
+    opening = false;
     scheduleReconnect();
     return;
   }
+  opening = false;
   const ws = new WebSocket(`${SYNC_URL.replace(/^http/, 'ws')}/?token=${token}`, 'vite-hmr');
   socket = ws;
   ws.onopen = () => {
     retry = 0;
+    everLive = true;
     setStatus('live');
     // Ask every open store for its state again: the dashboard answers with the latest snapshot.
     listeners.forEach(({ name }) => send({ type: 'hello', from: clientId, channel: name }));
@@ -67,7 +88,7 @@ async function connect() {
   };
   ws.onclose = () => {
     socket = null;
-    setStatus('connecting');
+    setStatus(waiting());
     scheduleReconnect();
   };
   ws.onerror = () => ws.close();

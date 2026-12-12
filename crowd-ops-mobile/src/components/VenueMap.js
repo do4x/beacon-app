@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, {
-  Easing,
-  useAnimatedProps,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Svg, { Line } from 'react-native-svg';
-import { MAP_DAY, MAP_IMAGE, typeGlyph, priorityClass } from '../shared';
-import { C, EASE_IN_OUT, F } from '../theme';
+import { MAP_DAY, MAP_IMAGE, MAP_NIGHT, typeGlyph, priorityClass } from '../shared';
+import { EASE_IN_OUT, F, useStyles, useTheme } from '../theme';
 
 // Festival map with the staff member and their task. Positions are simulated (no real GPS).
 //
@@ -34,7 +26,6 @@ const toPoint = ([lat, lon]) => ({ x: (lon - WEST) * M_PER_DEG_LON, y: (NORTH - 
 const ease = Easing.bezier(...EASE_IN_OUT);
 
 const AnimatedLine = Animated.createAnimatedComponent(Line);
-const PIN_COLOR = { urgent: C.critical, high: C.orange, normal: C.blue };
 
 // Scale and translation that show `points` inside the view, or center one point at a comfortable zoom.
 function fitFor(points, w, h) {
@@ -64,16 +55,15 @@ function clampView({ s, tx, ty }, w, h) {
 }
 
 function Pin({ point, view, children, size }) {
+  const styles = useStyles(makeStyles);
   const style = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: view.tx.value + point.x * view.s.value - size / 2 },
-      { translateY: view.ty.value + point.y * view.s.value - size / 2 },
-    ],
+    transform: [{ translateX: view.tx.value + point.x * view.s.value - size / 2 }, { translateY: view.ty.value + point.y * view.s.value - size / 2 }],
   }));
   return <Animated.View style={[styles.pin, { width: size, height: size }, style]}>{children}</Animated.View>;
 }
 
 function PulseRing({ color }) {
+  const styles = useStyles(makeStyles);
   const reduce = useReducedMotion();
   const t = useSharedValue(0);
   useEffect(() => {
@@ -94,6 +84,9 @@ function Route({ from, to, view, color, width, dash }) {
 }
 
 export default function VenueMap({ staffPos, incident }) {
+  const styles = useStyles(makeStyles);
+  const { C, scheme } = useTheme();
+  const pinColor = { urgent: C.critical, high: C.orange, normal: C.blue };
   const [size, setSize] = useState(null);
   const me = useMemo(() => toPoint(staffPos), [staffPos[0], staffPos[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const target = useMemo(() => (incident ? toPoint([incident.lat, incident.lon]) : null), [incident?.lat, incident?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -148,23 +141,24 @@ export default function VenueMap({ staffPos, incident }) {
     <GestureDetector gesture={gesture}>
       <View style={styles.wrap} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         <Animated.View style={[styles.content, contentStyle]}>
-          <Image source={MAP_DAY} style={styles.image} contentFit="fill" transition={0} accessibilityLabel="Official NIBIRU 2026 festival map" />
+          {/* the official map in its day colors, or the festival's own night recolor in dark mode */}
+          <Image source={scheme === 'dark' ? MAP_NIGHT : MAP_DAY} style={styles.image} contentFit="fill" transition={200} accessibilityLabel="Official NIBIRU 2026 festival map" />
         </Animated.View>
 
         {size && (
           <>
             {target && (
               <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-                {/* white casing under the dashed route so it reads on the bright map */}
-                <Route from={me} to={target} view={view} color="#FFFFFF" width={9} />
-                <Route from={me} to={target} view={view} color={C.blueText} width={4} dash="2 10" />
+                {/* casing under the dashed route so it reads on any part of the map */}
+                <Route from={me} to={target} view={view} color={C.routeCasing} width={9} />
+                <Route from={me} to={target} view={view} color={C.route} width={4} dash="2 10" />
               </Svg>
             )}
 
             {target && (
               <Pin point={target} view={view} size={34}>
                 {priorityClass(incident.prioritate) === 'urgent' && <PulseRing color={C.critical} />}
-                <View style={[styles.incident, { backgroundColor: PIN_COLOR[priorityClass(incident.prioritate)] }]}>
+                <View style={[styles.incident, { backgroundColor: pinColor[priorityClass(incident.prioritate)] }]}>
                   <Text style={styles.incidentGlyph}>{typeGlyph(incident.tip)}</Text>
                 </View>
               </Pin>
@@ -183,40 +177,41 @@ export default function VenueMap({ staffPos, incident }) {
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { flex: 1, overflow: 'hidden', backgroundColor: C.bg },
-  content: { position: 'absolute', left: 0, top: 0, width: MAP_W, height: MAP_H, transformOrigin: 'left top' },
-  image: { width: MAP_W, height: MAP_H },
-  pin: { position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center' },
-  ring: { borderRadius: 999, borderWidth: 3 },
-  incident: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    shadowColor: '#101828',
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
-  },
-  incidentGlyph: { color: '#FFFFFF', fontFamily: F.display, fontSize: 16, lineHeight: 18 },
-  meHalo: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(37, 99, 235, 0.2)' },
-  meDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.blue, borderWidth: 3, borderColor: '#FFFFFF' },
-  attribution: {
-    position: 'absolute',
-    right: 8,
-    bottom: 34, // above the task sheet's rounded top
-    fontSize: 9,
-    fontFamily: F.body,
-    color: C.text3,
-    backgroundColor: 'rgba(255,255,255,0.8)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-});
+const makeStyles = (C) =>
+  StyleSheet.create({
+    wrap: { flex: 1, overflow: 'hidden', backgroundColor: C.bg },
+    content: { position: 'absolute', left: 0, top: 0, width: MAP_W, height: MAP_H, transformOrigin: 'left top' },
+    image: { width: MAP_W, height: MAP_H },
+    pin: { position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center' },
+    ring: { borderRadius: 999, borderWidth: 3 },
+    incident: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 3,
+      borderColor: '#FFFFFF',
+      shadowColor: C.shadow,
+      shadowOpacity: 0.3,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 4,
+    },
+    incidentGlyph: { color: '#FFFFFF', fontFamily: F.display, fontSize: 16, lineHeight: 18 },
+    meHalo: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: C.blueRing },
+    meDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.blue, borderWidth: 3, borderColor: '#FFFFFF' },
+    attribution: {
+      position: 'absolute',
+      right: 8,
+      bottom: 34, // above the task sheet's rounded top
+      fontSize: 9,
+      fontFamily: F.body,
+      color: C.text3,
+      backgroundColor: C.glass,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+      overflow: 'hidden',
+    },
+  });

@@ -12,3 +12,4 @@ export { COORDINATOR } from '../../crowd-ops/src/chat/mockChat.js';
 export { senderName, unreadIn, visibleChannels } from '../../crowd-ops/src/chat/chatLogic.js';
 
 export const MAP_DAY = require('../../crowd-ops/public/map/nibiru-day.webp');
+export const MAP_NIGHT = require('../../crowd-ops/public/map/nibiru-night.webp');

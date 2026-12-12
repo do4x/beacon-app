@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Svg, { Path } from 'react-native-svg';
-import { C, EASE_OUT, F } from '../theme';
+import { EASE_OUT, F, useStyles, useTheme } from '../theme';
 
 const easeOut = Easing.bezier(...EASE_OUT);
 
@@ -39,6 +39,7 @@ export function PressScale({ style, children, disabled, ...props }) {
 }
 
 export function Count({ n }) {
+  const styles = useStyles(makeStyles);
   return (
     <View style={styles.count}>
       <Text style={styles.countText}>{n}</Text>
@@ -55,6 +56,8 @@ const STEPS = [
 
 // Task progress as a 4-step track. En route and On site can be set by tapping; Resolved needs the slider.
 export function StepTrack({ step, onPick }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
   return (
     <View style={styles.steps} accessibilityRole="list" accessibilityLabel="Task progress">
       {/* one track behind all dots: grey rail, blue up to the current step */}
@@ -90,6 +93,8 @@ const INSET = 4;
 
 // Drag the handle to the end to confirm. Releasing early springs it back.
 export function SlideToConfirm({ label, doneLabel, onConfirm }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
   const [width, setWidth] = useState(0);
   const [done, setDone] = useState(false);
   const x = useSharedValue(0);
@@ -154,6 +159,8 @@ export function SlideToConfirm({ label, doneLabel, onConfirm }) {
 
 // Pill that opens a bottom-sheet list (availability, staff profile).
 export function PillPicker({ value, options, onChange, title, icon, tone }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const current = options.find((o) => o.value === value) || options[0];
@@ -220,6 +227,7 @@ export function PillPicker({ value, options, onChange, title, icon, tone }) {
 
 // Banner that drops in from the top when a new task arrives: 400 ms in, 200 ms out, gone after 4 s.
 export function TaskToast({ toast, onPress }) {
+  const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const y = useSharedValue(-140);
   const [shown, setShown] = useState(null);
@@ -260,47 +268,73 @@ export function TaskToast({ toast, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
-  count: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: C.critical, alignItems: 'center', justifyContent: 'center' },
-  countText: { color: '#FFFFFF', fontFamily: F.bodyBold, fontSize: 11 },
+const makeStyles = (C) =>
+  StyleSheet.create({
+    count: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: C.critical, alignItems: 'center', justifyContent: 'center' },
+    countText: { color: '#FFFFFF', fontFamily: F.bodyBold, fontSize: 11 },
 
-  steps: { flexDirection: 'row', marginTop: 16, marginBottom: 12 },
-  step: { flex: 1, alignItems: 'center', gap: 7 },
-  rail: { position: 'absolute', top: 11, left: '12.5%', width: '75%', height: 3, borderRadius: 2, backgroundColor: C.surface3 },
-  railOn: { backgroundColor: C.blue },
-  stepDot: { width: 25, height: 25, borderRadius: 13, backgroundColor: C.surface, borderWidth: 3, borderColor: C.surface3 },
-  stepDotPast: { backgroundColor: C.blue, borderColor: C.blue },
-  stepDotNow: { backgroundColor: C.blue, borderColor: C.surface, outlineWidth: 5, outlineStyle: 'solid', outlineColor: 'rgba(37, 99, 235, 0.3)' },
-  stepLabel: { fontFamily: F.bodySemi, fontSize: 12, color: C.text3 },
-  stepLabelNow: { color: C.text, fontFamily: F.bodyBold },
+    steps: { flexDirection: 'row', marginTop: 16, marginBottom: 12 },
+    step: { flex: 1, alignItems: 'center', gap: 7 },
+    rail: { position: 'absolute', top: 11, left: '12.5%', width: '75%', height: 3, borderRadius: 2, backgroundColor: C.surface3 },
+    railOn: { backgroundColor: C.blue },
+    stepDot: { width: 25, height: 25, borderRadius: 13, backgroundColor: C.surface, borderWidth: 3, borderColor: C.surface3 },
+    stepDotPast: { backgroundColor: C.blue, borderColor: C.blue },
+    stepDotNow: { backgroundColor: C.blue, borderColor: C.surface, outlineWidth: 5, outlineStyle: 'solid', outlineColor: C.blueRing },
+    stepLabel: { fontFamily: F.bodySemi, fontSize: 12, color: C.text3 },
+    stepLabelNow: { color: C.text, fontFamily: F.bodyBold },
 
-  slide: { height: 64, borderRadius: 32, backgroundColor: C.bg, borderWidth: 1, borderColor: 'rgba(14, 147, 132, 0.45)', justifyContent: 'center', overflow: 'hidden' },
-  slideDone: { borderColor: C.ok },
-  slideFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 32, backgroundColor: 'rgba(14, 147, 132, 0.25)' },
-  slideLabel: { textAlign: 'center', paddingLeft: 56, fontFamily: F.display, fontSize: 14, letterSpacing: 0.6, textTransform: 'uppercase', color: C.okText },
-  slideLabelDone: { color: '#FFFFFF', paddingLeft: 0 },
-  handle: { position: 'absolute', left: INSET, top: 3, width: HANDLE, height: HANDLE, borderRadius: HANDLE / 2, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' },
+    slide: { height: 64, borderRadius: 32, backgroundColor: C.surface2, borderWidth: 1, borderColor: 'rgba(14, 147, 132, 0.5)', justifyContent: 'center', overflow: 'hidden' },
+    slideDone: { borderColor: C.ok },
+    slideFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 32, backgroundColor: 'rgba(14, 147, 132, 0.25)' },
+    slideLabel: { textAlign: 'center', paddingLeft: 56, fontFamily: F.display, fontSize: 14, letterSpacing: 0.6, textTransform: 'uppercase', color: C.okText },
+    slideLabelDone: { color: '#FFFFFF', paddingLeft: 0 },
+    handle: { position: 'absolute', left: INSET, top: 3, width: HANDLE, height: HANDLE, borderRadius: HANDLE / 2, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' },
 
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 14, paddingRight: 12, borderRadius: 20, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.border },
-  pillOk: { borderColor: 'rgba(14, 147, 132, 0.6)' },
-  pillWarn: { borderColor: 'rgba(255, 176, 32, 0.7)', backgroundColor: C.warnBg },
-  pillText: { fontFamily: F.bodySemi, fontSize: 14, color: C.text2, maxWidth: 130 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 40,
+      paddingLeft: 14,
+      paddingRight: 12,
+      borderRadius: 20,
+      backgroundColor: C.surface2,
+      borderWidth: 1,
+      borderColor: C.border,
+    },
+    pillOk: { borderColor: 'rgba(14, 147, 132, 0.6)' },
+    pillWarn: { borderColor: 'rgba(255, 176, 32, 0.7)', backgroundColor: C.warnBg },
+    pillText: { fontFamily: F.bodySemi, fontSize: 14, color: C.text2, maxWidth: 130 },
+    dot: { width: 9, height: 9, borderRadius: 5 },
 
-  scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(16, 24, 40, 0.35)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 12, paddingTop: 10 },
-  grip: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border, marginBottom: 10 },
-  sheetTitle: { fontFamily: F.display, fontSize: 18, color: C.text, paddingHorizontal: 12, marginBottom: 6 },
-  group: { fontFamily: F.display, fontSize: 12, color: C.blueText, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 14 },
-  optionOn: { backgroundColor: C.surface3 },
-  optionText: { fontFamily: F.bodySemi, fontSize: 15, color: C.text },
-  optionHint: { marginLeft: 'auto', fontFamily: F.body, fontSize: 12, color: C.text3 },
+    scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: C.scrim },
+    sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 12, paddingTop: 10 },
+    grip: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border, marginBottom: 10 },
+    sheetTitle: { fontFamily: F.display, fontSize: 18, color: C.text, paddingHorizontal: 12, marginBottom: 6 },
+    group: { fontFamily: F.display, fontSize: 12, color: C.blueText, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
+    option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 14 },
+    optionOn: { backgroundColor: C.surface3 },
+    optionText: { fontFamily: F.bodySemi, fontSize: 15, color: C.text },
+    optionHint: { marginLeft: 'auto', fontFamily: F.body, fontSize: 12, color: C.text3 },
 
-  toastWrap: { position: 'absolute', left: 12, right: 12, zIndex: 50 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.criticalBorder, shadowColor: '#101828', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
-  toastIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.critical, alignItems: 'center', justifyContent: 'center' },
-  toastGlyph: { color: '#FFFFFF', fontFamily: F.display, fontSize: 18 },
-  toastTitle: { fontFamily: F.display, fontSize: 15, color: C.text },
-  toastBody: { fontFamily: F.body, fontSize: 13, color: C.text2, marginTop: 1 },
-});
+    toastWrap: { position: 'absolute', left: 12, right: 12, zIndex: 50 },
+    toast: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 12,
+      borderRadius: 18,
+      backgroundColor: C.surface,
+      borderWidth: 1,
+      borderColor: C.criticalBorder,
+      shadowColor: C.shadow,
+      shadowOpacity: 0.18,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 10 },
+      elevation: 8,
+    },
+    toastIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: C.critical, alignItems: 'center', justifyContent: 'center' },
+    toastGlyph: { color: '#FFFFFF', fontFamily: F.display, fontSize: 18 },
+    toastTitle: { fontFamily: F.display, fontSize: 15, color: C.text },
+    toastBody: { fontFamily: F.body, fontSize: 13, color: C.text2, marginTop: 1 },
+  });

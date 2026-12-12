@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COORDINATOR, senderName, unreadIn, useChat, useIncidents, visibleChannels } from '../shared';
-import { C, F } from '../theme';
+import { F, useStyles, useTheme } from '../theme';
 import { buzz, Count, PressScale } from './Controls';
 
 // Staff chat: the same channels, unread rules and read receipts as the web ChatPanel
@@ -18,6 +18,8 @@ const GROUPS = [
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export default function ChatView({ viewerId }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
   const { state, post, markRead, markSeen } = useChat();
   const { staffById, incidents } = useIncidents();
   const insets = useSafeAreaInsets();
@@ -53,7 +55,13 @@ export default function ChatView({ viewerId }) {
                 const unread = unreadIn(state, c, viewerId);
                 const last = state.messages.filter((m) => m.channel === c.id).at(-1);
                 return (
-                  <PressScale key={c.id} style={[styles.row, c.archived && { opacity: 0.55 }]} onPress={() => setOpenId(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, ${unread} unread`}>
+                  <PressScale
+                    key={c.id}
+                    style={[styles.row, c.archived && { opacity: 0.55 }]}
+                    onPress={() => setOpenId(c.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${c.name}, ${unread} unread`}
+                  >
                     <View style={styles.rowTop}>
                       <Text style={styles.rowName}>{c.name}</Text>
                       {c.archived && <Text style={styles.archived}>Archived</Text>}
@@ -162,36 +170,47 @@ export default function ChatView({ viewerId }) {
   );
 }
 
-const styles = StyleSheet.create({
-  list: { padding: 16 },
-  groupLabel: { fontFamily: F.display, fontSize: 13, color: C.text2, marginBottom: 6 },
-  row: { minHeight: 56, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 6, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderSoft },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowName: { fontFamily: F.bodyBold, fontSize: 15, color: C.text },
-  rowLast: { fontFamily: F.body, fontSize: 12.5, color: C.text3, marginTop: 2 },
-  archived: { fontFamily: F.bodyBold, fontSize: 10, color: C.text3, backgroundColor: C.surface3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+const makeStyles = (C) =>
+  StyleSheet.create({
+    list: { padding: 16 },
+    groupLabel: { fontFamily: F.display, fontSize: 13, color: C.text2, marginBottom: 6 },
+    row: { minHeight: 56, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 6, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderSoft },
+    rowTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    rowName: { fontFamily: F.bodyBold, fontSize: 15, color: C.text },
+    rowLast: { fontFamily: F.body, fontSize: 12.5, color: C.text3, marginTop: 2 },
+    archived: { fontFamily: F.bodyBold, fontSize: 10, color: C.text3, backgroundColor: C.surface3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
 
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
-  back: { minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.border, justifyContent: 'center' },
-  backText: { fontFamily: F.bodySemi, fontSize: 13, color: C.text2 },
-  headName: { fontFamily: F.display, fontSize: 17, color: C.text },
+    head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
+    back: { minHeight: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: C.surface2, borderWidth: 1, borderColor: C.border, justifyContent: 'center' },
+    backText: { fontFamily: F.bodySemi, fontSize: 13, color: C.text2 },
+    headName: { fontFamily: F.display, fontSize: 17, color: C.text },
 
-  msgs: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
-  muted: { fontFamily: F.body, color: C.text3, fontSize: 13 },
-  msg: { alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.borderSoft, borderRadius: 18, borderBottomLeftRadius: 6, paddingVertical: 9, paddingHorizontal: 12 },
-  msgMine: { alignSelf: 'flex-end', backgroundColor: C.blueText, borderColor: 'transparent', borderBottomLeftRadius: 18, borderBottomRightRadius: 6 },
-  meta: { fontFamily: F.body, fontSize: 11, color: C.text3, marginBottom: 2 },
-  msgText: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.text },
-  system: { borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: C.criticalBorder, backgroundColor: C.criticalBg, padding: 10 },
-  systemText: { fontFamily: F.bodySemi, fontSize: 12.5, color: C.criticalText, textAlign: 'center' },
-  readOk: { marginTop: 6, fontFamily: F.bodyBold, fontSize: 12, color: C.okText },
-  markRead: { marginTop: 8, minHeight: 42, borderRadius: 21, backgroundColor: C.warn, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  markReadText: { fontFamily: F.display, fontSize: 13, letterSpacing: 0.4, textTransform: 'uppercase', color: C.warnInk },
+    msgs: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+    muted: { fontFamily: F.body, color: C.text3, fontSize: 13 },
+    msg: {
+      alignSelf: 'flex-start',
+      maxWidth: '88%',
+      backgroundColor: C.surface,
+      borderWidth: 1,
+      borderColor: C.borderSoft,
+      borderRadius: 18,
+      borderBottomLeftRadius: 6,
+      paddingVertical: 9,
+      paddingHorizontal: 12,
+    },
+    msgMine: { alignSelf: 'flex-end', backgroundColor: C.mine, borderColor: 'transparent', borderBottomLeftRadius: 18, borderBottomRightRadius: 6 },
+    meta: { fontFamily: F.body, fontSize: 11, color: C.text3, marginBottom: 2 },
+    msgText: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.text },
+    system: { borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: C.criticalBorder, backgroundColor: C.criticalBg, padding: 10 },
+    systemText: { fontFamily: F.bodySemi, fontSize: 12.5, color: C.criticalText, textAlign: 'center' },
+    readOk: { marginTop: 6, fontFamily: F.bodyBold, fontSize: 12, color: C.okText },
+    markRead: { marginTop: 8, minHeight: 42, borderRadius: 21, backgroundColor: C.warn, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+    markReadText: { fontFamily: F.display, fontSize: 13, letterSpacing: 0.4, textTransform: 'uppercase', color: C.warnInk },
 
-  inputRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8, backgroundColor: C.bg },
-  input: { flex: 1, minHeight: 46, borderRadius: 23, paddingHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, fontFamily: F.body, fontSize: 16, color: C.text },
-  send: { minHeight: 46, paddingHorizontal: 18, borderRadius: 23, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
-  sendText: { fontFamily: F.display, fontSize: 13, letterSpacing: 0.4, textTransform: 'uppercase', color: '#FFFFFF' },
-  readonly: { marginHorizontal: 16, padding: 12, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: C.border },
-  readonlyText: { fontFamily: F.body, fontSize: 12.5, color: C.text3, textAlign: 'center' },
-});
+    inputRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8, backgroundColor: C.bg },
+    input: { flex: 1, minHeight: 46, borderRadius: 23, paddingHorizontal: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, fontFamily: F.body, fontSize: 16, color: C.text },
+    send: { minHeight: 46, paddingHorizontal: 18, borderRadius: 23, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+    sendText: { fontFamily: F.display, fontSize: 13, letterSpacing: 0.4, textTransform: 'uppercase', color: C.onInk },
+    readonly: { marginHorizontal: 16, padding: 12, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: C.border },
+    readonlyText: { fontFamily: F.body, fontSize: 12.5, color: C.text3, textAlign: 'center' },
+  });
