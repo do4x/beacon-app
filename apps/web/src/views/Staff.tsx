@@ -1,17 +1,22 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { INCIDENT_TYPES, type Alert, type Incident, type IncidentType, type Zone } from "../../../../packages/shared/types.ts";
 import { pointInPolygon } from "../../../../packages/shared/geo.ts";
+import { reassignments } from "../../../../packages/shared/assign.ts";
 import { zonePressure } from "../../../../packages/shared/pressure.ts";
 import { INTENT_LABEL, OpsMap, SEV_COLOR, TEAMS, TYPE_META, WINDOW_MIN, ago } from "../components/OpsMap.tsx";
 import { api } from "../lib/api.ts";
 import { useOpsData } from "../lib/useOpsData.ts";
 import { DemoPanel } from "../components/DemoPanel.tsx";
+import { LineupStrip } from "../components/LineupStrip.tsx";
+import { StagesLayer } from "../components/StagesLayer.tsx";
+import { useLineupData } from "../lib/useLineup.ts";
 import { Icon, type IconName } from "../components/Icon.tsx";
 import { Badge, Button, Card, Chip, Empty, IconButton, IconTile, SELECT, Tag, type Tone } from "../components/ui.tsx";
 import { useTheme } from "../lib/theme.ts";
+import { CaseActions } from "../components/CaseActions.tsx";
 import { ChatPanel, IdentityPicker, TasksPanel } from "../components/StaffChat.tsx";
-import { useMyChannels, useStaffIdentity, useStaffOps, type StaffTask } from "../lib/staffChat.ts";
-import { CamerasLayers2D, CamerasLegend, CamerasPanel, CamerasToolbar, useCameras } from "../components/CamerasLayer.tsx";
+import { useMyChannels, useStaffIdentity, useStaffOps, staffApi, type StaffOps, type StaffTask } from "../lib/staffChat.ts";
+import { CamerasLayers2D, CamerasLegend, CamerasPanel, CamerasToolbar, CamerasViews, useCameras, type CamView } from "../components/CamerasLayer.tsx";
 
 const Map3D = lazy(() => import("../components/Map3D.tsx"));
 const NO_FILTERS = new Set<string>();
@@ -46,11 +51,9 @@ export function Staff() {
   const [camsOn, setCamsOn] = useState(true);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const cams = useCameras(camsOn || mode === "3d", tab !== "cameras");
-  const heatOn = camsOn && cams.layers.heat;
-  const camerasOn = camsOn && cams.layers.cams;
-  const showHeat = (on: boolean) => { cams.setLayers((l) => ({ ...l, heat: on, fov: !on && l.cams, blind: !on && l.cams })); setCamsOn(on || camerasOn); };
-  const showCameras = (on: boolean) => { cams.setLayers((l) => ({ ...l, cams: on, fov: on && !l.heat, blind: on && !l.heat, grid: on ? l.grid : "off", suggestions: on && l.suggestions })); setCamsOn(on || heatOn); };
-  const setTab = (t: Tab) => { setTabState(t); if (t === "cameras" && !camerasOn) showCameras(true); };
+  const camView = camsOn ? cams.view : null;
+  const showView = (v: CamView | null) => { cams.setView(v); setCamsOn(v !== null); };
+  const setTab = (t: Tab) => { setTabState(t); if (t === "cameras" && !camView) showView("coverage"); };
   const [opsFocusAt, setOpsFocusAt] = useState(0);
   const staff = useStaffOps();
   const [me, setMe] = useStaffIdentity();
@@ -58,6 +61,9 @@ export function Staff() {
   const [openChannel, setOpenChannel] = useState<string | null>(null);
   const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(null);
   const [showStaff, setShowStaff] = useState(true);
+  const lineup = useLineupData();
+  const [showStages, setShowStages] = useState(true);
+  const [stageSelect, setStageSelect] = useState<{ stageId: string; at: number } | null>(null);
   const unread = myChannels.channels.reduce((n, c) => n + (c.archived ? 0 : c.unread ?? 0), 0);
   const taskByIncident = useMemo(() => new Map((staff.ops?.tasks ?? []).filter((t) => t.incident_id).map((t) => [t.incident_id!, t])), [staff.ops]);
   const activeTasks = (staff.ops?.tasks ?? []).filter((t) => t.status !== "rezolvat").length;
@@ -121,6 +127,9 @@ export function Staff() {
         </div>
       </header>
 
+      {/* Who is on each stage now / next: outside the tabs, so it is always on screen (laptop and phone) */}
+      <LineupStrip data={lineup} now={clock?.getTime() ?? Date.now()} onFocus={focusOn} select={stageSelect} />
+
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3 lg:flex-row">
         {/* Map */}
         <main className="relative isolate min-h-0 min-w-0 flex-[0_0_44%] overflow-hidden rounded-[26px] border border-line lg:flex-1">
@@ -129,6 +138,7 @@ export function Staff() {
               staffOps={staff.ops} showStaff={showStaff} draft={draft} focusZone={focusZone} focusPoint={focusPoint} focusOverride={camFocus}
               onMapClick={(p) => { if (camsOn && cams.cellClick(p)) { setTabState("cameras"); return; } setDraft(p); }}>
               {camsOn && <CamerasLayers2D cams={cams} />}
+              {showStages && <StagesLayer data={lineup} now={clock?.getTime() ?? Date.now()} onSelect={(stageId) => setStageSelect({ stageId, at: Date.now() })} />}
             </OpsMap>
           ) : (
             <Suspense fallback={<div className="grid h-full place-items-center text-fg3">Se încarcă 3D…</div>}>
@@ -141,23 +151,23 @@ export function Staff() {
             <div className="glass pointer-events-auto flex rounded-full p-1">
               {(["2d", "3d"] as const).map((m) => <Chip key={m} on={mode === m} onClick={() => setMode(m)}>{m.toUpperCase()}</Chip>)}
             </div>
-            <div className="glass pointer-events-auto flex max-w-[min(100%,35rem)] flex-wrap items-center gap-1 rounded-[20px] p-1">
-              <Chip on={heatOn} onClick={() => showHeat(!heatOn)} icon="flame" title="Densitatea mulțimii (date simulate)">Aglomerație</Chip>
-              <Chip on={camerasOn} onClick={() => showCameras(!camerasOn)} icon="camera" title="Camere CCTV (plan simulat)">Camere</Chip>
+            <div className="glass pointer-events-auto flex max-w-[min(100%,46rem)] flex-wrap items-center gap-1 rounded-[20px] p-1">
+              <CamerasViews view={camView} onChange={showView} />
+              {mode === "2d" && <Chip on={showStages} onClick={() => setShowStages(!showStages)} icon="music" title="Scenele, fiecare în culoarea ei (program demo)">Scene</Chip>}
               {mode === "2d" && <Chip on={showStaff} onClick={() => setShowStaff(!showStaff)} icon="users" title="Personalul pe hartă">Echipa{staff.ops ? ` (${staff.ops.people.filter((p) => p.on_shift).length})` : ""}</Chip>}
-              {(camsOn || mode === "3d") && <CamerasToolbar cams={cams} mode={mode} heatChip={false} />}
+              {(camsOn || mode === "3d") && <CamerasToolbar cams={cams} mode={mode} views={false} />}
             </div>
           </div>
 
           <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-[1000] hidden flex-col items-start gap-2 sm:flex">
-            {(heatOn || camerasOn || mode === "3d") && cams.outage && <div className="glass max-w-[34rem] rounded-2xl p-3 text-xs text-fg2"><CamerasLegend cams={cams} mode={mode} /></div>}
+            {(camView || mode === "3d") && cams.outage && <div className="glass max-w-[34rem] rounded-2xl p-3 text-xs text-fg2"><CamerasLegend cams={cams} mode={mode} /></div>}
             {mode === "2d" && !draft && (
               <p className="glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-fg2">
-                <Icon name="plus" size={14} />{camsOn && cams.layers.grid !== "off" ? "Click pe o celulă pentru detalii" : "Click pe hartă pentru un incident nou"}
+                <Icon name="plus" size={14} />{camsOn && cams.layers.grid !== "off" && cams.layers.grid !== "rezerva" ? "Click pe o celulă pentru detalii" : "Click pe hartă pentru un incident nou"}
               </p>
             )}
           </div>
-          {draft && <IncidentForm draft={draft} zoneName={zoneName} zones={ops.zones} onCancel={() => setDraft(null)} onCreate={async (b) => { await ops.createIncident({ ...b, ...draft }); setDraft(null); setTab("incidents"); }} />}
+          {draft && <IncidentForm draft={draft} zoneName={zoneName} zones={ops.zones} onCancel={() => setDraft(null)} onCreate={async (b) => { await ops.createIncident({ ...b, ...draft, reporter_id: me }); staff.reload(); setDraft(null); setTab("incidents"); }} />}
           {demo && <DemoPanel onChanged={ops.reload} />}
         </main>
 
@@ -177,7 +187,7 @@ export function Staff() {
           {!(tab === "chat" && openChannel) && (
             <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3">
               <h2 className="t-display">{TABS.find((t) => t.id === tab)!.label}</h2>
-              {(tab === "tasks" || tab === "chat") && <IdentityPicker ops={staff.ops} me={me} setMe={(id) => { setMe(id); setOpenChannel(null); }} />}
+              {(tab === "incidents" || tab === "tasks" || tab === "chat") && <IdentityPicker ops={staff.ops} me={me} setMe={(id) => { setMe(id); setOpenChannel(null); }} />}
               {tab === "cameras" && <Tag tone="warn">Simulat</Tag>}
             </div>
           )}
@@ -208,14 +218,15 @@ export function Staff() {
               <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-4">
                 {incidentsShown.length === 0 && <Empty>Niciun incident. Click pe hartă pentru a adăuga unul.</Empty>}
                 {incidentsShown.map((i) => (
-                  <IncidentCard key={i.id} i={i} zoneName={zoneName(i.zone_id)} isNew={ops.isNew(i.id)} task={taskByIncident.get(i.id)} onOpenChannel={goChannel}
-                    onAssign={(team) => ops.patchIncident(i.id, { status: "assigned", assigned_to: team })} onResolve={() => ops.patchIncident(i.id, { status: "resolved" })} />
+                  <IncidentCard key={i.id} i={i} zoneName={zoneName(i.zone_id)} isNew={ops.isNew(i.id)} task={taskByIncident.get(i.id)} ops={staff.ops} me={me} onOpenChannel={goChannel}
+                    onAssign={async (id) => { await staffApi.assignIncident(i.id, id, me); await Promise.all([ops.reload(), staff.reload()]); }}
+                    onResolve={async () => { await ops.patchIncident(i.id, { status: "resolved", by: me }); await staff.reload(); }} />
                 ))}
               </div>
             </>
           )}
 
-          {tab === "tasks" && <TasksPanel ops={staff.ops} me={me} onOpenChannel={goChannel} onFocus={focusOn} />}
+          {tab === "tasks" && <TasksPanel ops={staff.ops} me={me} onOpenChannel={goChannel} onFocus={focusOn} onChanged={async () => { await Promise.all([ops.reload(), staff.reload()]); }} />}
           {tab === "chat" && (
             <ChatPanel ops={staff.ops} me={me} channels={myChannels.channels} open={openChannel} setOpen={setOpenChannel} reloadChannels={myChannels.reload} />
           )}
@@ -305,17 +316,25 @@ function AlertCard({ a, zoneName, isNew, onFocus, onAssign, onResolve, onDispatc
 
 const SEV_TONE: Record<number, Tone> = { 1: "neutral", 2: "warn", 3: "critical" };
 
-function IncidentCard({ i, zoneName, isNew, task, onOpenChannel, onAssign, onResolve }: {
-  i: Incident; zoneName: string; isNew: boolean; task?: StaffTask; onOpenChannel: (id: string) => void; onAssign: (t: string) => void; onResolve: () => void;
+const SOURCE_LABEL: Record<Incident["source"], string> = { fan_report: "Fan (raport din aplicație)", ai_alert: "AI (automat)", staff: "Staff" };
+const AUTO_ASSIGN_MS = 10_000; // a new incident without a task yet: the dispatcher is still working on it
+
+function IncidentCard({ i, zoneName, isNew, task, ops, me, onOpenChannel, onAssign, onResolve }: {
+  i: Incident; zoneName: string; isNew: boolean; task?: StaffTask; ops: StaffOps | null; me: string;
+  onOpenChannel: (id: string) => void; onAssign: (staffId: string) => Promise<unknown>; onResolve: () => Promise<unknown>;
 }) {
-  const defaultTeam = i.type === "medical" ? "Echipa Medicală" : i.type === "security" || i.type === "lost_person" ? "Securitate A" : i.type === "cleanliness" ? "Curățenie" : "Help Desk";
   const done = i.status === "resolved";
+  const workers = (task?.assignees ?? []).filter((x) => x.role === "worker");
+  // No task (the server restarted): the names synced on the incident row are all we know.
+  const names = task ? workers.map((x) => x.name).join(", ") : i.assigned_to;
+  const missing = task && names ? task.staff_still_needed : 0;
+  const assigning = task ? task.status === "in_coada" && !task.queued_at : Date.now() - Date.parse(i.created_at) < AUTO_ASSIGN_MS;
   return (
     <Card className={done ? "opacity-60" : isNew ? "!border-accent" : ""}>
       <div className="flex items-center gap-3">
         <IconTile name={TYPE_META[i.type].icon} tone={done ? "neutral" : SEV_TONE[i.severity]} />
         <div className="min-w-0 flex-1">
-          <p className="t-eyebrow text-fg3">{TYPE_META[i.type].label} · {i.source === "fan_report" ? "raport fan" : i.source === "ai_alert" ? "automat" : "staff"}</p>
+          <p className="t-eyebrow text-fg3">{TYPE_META[i.type].label}</p>
           <p className="t-heading truncate">{zoneName}</p>
         </div>
         <div className="flex flex-col items-end gap-1 self-start">
@@ -324,18 +343,21 @@ function IncidentCard({ i, zoneName, isNew, task, onOpenChannel, onAssign, onRes
         </div>
       </div>
       <p className="mt-3 text-[15px] leading-snug">{i.description}</p>
-      {task && (
-        <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-soft py-2 pl-3 pr-2 text-[13px]">
-          <Icon name={task.status === "in_coada" ? "clock" : "users"} size={17} className="text-fg3" />
-          <span className="min-w-0 flex-1 text-fg2">
-            {task.status === "in_coada" ? "În coadă: nimeni liber acum"
-              : <>{task.assignees.filter((x) => x.role === "worker").map((x) => x.name).join(", ") || i.assigned_to}{task.status === "asignat" && task.staff_still_needed > 0 ? <b className="text-warn-text"> · mai lipsesc {task.staff_still_needed}</b> : ""}</>}
-          </span>
-          {task.channel_id && <Button variant="ink" icon="chat" className="!h-8 !px-3" onClick={() => onOpenChannel(task.channel_id!)}>Chat</Button>}
-        </div>
-      )}
-      {!task && i.assigned_to && !done && <p className="mt-2 text-[13px] text-fg2">Asignat: <b className="font-semibold">{i.assigned_to}</b></p>}
-      <div className="mt-3"><AssignResolve status={i.status} assignedTo={i.assigned_to && TEAMS.includes(i.assigned_to) ? i.assigned_to : null} defaultTeam={defaultTeam} onAssign={onAssign} onResolve={onResolve} /></div>
+      <div className="mt-3 flex items-end gap-2 rounded-[14px] bg-soft py-2.5 pl-3 pr-2 text-[13px] leading-snug">
+        <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dt className="text-fg3">Se ocupă</dt>
+          <dd className="font-semibold">{names || <span className="text-warn-text">Nimeni încă</span>}</dd>
+          <dt className="text-fg3">Raportat de</dt>
+          <dd>{task?.reporter_name ?? SOURCE_LABEL[i.source]}</dd>
+          <dt className="text-fg3" title="De câte ori un om potrivit a fost luat de alt caz în timpul asignării">Concurență</dt>
+          <dd>{task ? reassignments(task.concurrency.moves) : "–"}</dd>
+        </dl>
+        {task?.channel_id && <Button variant="ink" icon="chat" className="!h-8 !px-3" onClick={() => onOpenChannel(task.channel_id!)}>Chat</Button>}
+      </div>
+      <div className="mt-3">
+        {done ? <Tag tone="ok" icon="check">Rezolvat{task?.resolved_by_name ? ` de ${task.resolved_by_name}` : ""}</Tag>
+          : <CaseActions ops={ops} me={me} need={task ?? i} workerIds={workers.map((x) => x.staff_id)} assigned={!!names} missing={missing} assigning={assigning} onAssign={onAssign} onResolve={onResolve} />}
+      </div>
     </Card>
   );
 }

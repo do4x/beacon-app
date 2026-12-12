@@ -92,7 +92,7 @@ export function useOpsData() {
     return () => { cancelled = true; if (poll) clearInterval(poll); supabase?.removeChannel(ch); };
   }, [load]);
 
-  const patchIncident = useCallback(async (id: string, body: { status?: string; assigned_to?: string | null }) => {
+  const patchIncident = useCallback(async (id: string, body: { status?: string; by?: string }) => {
     const row = await api<Incident>(`/api/incidents/${id}`, { method: "PATCH", json: body });
     setIncidents((xs) => upsert(xs, row));
   }, []);
@@ -100,7 +100,7 @@ export function useOpsData() {
     const row = await api<Alert>(`/api/alerts/${id}`, { method: "PATCH", json: body });
     setAlerts((xs) => upsert(xs, row));
   }, []);
-  const createIncident = useCallback(async (body: { type: string; description: string; x: number; y: number; severity: number }) => {
+  const createIncident = useCallback(async (body: { type: string; description: string; x: number; y: number; severity: number; reporter_id?: string }) => {
     const row = await api<Incident>("/api/incidents", { method: "POST", json: body });
     setIncidents((xs) => upsert(xs, row));
   }, []);

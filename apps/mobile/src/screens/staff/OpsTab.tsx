@@ -12,14 +12,16 @@ import { C, SEV_COLOR } from "../../theme.ts";
 export const OpsTab = forwardRef<MapWebViewHandle, {
   zones: Zone[];
   onCreate: (b: { type: IncidentType; severity: number; description: string; x: number; y: number }) => Promise<void>;
-}>(function OpsTab({ zones, onCreate }, ref) {
+  /** A stage tapped on the map (stages layer). */
+  onStage?: (id: string) => void;
+}>(function OpsTab({ zones, onCreate, onStage }, ref) {
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [showStaff, setShowStaff] = useState(true);
   const mapRef = ref as React.RefObject<MapWebViewHandle | null>;
   return (
     <View style={{ flex: 1 }}>
       <MapWebView ref={ref} path="/embed/ops" params={{ staff: showStaff ? 1 : 0 }}
-        onMessage={(m) => { if (m.type === "mapclick") setDraft({ x: Number(m.x), y: Number(m.y) }); }} />
+        onMessage={(m) => { if (m.type === "mapclick") setDraft({ x: Number(m.x), y: Number(m.y) }); else if (m.type === "stage") onStage?.(String(m.id)); }} />
       <View style={{ position: "absolute", right: 10, bottom: 10, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(20,5,31,0.85)", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
         <T size={12}>Personal</T>
         <Switch value={showStaff} onValueChange={(v) => { setShowStaff(v); mapRef.current?.send({ type: "showStaff", value: v }); }} trackColor={{ true: C.pink }} />

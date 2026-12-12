@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import L from "leaflet";
 import { CircleMarker, Polyline, Tooltip } from "react-leaflet";
 import { toLatLng } from "../lib/map.ts";
+import { CaseActions } from "./CaseActions.tsx";
 import { RichText } from "./RichText.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 import { Avatar, Badge, Button, Empty, IconButton, IconTile, Notice, SELECT, SendButton, Tag } from "./ui.tsx";
@@ -83,11 +84,12 @@ export function IdentityPicker({ ops, me, setMe }: { ops: StaffOps | null; me: s
 }
 
 // ---------------------------------------------------------------- tasks
-export function TasksPanel({ ops, me, onOpenChannel, onFocus }: {
+export function TasksPanel({ ops, me, onOpenChannel, onFocus, onChanged }: {
   ops: StaffOps | null;
   me: string;
   onOpenChannel: (id: string) => void;
   onFocus: (p: { x: number; y: number }) => void;
+  onChanged: () => Promise<void>;
 }) {
   const [show, setShow] = useState<"active" | "all">("active");
   if (!ops) return <Empty icon="users">Se încarcă echipa…</Empty>;
@@ -121,15 +123,15 @@ export function TasksPanel({ ops, me, onOpenChannel, onFocus }: {
         </select>
       </div>
       {tasks.length === 0 && <Empty>Nicio sarcină. Fiecare incident nou devine o sarcină asignată automat celui mai apropiat om potrivit.</Empty>}
-      {tasks.map((t) => <TaskCard key={t.id} t={t} me={me} onOpenChannel={onOpenChannel} onFocus={onFocus} />)}
+      {tasks.map((t) => <TaskCard key={t.id} t={t} ops={ops} me={me} onOpenChannel={onOpenChannel} onFocus={onFocus} onChanged={onChanged} />)}
     </div>
   );
 }
 
 /** Urgent tasks get Beacon's black poster card, the others a plain one. */
-function TaskCard({ t, me, onOpenChannel, onFocus }: { t: StaffTask; me: string; onOpenChannel: (id: string) => void; onFocus: (p: { x: number; y: number }) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+function TaskCard({ t, ops, me, onOpenChannel, onFocus, onChanged }: {
+  t: StaffTask; ops: StaffOps; me: string; onOpenChannel: (id: string) => void; onFocus: (p: { x: number; y: number }) => void; onChanged: () => Promise<void>;
+}) {
   const meta = TASK_META[t.type] ?? TASK_META.altele;
   const done = t.status === "rezolvat";
   const hero = t.priority === "urgent" && !done;
@@ -150,6 +152,7 @@ function TaskCard({ t, me, onOpenChannel, onFocus }: { t: StaffTask; me: string;
       </div>
       <p className={hero ? "font-display text-[26px] font-extrabold uppercase leading-[1.15] tracking-tight text-fill" : "t-heading"}>{t.zone_name}</p>
       <p className={`mt-1 text-sm leading-snug ${hero ? "text-white/85" : "text-fg2"}`}>{t.description}</p>
+      <p className={`mt-1 text-xs ${hero ? "text-white/60" : "text-fg3"}`}>Raportat de {t.reporter_name}{t.resolved_by_name ? ` · rezolvat de ${t.resolved_by_name}` : ""}</p>
       {hero && workers.length > 0 && (
         <div className="mt-3 flex gap-8 border-t border-white/15 pt-3">
           {dist.length > 0 && <HeroMetric value={`${Math.round(Math.min(...dist))} m`} label="Cel mai aproape" />}
@@ -170,12 +173,15 @@ function TaskCard({ t, me, onOpenChannel, onFocus }: { t: StaffTask; me: string;
       <div className="mt-3.5 flex flex-wrap gap-2">
         {t.channel_id && <Button variant={hero ? "glass" : "soft"} icon="chat" onClick={() => onOpenChannel(t.channel_id!)}>Chat</Button>}
         {t.x != null && t.y != null && <Button variant={hero ? "glass" : "soft"} icon="map" onClick={() => onFocus({ x: t.x!, y: t.y! })}>Hartă</Button>}
-        {!done && (
-          <Button variant={hero ? "accent" : "ink"} icon="check" disabled={busy} className="ml-auto"
-            onClick={async () => { setBusy(true); setErr(null); await staffApi.resolve(t.id, me).catch((e: Error) => setErr(e.message)); setBusy(false); }}>Rezolvă</Button>
-        )}
       </div>
-      {err && <p className={`mt-2 text-xs ${hero ? "text-fill" : "text-critical-text"}`}>{err}</p>}
+      {!done && (
+        <div className="mt-2.5">
+          <CaseActions ops={ops} me={me} need={t} workerIds={workers.map((a) => a.staff_id)} assigned={workers.length > 0} missing={t.staff_still_needed} dark={hero}
+            assigning={t.status === "in_coada" && !t.queued_at}
+            onAssign={async (id) => { await staffApi.assign(t.id, id, me); await onChanged(); }}
+            onResolve={async () => { await staffApi.resolve(t.id, me); await onChanged(); }} />
+        </div>
+      )}
     </div>
   );
 }

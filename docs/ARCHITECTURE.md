@@ -168,6 +168,16 @@ score = walking_m × 1.0 + active_tasks × 80 − (same zone ? 60 : 0) − (has 
 Normal → the best 1. Urgent → the top 3 at once, plus the zone coordinator as a `coordinator` assignee (doesn't count
 against capacity). A worker becomes `ocupat` when active tasks reach capacity.
 
+**The reporter goes first**: a staff member who reports a case (`reporter_id` on `POST /api/incidents` / `/api/staff/tasks`)
+takes one place if they are eligible and within `STAFF_QUEUE_MAX_M`. The rest of the team is chosen as above.
+
+### Manual assignment
+`POST /api/incidents/:id/assign` or `/api/staff/tasks/:id/assign` with `{staff_id, by}`: "Preia cazul" (`by` = `staff_id`) or
+"Deleagă cazul". It fills one open place. The person must be on shift, free and under capacity (409 otherwise, also when
+no place is left); department and skills are only a warning (`packages/shared/assign.ts`), because a case waits exactly when
+nobody suitable is free. An open incident whose task was lost in a restart gets its task back first. The cards show
+"Rezolvă" only once somebody is assigned; this is a UI rule, the API and the assistant can still resolve unassigned tasks.
+
 ### Concurrency
 - **One critical section**: `withDispatchLock(fn)` is a promise-chain mutex. Every read+write of staff/task state
   (dispatch, resolve, status, GPS, escalation, queue drain) runs inside it, so async DB writes can't interleave.

@@ -41,6 +41,12 @@ export interface StaffTask {
   escalated: boolean;
   escalation_level: 0 | 1 | 2;
   from_queue?: boolean;
+  /** Set once the dispatcher has looked for people and found too few. */
+  queued_at?: string;
+  required_departments: string[];
+  required_skills: string[];
+  reporter_name: string;
+  resolved_by_name: string | null;
   channel_id?: string;
   created_at: string;
   resolved_at?: string;
@@ -159,6 +165,9 @@ export const staffApi = {
   ack: (messageId: string, staff_id: string) => api(`/api/staff/messages/${encodeURIComponent(messageId)}/read`, { method: "POST", json: { staff_id } }),
   dm: (a: string, b: string) => api<StaffChannel>("/api/staff/dm", { method: "POST", json: { a, b } }),
   resolve: (taskId: string, by: string) => api<StaffTask>(`/api/staff/tasks/${encodeURIComponent(taskId)}`, { method: "PATCH", json: { status: "rezolvat", by } }),
+  /** "Preia cazul" (staffId = by) or "Deleagă cazul". */
+  assign: (taskId: string, staff_id: string, by: string) => api<StaffTask>(`/api/staff/tasks/${encodeURIComponent(taskId)}/assign`, { method: "POST", json: { staff_id, by } }),
+  assignIncident: (incidentId: string, staff_id: string, by: string) => api<StaffTask>(`/api/incidents/${encodeURIComponent(incidentId)}/assign`, { method: "POST", json: { staff_id, by } }),
   setStatus: (staffId: string, status: StaffStatus) => api(`/api/staff/people/${encodeURIComponent(staffId)}/status`, { method: "PATCH", json: { status } }),
 };
 

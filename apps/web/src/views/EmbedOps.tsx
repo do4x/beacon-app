@@ -5,6 +5,8 @@ import { zonePressure } from "../../../../packages/shared/pressure.ts";
 import { OpsMap, WINDOW_MIN } from "../components/OpsMap.tsx";
 import { CamerasLayers2D, CamerasPanel, CamerasToolbar, useCameras } from "../components/CamerasLayer.tsx";
 import { useOpsData } from "../lib/useOpsData.ts";
+import { useLineupData } from "../lib/useLineup.ts";
+import { StagesLayer } from "../components/StagesLayer.tsx";
 import { useStaffOps } from "../lib/staffChat.ts";
 import { useTheme } from "../lib/theme.ts";
 import { postToApp, query, useAppCommands } from "../lib/bridge.ts";
@@ -21,12 +23,15 @@ export function EmbedOps() {
   const [camsOn, setCamsOn] = useState(() => query().get("cams") === "1");
   const [panel, setPanel] = useState(false);
   const cams = useCameras(camsOn);
+  const lineup = useLineupData();
+  const [showStages, setShowStages] = useState(() => query().get("stages") !== "0");
 
   useAppCommands((cmd) => {
     if (cmd.type === "focusPoint") { setFocusZone(null); setFocusPoint({ x: Number(cmd.x), y: Number(cmd.y) }); setFocusAt(Date.now()); }
     else if (cmd.type === "focusZone") { setFocusPoint(null); setFocusZone(String(cmd.id)); setFocusAt(Date.now()); }
     else if (cmd.type === "clearDraft") setDraft(null);
     else if (cmd.type === "showStaff") setShowStaff(Boolean(cmd.value));
+    else if (cmd.type === "showStages") setShowStages(Boolean(cmd.value));
     else if (cmd.type === "cameras") { setCamsOn(Boolean(cmd.value)); if (!cmd.value) setPanel(false); }
     else if (cmd.type === "reload") { ops.reload(); staff.reload(); }
   });
@@ -47,6 +52,8 @@ export function EmbedOps() {
             postToApp({ type: "mapclick", x: Math.round(p.x), y: Math.round(p.y) });
           }}>
           {camsOn && <CamerasLayers2D cams={cams} />}
+          {showStages && <StagesLayer data={lineup} now={ops.serverNow ? ops.serverNow.demo + (Date.now() - ops.serverNow.real) : Date.now()}
+            onSelect={(id) => postToApp({ type: "stage", id })} />}
         </OpsMap>
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex flex-wrap items-start gap-1.5 p-2 pl-12 text-[11px]">
           <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl glass p-1 shadow-xl">

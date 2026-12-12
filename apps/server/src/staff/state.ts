@@ -76,7 +76,8 @@ export const activeCount = (p: StaffProfile) => p.active_task_ids.length;
 export const available = (p: StaffProfile, at: Date = now()) =>
   onShift(p, at) && p.status === "liber" && activeCount(p) < p.capacity;
 
-export const displayName = (id: string) => (id.startsWith("fan:") ? "Fan (raport din aplicație)" : (person(id)?.name ?? id));
+const REPORTER_NAME: Record<string, string> = { ai: "AI (automat)", dispecerat: "Dispecerat" };
+export const displayName = (id: string) => (id.startsWith("fan:") ? "Fan (raport din aplicație)" : (person(id)?.name ?? REPORTER_NAME[id] ?? id));
 export const zoneName = (id: string | null | undefined) => (id ? (state.zones.find((z) => z.id === id)?.name ?? id) : "zonă necunoscută");
 
 // ---------- snapshot ----------

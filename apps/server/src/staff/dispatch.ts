@@ -3,11 +3,12 @@
 // BATCH_WINDOW_MS are resolved together (urgent first, then severity, then age), with an optimistic version
 // check per staff record; losers move to the next candidate and get the concurrency tag. No one left -> queue.
 // See docs/ARCHITECTURE.md "Staff chat & dispatch".
+import { fitWarning, unavailableReason } from "../../../../packages/shared/assign.ts";
 import { centroid, distancePx, zoneForPoint } from "../../../../packages/shared/geo.ts";
 import type { Incident, IncidentType } from "../../../../packages/shared/types.ts";
 import { now } from "../clock.ts";
 import { walkingMeters } from "../route.ts";
-import { updateIncident } from "../store.ts";
+import { getIncident, updateIncident } from "../store.ts";
 import {
   archiveChannel, deptChannelId, ensureIncidentChannel, initChannels, syncZoneMembership, system, zoneChannelId, COORD_GROUP_ID,
 } from "./channels.ts";
@@ -31,7 +32,7 @@ export const SHORTLIST = 10; // nearest by straight line, then real walking dist
 export const URGENT_TEAM = 3; // urgent tasks: top 3 candidates at once (+ the zone coordinator)
 export const BATCH_WINDOW_MS = num(process.env.STAFF_BATCH_MS, 300);
 export const ESCALATE_MIN = num(process.env.STAFF_ESCALATE_MIN, 10); // urgent uses half
-export const QUEUE_MAX_M = num(process.env.STAFF_QUEUE_MAX_M, 600); // queue drain radius (ignored for urgent)
+export const QUEUE_MAX_M = num(process.env.STAFF_QUEUE_MAX_M, 600); // queue drain radius (ignored for urgent) + reporter self-assignment
 export const TICK_MS = 15_000;
 
 // ---------- the critical section ----------
@@ -188,8 +189,20 @@ function candidates(t: Task, pool: Pool = poolOf(t)): Cand[] {
   return list.map((p) => scoreOne(p, t, pool, false)).sort((a, b) => a.score - b.score);
 }
 
+/**
+ * Whoever reports a case takes it when they meet the criteria: free, eligible and at most QUEUE_MAX_M away.
+ * They only move to the front of the list, so fill()'s concurrency check still applies to them.
+ */
+function reporterFirst(t: Task, cands: Cand[]): Cand[] {
+  const p = person(t.reporter_id);
+  if (!p || !available(p) || !eligibleFor(p, t)) return cands;
+  const c = scoreOne(p, t, poolOf(t), false);
+  if (c.distance_m == null || c.distance_m > QUEUE_MAX_M) return cands;
+  return [{ ...c, reason: `a raportat cazul · ${c.reason}` }, ...cands.filter((x) => x.id !== p.id)];
+}
+
 // ---------- assignment ----------
-function assign(t: Task, p: StaffProfile, role: Assignee["role"], cand: Cand | null, reason: string) {
+function assign(t: Task, p: StaffProfile, role: Assignee["role"], cand: Cand | null, reason: string, event?: string) {
   const at = iso();
   t.assignees.push({ staff_id: p.id, assigned_at: at, distance_m: cand?.distance_m ?? null, score: cand?.score ?? null, reason, role });
   p.stats.tasks_received++;
@@ -203,9 +216,9 @@ function assign(t: Task, p: StaffProfile, role: Assignee["role"], cand: Cand | n
   const zc = zoneCoordinator(t.zone_id);
   ensureIncidentChannel(t, [...reporter, ...t.assignees.map((a) => a.staff_id), ...(zc ? [zc.id] : [])]);
   if (workers(t).length) t.status = "asignat";
-  logEvent(t, role === "worker"
+  logEvent(t, event ?? (role === "worker"
     ? `✅ ${p.name} (${p.department}) asignat automat: ${reason}`
-    : `🎧 Coordonator ${p.name} adăugat și notificat: ${reason}`);
+    : `🎧 Coordonator ${p.name} adăugat și notificat: ${reason}`));
 }
 
 function recordMove(t: Task, staffId: string, winner: string | null) {
@@ -287,7 +300,7 @@ const RANK = (a: Task, b: Task) =>
 async function runBatch(tasks: Task[]) {
   tasks.sort(RANK);
   // Phase 1: every task scores its candidates against the SAME state (as if they arrived at the same time).
-  const snapshots = new Map(tasks.map((t) => [t.id, candidates(t)]));
+  const snapshots = new Map(tasks.map((t) => [t.id, reporterFirst(t, candidates(t))]));
   // Phase 2: in rank order each task takes its best candidate; losers move on (concurrency tag) or queue.
   for (const t of tasks) dispatchOne(t, snapshots.get(t.id)!);
   if (tasks.length > 1) console.log(`[staff] batch of ${tasks.length}: ${tasks.map((t) => `${t.id}=${t.status}${t.concurrency.moves ? `(moves ${t.concurrency.moves})` : ""}`).join(" ")}`);
@@ -371,6 +384,53 @@ async function drainPeople(ids: string[]) {
   await Promise.all(taken.map(syncIncident));
   if (taken.length) scheduleSnapshot();
   return taken;
+}
+
+// ---------- manual assignment ----------
+/** "Preia cazul" (by = staffId) or "Deleagă cazul": fills one open place. Department and skills are not enforced. */
+export function assignManually(id: string, staffId: string, by: string | null) {
+  return withDispatchLock(async () => {
+    const t = state.tasks.get(id);
+    if (!t) throw new HttpError(404, `sarcină inexistentă: ${id}`);
+    const p = person(staffId);
+    if (!p) throw new HttpError(404, `persoană inexistentă: ${staffId}`);
+    if (t.status === "rezolvat") throw new HttpError(409, "Cazul e deja rezolvat.");
+    if (pending.some((x) => x.task === t)) throw new HttpError(409, "Cazul se asignează automat chiar acum. Încearcă din nou imediat.");
+    const current = t.assignees.find((a) => a.staff_id === staffId);
+    if (current?.role === "worker") throw new HttpError(409, `${p.name} se ocupă deja de caz.`);
+    if (t.staff_still_needed <= 0) throw new HttpError(409, `Cazul a fost deja preluat de ${workers(t).map((a) => displayName(a.staff_id)).join(", ")}.`);
+    const busy = unavailableReason({ status: p.status, on_shift: onShift(p), available: available(p) });
+    if (busy) throw new HttpError(409, `${p.name} nu poate prelua cazul: ${busy}.`);
+
+    if (current) { // was only supervising as coordinator: now does the job
+      t.assignees = t.assignees.filter((a) => a !== current);
+      p.stats.tasks_received--;
+    }
+    if (--t.staff_still_needed === 0) state.queue = state.queue.filter((q) => q !== id);
+    const cand = scoreOne(p, t, poolOf(t), false);
+    const warning = fitWarning(p, t);
+    const what = !by || by === staffId ? `✋ ${p.name} a preluat cazul` : `👉 ${displayName(by)} a delegat cazul către ${p.name}`;
+    assign(t, p, "worker", cand, `${!by || by === staffId ? "preluat manual" : `delegat de ${displayName(by)}`} · ${cand.reason}`, `${what}${warning ? ` (atenție: ${warning})` : ""}`);
+    await syncIncident(t);
+    scheduleSnapshot();
+    return t;
+  });
+}
+
+/** Same, by incident. Tasks live in memory: after a server restart the open incident gets its task back first. */
+export async function assignIncidentManually(incidentId: string, staffId: string, by: string | null) {
+  initStaff();
+  const t = await withDispatchLock(async () => {
+    const existing = [...state.tasks.values()].reverse().find((x) => x.incident_id === incidentId);
+    if (existing) return existing;
+    const inc = await getIncident(incidentId);
+    if (!inc) throw new HttpError(404, "Incident inexistent.");
+    if (inc.status === "resolved") throw new HttpError(409, "Cazul e deja rezolvat.");
+    const rebuilt = buildTask(incidentTask(inc));
+    enqueue(rebuilt);
+    return rebuilt;
+  });
+  return assignManually(t.id, staffId, by);
 }
 
 // ---------- resolve / status ----------
@@ -496,7 +556,11 @@ export function taskTypeFor(inc: Pick<Incident, "type" | "description">): TaskTy
 
 /** Called (fire-and-forget) by store.insertIncident for every new incident: fan reports, staff reports, simulator. */
 export async function dispatchFromIncident(inc: Incident & { simulated?: boolean }, reporterId?: string | null, staffRequired?: number): Promise<Task> {
-  return submitTask({
+  return submitTask(incidentTask(inc, reporterId, staffRequired));
+}
+
+function incidentTask(inc: Incident & { simulated?: boolean }, reporterId?: string | null, staffRequired?: number): TaskInput {
+  return {
     type: taskTypeFor(inc),
     description: inc.description,
     x: inc.x,
@@ -508,7 +572,7 @@ export async function dispatchFromIncident(inc: Incident & { simulated?: boolean
     incident_id: inc.id,
     staff_required: staffRequired,
     simulated: inc.simulated ?? false,
-  });
+  };
 }
 
 /** Keep incidents.status / assigned_to in sync (assigned_to = comma-joined assignee names). */
@@ -528,6 +592,8 @@ export function taskView(t: Task) {
   return {
     ...t,
     zone_name: zoneName(t.zone_id),
+    reporter_name: displayName(t.reporter_id),
+    resolved_by_name: t.resolved_by ? displayName(t.resolved_by) : null,
     assignees: t.assignees.map((a) => ({ ...a, name: displayName(a.staff_id), department: person(a.staff_id)?.department ?? null })),
   };
 }

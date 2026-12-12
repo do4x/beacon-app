@@ -44,6 +44,8 @@ staffRouter.post("/incidents", async (req, res) => {
       y: z.number().nullable().optional(),
       severity: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(2),
       staff_required: z.number().int().min(1).max(20).optional(),
+      /** Staff id of whoever reports: shown on the card, and they get the case if they meet the criteria. */
+      reporter_id: z.string().min(1).max(100).optional(),
     })
     .parse(req.body);
   const inc = await insertIncident({ ...body, source: "staff" });
@@ -53,7 +55,7 @@ staffRouter.post("/incidents", async (req, res) => {
 const Patch = z.object({ status: z.enum(["open", "assigned", "resolved"]).optional(), assigned_to: z.string().max(100).nullable().optional() });
 
 staffRouter.patch("/incidents/:id", async (req, res) => {
-  const p = Patch.parse(req.body);
+  const { by, ...p } = Patch.extend({ by: z.string().min(1).max(100).nullable().default(null) }).parse(req.body);
   const t = new Date().toISOString();
   const update: Partial<Incident> & Record<string, unknown> = { ...p, updated_at: t };
   if (p.status === "assigned") update.assigned_at = t;
@@ -61,13 +63,13 @@ staffRouter.patch("/incidents/:id", async (req, res) => {
   if (db) {
     const r = await db.from("incidents").update(update).eq("id", req.params.id).select().single();
     if (r.error) throw r.error;
-    if (p.status === "resolved") await resolveTaskByIncident(req.params.id, null);
+    if (p.status === "resolved") await resolveTaskByIncident(req.params.id, by);
     return void res.json(r.data);
   }
   const inc = memory.incidents.find((i) => i.id === req.params.id);
   if (!inc) return void res.status(404).json({ error: "not found" });
   Object.assign(inc, update);
-  if (p.status === "resolved") await resolveTaskByIncident(inc.id, null);
+  if (p.status === "resolved") await resolveTaskByIncident(inc.id, by);
   res.json(inc);
 });
 

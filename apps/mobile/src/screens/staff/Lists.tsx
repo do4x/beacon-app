@@ -2,9 +2,14 @@
 import { useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { INCIDENT_TYPES, type Alert, type FanMessage, type Incident } from "../../../../../packages/shared/types.ts";
+import { reassignments } from "../../../../../packages/shared/assign.ts";
 import { Btn, Card, Empty, Pill, Select, T } from "../../components/ui.tsx";
-import { INCIDENT_META, INTENT_LABEL, TEAMS, ago, type StaffTask } from "../../lib/staff.ts";
+import { INCIDENT_META, INTENT_LABEL, TEAMS, ago, type StaffOps, type StaffTask } from "../../lib/staff.ts";
 import { C, SEV_COLOR } from "../../theme.ts";
+import { CaseActions } from "./CaseActions.tsx";
+
+const SOURCE_LABEL: Record<Incident["source"], string> = { fan_report: "Fan (raport din aplicație)", ai_alert: "AI (automat)", staff: "Staff" };
+const AUTO_ASSIGN_MS = 10_000; // a new incident without a task yet: the dispatcher is still working on it
 
 function AssignResolve({ status, assignedTo, defaultTeam, onAssign, onResolve }: {
   status: string; assignedTo: string | null; defaultTeam: string; onAssign: (t: string) => void; onResolve: () => void;
@@ -62,10 +67,10 @@ export function AlertsTab({ alerts, zoneName, onFocusZone, onPatch, onDispatch }
   );
 }
 
-export function IncidentsTab({ incidents, zoneName, taskByIncident, onOpenChannel, onFocusPoint, onPatch }: {
-  incidents: Incident[]; zoneName: (id: string | null) => string; taskByIncident: Map<string, StaffTask>;
+export function IncidentsTab({ incidents, zoneName, taskByIncident, ops, me, onOpenChannel, onFocusPoint, onAssign, onResolve }: {
+  incidents: Incident[]; zoneName: (id: string | null) => string; taskByIncident: Map<string, StaffTask>; ops: StaffOps | null; me: string;
   onOpenChannel: (id: string) => void; onFocusPoint: (p: { x: number; y: number }) => void;
-  onPatch: (id: string, b: { status?: string; assigned_to?: string | null }) => void;
+  onAssign: (id: string, staffId: string) => Promise<unknown>; onResolve: (id: string) => Promise<unknown>;
 }) {
   const [status, setStatus] = useState<"active" | "all">("active");
   const [type, setType] = useState<string>("all");
@@ -82,27 +87,33 @@ export function IncidentsTab({ incidents, zoneName, taskByIncident, onOpenChanne
         renderItem={({ item: i }) => {
           const task = taskByIncident.get(i.id);
           const meta = INCIDENT_META[i.type] ?? INCIDENT_META.other;
-          const defaultTeam = i.type === "medical" ? "Echipa Medicală" : i.type === "security" || i.type === "lost_person" ? "Securitate A" : i.type === "cleanliness" ? "Curățenie" : "Help Desk";
+          const done = i.status === "resolved";
+          const workers = (task?.assignees ?? []).filter((a) => a.role === "worker");
+          // No task (the server restarted): the names synced on the incident row are all we know.
+          const names = task ? workers.map((a) => a.name).join(", ") : i.assigned_to;
+          const assigning = task ? task.status === "in_coada" && !task.queued_at : Date.now() - Date.parse(i.created_at) < AUTO_ASSIGN_MS;
           return (
             <Card style={{ opacity: i.status === "resolved" ? 0.55 : 1, gap: 6 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <T>{meta.icon}</T>
                 <T bold size={13}>{meta.label}</T>
                 <Pill text={`S${i.severity}`} color={SEV_COLOR[i.severity]} fg={C.night} />
-                <T dim size={11}>{i.source === "fan_report" ? "raport fan" : i.source === "ai_alert" ? "AI" : "staff"}</T>
                 <T dim size={11} style={{ marginLeft: "auto" }}>{ago(i.created_at)}</T>
               </View>
               <T>{i.description}</T>
-              <T dim size={12}>📍 {zoneName(i.zone_id)}{i.assigned_to && i.status !== "resolved" ? ` · → ${i.assigned_to}` : ""}</T>
-              {task && (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <T dim size={12} style={{ flex: 1 }}>{task.status === "in_coada" ? "⏳ în coadă: nimeni liber" : `🤖 asignat automat (${task.id})`}</T>
-                  {task.channel_id && <Btn small kind="ghost" title="💬 Chat" onPress={() => onOpenChannel(task.channel_id!)} />}
+              <T dim size={12}>📍 {zoneName(i.zone_id)}</T>
+              <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 6, backgroundColor: C.night, borderRadius: 8, padding: 8 }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T size={12}><T dim size={12}>Se ocupă: </T><T size={12} bold color={names ? C.text : "#fef08a"}>{names || "Nimeni încă"}</T></T>
+                  <T size={12}><T dim size={12}>Raportat de: </T>{task?.reporter_name ?? SOURCE_LABEL[i.source]}</T>
+                  <T size={12}><T dim size={12}>Concurență: </T>{task ? reassignments(task.concurrency.moves) : "–"}</T>
                 </View>
-              )}
+                {task?.channel_id && <Btn small kind="ghost" title="💬 Chat" onPress={() => onOpenChannel(task.channel_id!)} />}
+              </View>
               {i.x != null && i.y != null && i.status !== "resolved" && <Btn small kind="ghost" title="📍 Pe hartă" onPress={() => onFocusPoint({ x: i.x!, y: i.y! })} />}
-              <AssignResolve status={i.status} assignedTo={i.assigned_to} defaultTeam={defaultTeam}
-                onAssign={(team) => onPatch(i.id, { status: "assigned", assigned_to: team })} onResolve={() => onPatch(i.id, { status: "resolved" })} />
+              {done ? <T size={12} color="#34d399">✓ Rezolvat{task?.resolved_by_name ? ` de ${task.resolved_by_name}` : ""}</T>
+                : <CaseActions ops={ops} me={me} need={task ?? i} workerIds={workers.map((a) => a.staff_id)} assigned={!!names} missing={task && names ? task.staff_still_needed : 0}
+                    assigning={assigning} onAssign={(id) => onAssign(i.id, id)} onResolve={() => onResolve(i.id)} />}
             </Card>
           );
         }} />

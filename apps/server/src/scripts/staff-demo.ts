@@ -257,6 +257,77 @@ const incJ = await insertIncident({ type: "security", description: "Gard căzut"
 await new Promise((r) => setTimeout(r, 400));
 assert.equal(workers((await ok("GET", "/tasks")).find((t: Json) => t.incident_id === incJ.id)).length, 2, "staff_required works on incidents too");
 
+// ---------- l) reporter self-assignment + manual assignment ----------
+title("l) Raportorul primește cazul dacă e potrivit; fără om liber: preia / deleagă, apoi rezolvă");
+await ok("POST", "/reset");
+const cleanersL = (await freePeople("curatenie"))
+  .map((p: Json) => ({ ...p, m: walkingMeters(p.last_gps, spotJ) }))
+  .sort((a: Json, b: Json) => a.m - b.m);
+const inReach = cleanersL.filter((p: Json) => p.m <= dispatch.QUEUE_MAX_M);
+assert.ok(inReach.length >= 2, "need 2 cleaners within reach");
+const reporterL = inReach[inReach.length - 1]; // not the nearest, so only the new rule picks them
+const own = await ok("POST", "/tasks", { type: "curatenie", description: "Suc vărsat", ...spotJ, reporter_id: reporterL.id });
+assert.deepEqual(workers(own).map((a: Json) => a.staff_id), [reporterL.id], "eligible reporter gets their own report");
+assert.equal(own.reporter_name, reporterL.name);
+const again = await ok("POST", "/tasks", { type: "curatenie", description: "Încă un suc", ...spotJ, reporter_id: reporterL.id });
+assert.notEqual(workers(again)[0]?.staff_id, reporterL.id, "a busy reporter doesn't get a second case");
+await ok("POST", "/reset");
+const guard = (await freePeople("securitate"))[0];
+const other = await ok("POST", "/tasks", { type: "curatenie", description: "Cioburi", ...spotJ, reporter_id: guard.id });
+assert.equal(workers(other)[0].department, "curatenie", "a reporter from another department doesn't get it");
+await ok("POST", "/reset");
+await ok("POST", `/people/${reporterL.id}/gps`, { x: 60, y: 60 });
+const farM = walkingMeters({ x: 60, y: 60 }, spotJ);
+assert.ok(farM > dispatch.QUEUE_MAX_M, `the far spot is really far (${farM} m)`);
+const far = await ok("POST", "/tasks", { type: "curatenie", description: "Văzut pe cameră", ...spotJ, reporter_id: reporterL.id });
+assert.notEqual(workers(far)[0].staff_id, reporterL.id, "a reporter too far away doesn't get it");
+
+await ok("POST", "/reset");
+for (const p of await freePeople("curatenie")) await ok("PATCH", `/people/${p.id}/status`, { status: "pauza" });
+const assignInc = async (incidentId: string, body: Json) => {
+  const r = await fetch(`${base.replace("/staff", "")}/incidents/${incidentId}/assign`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { status: r.status, json: (await r.json()) as Json };
+};
+const incL = await insertIncident({ type: "cleanliness", description: "Gunoi răsturnat", ...spotJ, severity: 1, source: "staff", simulated: true, reporter_id: guard.id });
+await new Promise((r) => setTimeout(r, 400));
+const waiting = (await ok("GET", "/tasks")).find((t: Json) => t.incident_id === incL.id);
+assert.equal(waiting.status, "in_coada");
+assert.equal(waiting.reporter_name, guard.name);
+const [g1, g2] = await freePeople("securitate");
+const onBreak = await assignInc(incL.id, { staff_id: cleanersL[0].id, by: "stf-001" });
+assert.equal(onBreak.status, 409, "someone on a break can't be picked");
+const race = await Promise.all([g1, g2].map((p: Json) => assignInc(incL.id, { staff_id: p.id, by: p.id })));
+console.log("două preluări simultane ->", race.map((r) => `${r.status} ${r.json.error ?? ""}`).join(" | "));
+assert.deepEqual(race.map((r) => r.status).sort(), [200, 409], "one place, one winner");
+const taken = race.find((r) => r.status === 200)!.json;
+assert.equal(workers(taken).length, 1);
+assert.equal(taken.staff_still_needed, 0);
+assert.ok(!(await ok("GET", "/queue")).tasks.some((t: Json) => t.id === taken.id), "out of the queue");
+assert.equal(memory.incidents.find((i) => i.id === incL.id)!.status, "assigned");
+assert.equal((await ok("GET", `/people/${workers(taken)[0].staff_id}`)).active_task_ids.length, 1);
+await dispatch.resolveTaskByIncident(incL.id, workers(taken)[0].staff_id);
+const doneL = await ok("GET", `/tasks/${taken.id}`);
+assert.equal(doneL.resolved_by_name, workers(taken)[0].name);
+
+// Delegating to the coordinator who already supervises the case turns them into a worker.
+for (const p of (await ok("GET", "/people?on_shift=true&status=liber")).people.filter((q: Json) => q.role === "employee")) await ok("PATCH", `/people/${p.id}/status`, { status: "pauza" });
+const incU = await insertIncident({ type: "lost_person", description: "Fetiță pierdută", ...spotJ, severity: 3, source: "staff", simulated: true });
+await new Promise((r) => setTimeout(r, 400));
+const urgent = (await ok("GET", "/tasks")).find((t: Json) => t.incident_id === incU.id);
+assert.equal(urgent.status, "in_coada");
+const coordL = coordsOf(urgent)[0];
+const delegated = (await assignInc(incU.id, { staff_id: coordL.staff_id, by: "stf-001" })).json;
+assert.equal(delegated.assignees.filter((a: Json) => a.staff_id === coordL.staff_id).length, 1);
+assert.deepEqual(workers(delegated).map((a: Json) => a.staff_id), [coordL.staff_id]);
+assert.equal(delegated.staff_still_needed, 2, "the rest of the urgent team is still missing");
+assert.ok((await ok("GET", "/queue")).tasks.some((t: Json) => t.id === delegated.id));
+
+// Server restart: the incident is still there, its task is not.
+await ok("POST", "/reset");
+const rebuilt = await assignInc(incU.id, { staff_id: g1.id, by: g1.id });
+assert.equal(rebuilt.status, 200, JSON.stringify(rebuilt.json));
+assert.equal(rebuilt.json.incident_id, incU.id);
+assert.equal((await assignInc(incL.id, { staff_id: g2.id, by: g2.id })).status, 409, "a resolved incident can't be taken");
 
 // ---------- k) crowd watch ----------
 title("k) Aglomerație: măsurată de camere -> incident asignat automat; prezisă -> alertă cu 'Trimite echipa'");

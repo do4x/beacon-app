@@ -26,6 +26,7 @@ export function useForecast(enabled: boolean, base: SnapshotFile | null) {
   const [when, setWhen] = useState<When>({ plus: 0 });
   const [data, setData] = useState<ForecastFile | null>(null);
   const [nights, setNights] = useState<Night[]>([]);
+  const [now, setNow] = useState<string | null>(null); // the server's clock (the demo night), not the browser's
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export function useForecast(enabled: boolean, base: SnapshotFile | null) {
     let off = false;
     const q = "ts" in when ? `ts=${when.ts}` : `plus=${when.plus}`;
     const load = () => {
-      api<{ nopti: Night[] }>("/api/cameras/forecast/status").then((s) => { if (!off) setNights(s.nopti); }, () => {});
+      api<{ acum: string; nopti: Night[] }>("/api/cameras/forecast/status").then((s) => { if (!off) { setNights(s.nopti); setNow(s.acum); } }, () => {});
       api<ForecastFile>(`/api/cameras/forecast?${q}`).then(
         (d) => { if (!off) { setData(d); setErr(null); } },
         (e) => { if (!off) { setData(null); setErr((e as Error).message); } },
@@ -53,15 +54,17 @@ export function useForecast(enabled: boolean, base: SnapshotFile | null) {
     });
     return { ...data, camere };
   }, [base, data]);
-  return { when, setWhen, snap, nights, err };
+  return { when, setWhen, snap, nights, now, err };
 }
 
 export function ForecastBar({ f }: { f: ForecastCtl }) {
-  const { when, setWhen, nights, snap, err } = f;
-  const ts = "ts" in when ? when.ts : null;
+  const { when, setWhen, nights, now, snap, err } = f;
   const plus = "plus" in when ? when.plus : null;
-  const night = ts ? nights.find((n) => n.deschidere <= ts && ts <= n.inchidere) ?? null : null;
-  const pick = (n: Night) => { const peak = `${n.data}T22:30`; setWhen({ ts: peak >= firstStep(n) && peak <= n.inchidere ? peak : firstStep(n) }); };
+  const ts = "ts" in when ? when.ts : now && addMin(now, when.plus);
+  const nightAt = (t: string | null) => (t ? nights.find((n) => n.deschidere <= t && t <= n.inchidere) ?? null : null);
+  const night = nightAt(ts);
+  const tonight = nightAt(now); // the night in progress; selected by default, and picking it goes back to "Acum"
+  const pick = (n: Night) => { if (n === tonight) return setWhen({ plus: 0 }); const peak = `${n.data}T22:30`; setWhen({ ts: peak >= firstStep(n) && peak <= n.inchidere ? peak : firstStep(n) }); };
   return (
     <div className="flex w-full flex-wrap items-center gap-1 border-t border-line pt-1.5 text-[13px]">
       {[0, 10, 20, 30].map((m) => (
@@ -70,7 +73,7 @@ export function ForecastBar({ f }: { f: ForecastCtl }) {
       {nights.length > 0 && (
         <select aria-label="Seara prezisă" value={night?.noapte_id ?? ""} className="h-8 max-w-52 rounded-full bg-sunk px-3 font-semibold text-fg"
           onChange={(e) => { const n = nights.find((x) => x.noapte_id === e.target.value); if (n) pick(n); else setWhen({ plus: 0 }); }}>
-          <option value="">Altă seară…</option>
+          {!night && <option value="">Altă seară…</option>}
           {nights.map((n) => <option key={n.noapte_id} value={n.noapte_id}>{n.data.slice(8)}.{n.data.slice(5, 7)} · {n.nume}</option>)}
         </select>
       )}

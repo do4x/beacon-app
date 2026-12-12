@@ -6,7 +6,7 @@ import {
   BROADCAST_ID, broadcastReceipts, channel, channelsFor, getOrCreateDm, markChannelRead, markRead, messagesOf, nightReport, postMessage,
 } from "../staff/channels.ts";
 import {
-  BATCH_WINDOW_MS, ESCALATE_MIN, QUEUE_MAX_M, SCORE, initStaff, resetStaff, resolveTask, setStatus, sortedQueue, submitBatch, submitTask, taskView,
+  BATCH_WINDOW_MS, ESCALATE_MIN, QUEUE_MAX_M, SCORE, assignIncidentManually, assignManually, initStaff, resetStaff, resolveTask, setStatus, sortedQueue, submitBatch, submitTask, taskView,
   withDispatchLock,
 } from "../staff/dispatch.ts";
 import { available, onShift, people, person, state, zoneName } from "../staff/state.ts";
@@ -170,6 +170,17 @@ staffChatRouter.post("/staff/tasks/batch", async (req, res) => {
 staffChatRouter.patch("/staff/tasks/:id", async (req, res) => {
   const { by } = z.object({ status: z.literal("rezolvat"), by: z.string().min(1).nullable().default(null) }).parse(req.body);
   res.json(taskView(await resolveTask(id(req), by)));
+});
+
+// "Preia cazul" (staff_id = by) / "Deleagă cazul". 409 when the case is taken or the person isn't free.
+const AssignBody = z.object({ staff_id: z.string().min(1), by: z.string().min(1).nullable().default(null) });
+staffChatRouter.post("/staff/tasks/:id/assign", async (req, res) => {
+  const { staff_id, by } = AssignBody.parse(req.body);
+  res.json(taskView(await assignManually(id(req), staff_id, by)));
+});
+staffChatRouter.post("/incidents/:id/assign", async (req, res) => {
+  const { staff_id, by } = AssignBody.parse(req.body);
+  res.json(taskView(await assignIncidentManually(id(req), staff_id, by)));
 });
 
 staffChatRouter.get("/staff/queue", (_req, res) => {

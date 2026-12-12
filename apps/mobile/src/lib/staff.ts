@@ -40,6 +40,12 @@ export interface StaffTask {
   escalated: boolean;
   escalation_level: 0 | 1 | 2;
   from_queue?: boolean;
+  /** Set once the dispatcher has looked for people and found too few. */
+  queued_at?: string;
+  required_departments: string[];
+  required_skills: string[];
+  reporter_name: string;
+  resolved_by_name: string | null;
   channel_id?: string;
   created_at: string;
 }
@@ -131,7 +137,7 @@ export function useOps() {
     }
   }, []);
   usePoll(load, 4000, []);
-  const patchIncident = useCallback(async (id: string, body: { status?: string; assigned_to?: string | null }) => {
+  const patchIncident = useCallback(async (id: string, body: { status?: string; by?: string }) => {
     await api(`/api/incidents/${id}`, { method: "PATCH", json: body });
     await load();
   }, [load]);
@@ -144,7 +150,7 @@ export function useOps() {
     await api(`/api/alerts/${id}/dispatch`, { method: "POST" });
     await load();
   }, [load]);
-  const createIncident = useCallback(async (body: { type: string; description: string; x: number; y: number; severity: number }) => {
+  const createIncident = useCallback(async (body: { type: string; description: string; x: number; y: number; severity: number; reporter_id?: string }) => {
     await api("/api/incidents", { method: "POST", json: body });
     await load();
   }, [load]);
@@ -187,6 +193,9 @@ export const staffApi = {
   ack: (messageId: string, staff_id: string) => api(`/api/staff/messages/${encodeURIComponent(messageId)}/read`, { method: "POST", json: { staff_id } }),
   dm: (a: string, b: string) => api<StaffChannel>("/api/staff/dm", { method: "POST", json: { a, b } }),
   resolve: (taskId: string, by: string) => api(`/api/staff/tasks/${encodeURIComponent(taskId)}`, { method: "PATCH", json: { status: "rezolvat", by } }),
+  /** "Preia cazul" (staffId = by) or "Deleagă cazul". */
+  assign: (taskId: string, staff_id: string, by: string) => api<StaffTask>(`/api/staff/tasks/${encodeURIComponent(taskId)}/assign`, { method: "POST", json: { staff_id, by } }),
+  assignIncident: (incidentId: string, staff_id: string, by: string) => api<StaffTask>(`/api/incidents/${encodeURIComponent(incidentId)}/assign`, { method: "POST", json: { staff_id, by } }),
   setStatus: (staffId: string, status: StaffStatus) => api(`/api/staff/people/${encodeURIComponent(staffId)}/status`, { method: "PATCH", json: { status } }),
   assistant: (staff_id: string, session_id: string, message: string) =>
     api<{ reply: string; actions: AssistantAction[] }>("/api/staff/assistant", { method: "POST", json: { staff_id, session_id, message } }),

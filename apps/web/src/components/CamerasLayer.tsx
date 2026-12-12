@@ -3,24 +3,26 @@
 // when a camera goes down, and the crowd density heatmap. Data: data/cameras/*.json (npm run cameras:build / :snapshot).
 //   useCameras()          all state + logic (loads the plan only once enabled)
 //   <CamerasLayers2D/>    react-leaflet layers, rendered inside the ops MapView
-//   <CamerasToolbar/>     layer chips; <CamerasLegend/>; <CamerasPanel/> KPIs + tabs (camere, aglomerație, zone, sugestii, date)
+//   <CamerasViews/>       the three views: aglomerație (where is it crowded), acoperire (what is not seen), defecțiuni (failures)
+//   <CamerasToolbar/>     time control + advanced layers; <CamerasLegend/>; <CamerasPanel/> KPIs + tabs (camere, zone, sugestii, date)
 //   cams.overlay          Map3D overlay for the 3D view (official buildings + cameras + frustums + heatmap)
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import L from "leaflet";
-import { CircleMarker, ImageOverlay, Marker, Pane, Polygon, Polyline, Rectangle, Tooltip } from "react-leaflet";
+import { CircleMarker, ImageOverlay, Marker, Pane, Polygon, Polyline, Rectangle, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import type { MultiPoly, Pt } from "../../../../packages/shared/cameras/types.ts";
 import { loadPlan, simulateOutage, type CamerasFile, type GridFile, type Outage, type Plan, type PlanCamera, type ReportFile, type SceneFile } from "../../../../packages/shared/cameras/live.ts";
+import { differenceMP, unionAll } from "../../../../packages/shared/cameras/geometry.ts";
 import { api } from "../lib/api.ts";
 import { Icon } from "./Icon.tsx";
-import { Chip, Tag } from "./ui.tsx";
-import { ForecastBar, isForecast, snapLabel, useForecast } from "./ForecastBar.tsx";
+import { Button, Chip, Tag } from "./ui.tsx";
+import { ForecastBar, snapLabel, useForecast } from "./ForecastBar.tsx";
 import { IMAGE_BOUNDS, SATELLITE_BOUNDS, useMapStyle } from "../lib/map.ts";
 import type { Overlay3D } from "./Map3D.tsx";
 import { buildCameras3D, rasterCanvas, type Cameras3D, type Cameras3DState } from "./Cameras3D.ts";
 import { densityClass, densityScale, heatRaster, hotspots, snapshotFields, type DensityScale, type HeatRaster, type Hotspot, type SnapshotCamera, type SnapshotFile } from "../../../../packages/shared/cameras/heatmap.ts";
 
-type GridMode = "off" | "proprietar" | "calitate" | "redundanta";
-export type CamTab = "camere" | "aglomeratie" | "zone" | "sugestii" | "date";
+type GridMode = "off" | "rezerva" | "proprietar" | "calitate" | "redundanta";
+export type CamTab = "camere" | "zone" | "sugestii" | "date";
 type CrowdField = ReturnType<typeof snapshotFields>[number];
 /** A group of cells above the alert threshold, with the camera that owns its densest cell. */
 type CrowdSpot = Hotspot & { owner: string | null; field: CrowdField | null };
@@ -30,6 +32,33 @@ const ZONE_LABEL: Record<string, string> = {
   toalete: "toalete", vip: "VIP", medical: "medical",
 };
 interface Layers { cams: boolean; grid: GridMode; heat: boolean; fov: boolean; blind: boolean; obstacles: boolean; mounts: boolean; suggestions: boolean; frustums: boolean }
+/** The question the map answers. Each one is a set of layers; "Avansat" changes single layers on top of it. */
+export type CamView = "crowd" | "coverage" | "faults";
+const VIEWS: Record<CamView, { label: string; icon: "flame" | "camera" | "alert"; title: string; layers: Partial<Layers> }> = {
+  crowd: { label: "Aglomerație", icon: "flame", title: "Unde e aglomerat (date simulate)", layers: { heat: true } },
+  coverage: { label: "Acoperire", icon: "camera", title: "Ce văd și ce nu văd camerele (plan simulat)", layers: { cams: true, fov: true, blind: true } },
+  faults: { label: "Defecțiuni", icon: "alert", title: "Camere căzute și zone fără cameră de rezervă", layers: { cams: true, grid: "rezerva" } },
+};
+const NO_LAYERS: Layers = { cams: false, grid: "off", heat: false, fov: false, blind: false, obstacles: false, mounts: false, suggestions: false, frustums: false };
+const layersOf = (v: CamView | null): Layers => ({ ...NO_LAYERS, ...(v ? VIEWS[v].layers : {}) });
+
+/** The camera under the pointer, shared by the list and the map. Kept outside React state so that moving the mouse
+ *  redraws only the map layer and the two rows involved, not the whole dashboard. */
+type Hover = { id: string; from: "map" | "list" } | null;
+function createHover() {
+  let value: Hover = null;
+  const subs = new Set<() => void>();
+  const set = (next: Hover) => { if (next?.id !== value?.id) { value = next; subs.forEach((f) => f()); } };
+  return {
+    get: () => value,
+    set,
+    /** Clears it only if this camera is still the one hovered (leave events can come after the next enter). */
+    leave: (id: string) => { if (value?.id === id) set(null); },
+    subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
+  };
+}
+type HoverStore = ReturnType<typeof createHover>;
+
 /** Where the map should look (map metres). auto = it follows a camera selection, which the 3D layer frames by itself. */
 type Focus = { x: number; y: number; r: number; key: number; auto?: boolean };
 
@@ -37,10 +66,14 @@ const MOUNT_LABEL: Record<string, string> = {
   colt_cladire: "colț de clădire", scena: "structura scenei", intrare: "poartă de acces", turn: "turn / clădire înaltă",
   gard_incinta: "gardul incintei", gard_perimetru: "gardul perimetral", totem: "totem", stalp_nou: "stâlp nou",
 };
-const REASON: Record<string, { label: string; color: string }> = {
-  neacoperit: { label: "neacoperit", color: "#ef4444" },
-  in_spatele_obstacolului: { label: "în spatele unui obstacol", color: "#f59e0b" },
+/** Map colours, one meaning each: red = needs action now, grey pattern = not covered, muted cyan = covered, white = selected. */
+const COL = { covered: "#4fb3c6", camera: "#8fdbe8", bad: "#ef4444", selected: "#ffffff", edge: "#0b0b12" };
+/** Blind zones: grey lines where no camera points, grey dots behind an obstacle. `css` is the same pattern for swatches. */
+const REASON: Record<string, { label: string; pattern: string; css: React.CSSProperties }> = {
+  neacoperit: { label: "neacoperit", pattern: "cam-hatch", css: { background: "repeating-linear-gradient(45deg,#a1a1b0 0 1.5px,#4b4b57 1.5px 4px)" } },
+  in_spatele_obstacolului: { label: "în spatele unui obstacol", pattern: "cam-dots", css: { background: "radial-gradient(#c9c9d4 1px,#4b4b57 1.2px) 0 0/4px 4px" } },
 };
+const NO_POLY: MultiPoly = [];
 const camColor = (i: number) => `hsl(${(i * 137.508) % 360} 80% 58%)`;
 const fmt = (n: number, d = 0) => n.toLocaleString("ro-RO", { maximumFractionDigits: d, minimumFractionDigits: d });
 const pct = (x: number) => `${fmt(x * 100, 1)}%`;
@@ -49,15 +82,21 @@ const qualityColor = (q: number) => `hsl(${Math.round(q * 120)} 85% 50%)`; // re
 // ---------------------------------------------------------------- state + logic
 export type CamerasCtl = ReturnType<typeof useCameras>;
 
-/** `heatFirst`: start with the crowd heatmap alone, without the camera markers and their fields. */
-export function useCameras(enabled: boolean, heatFirst = false) {
+/** `heatFirst`: start with the crowd view; otherwise with the coverage view. */
+export function useCameras(enabled: boolean, heatFirst = true) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [down, setDown] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [cell, setCell] = useState<number | null>(null);
   const [tab, setTab] = useState<CamTab>("camere");
-  const [layers, setLayers] = useState<Layers>({ cams: !heatFirst, grid: "off", heat: heatFirst, fov: !heatFirst, blind: !heatFirst, obstacles: false, mounts: false, suggestions: false, frustums: false });
+  const [layers, setLayers] = useState<Layers>(() => layersOf(heatFirst ? "crowd" : "coverage"));
+  const [view, setViewState] = useState<CamView | null>(heatFirst ? "crowd" : "coverage");
+  const setView = useCallback((v: CamView | null) => { setViewState(v); setLayers(layersOf(v)); }, []);
+  // Failures are only simulated. The switches exist only in this mode; leaving it brings every camera back.
+  const [sim, setSimState] = useState(false);
+  const setSim = useCallback((on: boolean) => { setSimState(on); if (!on) setDown(new Set()); }, []);
+  const [hover] = useState(createHover);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [query, setQuery] = useState("");
   const [file, setFile] = useState<SnapshotFile | null>(null);
@@ -78,6 +117,9 @@ export function useCameras(enabled: boolean, heatFirst = false) {
   }, [enabled]);
 
   const outage = useMemo(() => (plan ? simulateOutage(plan, down) : null), [plan, down]);
+  // Everything the working cameras see, as one shape. The full union (~0.2 s) is made once; an outage only subtracts from it.
+  const allCovered = useMemo(() => (plan && layers.fov ? unionAll(plan.cameras.map((c) => c.vizibil)) : null), [plan, layers.fov]);
+  const covered = useMemo<MultiPoly>(() => (allCovered && outage ? differenceMP(allCovered, outage.lost) : NO_POLY), [allCovered, outage]);
   const camIndex = useMemo(() => new Map((plan?.cameras ?? []).map((c, i) => [c.id, i])), [plan]);
   // Owned fields of the snapshot in map metres; the heatmap leaves out the cameras that are down (no data there).
   const crowd = useMemo(() => (plan && snap ? snapshotFields(snap, plan.toMap) : null), [plan, snap]);
@@ -104,6 +146,9 @@ export function useCameras(enabled: boolean, heatFirst = false) {
       return { ...h, owner, field: owner ? crowdBy.get(owner) ?? null : null };
     });
   }, [plan, liveDens, scale, crowdBy]);
+  // Markers worth showing even when the others are hidden: the cameras on the crowded spots and the failed ones.
+  const key = useMemo(() => new Set([...down, ...(layers.heat ? hot.flatMap((h) => h.owner ?? []) : [])]), [down, hot, layers.heat]);
+  const grid = useMemo(() => (plan && outage && layers.grid !== "off" ? gridCanvas(plan, outage, layers.grid, selected, camIndex) : null), [plan, outage, layers.grid, selected, camIndex]);
   const heat = useMemo(() => {
     if (!plan || !crowd || !cellDens || !layers.heat) return null;
     const [a, b, c, d] = festivalBounds(plan);
@@ -113,7 +158,6 @@ export function useCameras(enabled: boolean, heatFirst = false) {
       d: (x: number, y: number) => { const v = cellDens[Math.floor(y / cm) * cols + Math.floor(x / cm)]; return Number.isNaN(v) ? f.cam.densitate_m2 : v; },
     })), [a - 12, b - 12, c + 12, d + 12], scale);
   }, [plan, crowd, cellDens, layers.heat, down, scale]);
-  const setHeat = useCallback((on: boolean) => setLayers((l) => ({ ...l, heat: on, fov: !on, blind: !on })), []);
 
   const goTo = useCallback((x: number, y: number, r = 45, auto = false) => setFocus({ x, y, r, key: Date.now(), auto }), []);
   const select = useCallback((id: string | null) => {
@@ -136,23 +180,29 @@ export function useCameras(enabled: boolean, heatFirst = false) {
   selectRef.current = select;
   const overlay = useCallback((ctx: Overlay3D) => {
     if (!plan) return;
-    const layer = buildCameras3D(ctx, plan, (id) => selectRef.current(id));
+    const layer = buildCameras3D(ctx, plan, (id) => selectRef.current(id), (id) => hover.set(id ? { id, from: "map" } : null));
     api3d.current = layer;
     if (state3d.current) layer.update(state3d.current);
     return () => { layer.dispose(); api3d.current = null; };
-  }, [plan]);
+  }, [plan, hover]);
+  // Hover goes straight to the 3D scene, without a React render.
+  useEffect(() => hover.subscribe(() => {
+    if (!state3d.current) return;
+    state3d.current = { ...state3d.current, hover: hover.get()?.id ?? null };
+    api3d.current?.update(state3d.current);
+  }), [hover]);
   useEffect(() => {
     if (!outage) return;
-    state3d.current = { down, selected, lost: outage.lost, heat, show: { cams: layers.cams, fov: layers.fov, frustums: layers.frustums, blind: layers.blind, buildings: false } }; // the 3D view brings the real models
+    state3d.current = { down, selected, hover: hover.get()?.id ?? null, key, lost: outage.lost, covered, heat, grid: grid && { canvas: grid, opacity: gridOpacity(layers.grid) }, show: { cams: layers.cams, fov: layers.fov, frustums: layers.frustums, blind: layers.blind, buildings: false } }; // the 3D view brings the real models
     api3d.current?.update(state3d.current);
-  }, [down, selected, outage, layers, heat]);
+  }, [down, selected, outage, covered, layers, heat, grid, key, hover]);
   useEffect(() => { if (focus && !focus.auto) api3d.current?.focus(focus.x, focus.y, focus.r); }, [focus]);
 
   /** Image-pixel corners for MapView's `focus`, or null when nothing asked to move the map. */
   const focusPts = plan && focus ? boxPx(plan, focus.x - focus.r, focus.y - focus.r, focus.x + focus.r, focus.y + focus.r) : null;
   /** Map tap in image pixels -> the grid cell under it (only when the grid layer is shown). Returns true if handled. */
   const cellClick = useCallback((p: { x: number; y: number }) => {
-    if (!plan || layers.grid === "off") return false;
+    if (!plan || layers.grid === "off" || layers.grid === "rezerva") return false;
     const [x, y] = plan.pxToMap(p.x, p.y);
     const i = cellIndex(plan, x, y);
     setCell(i >= 0 ? i : null);
@@ -160,8 +210,8 @@ export function useCameras(enabled: boolean, heatFirst = false) {
   }, [plan, layers.grid]);
 
   return {
-    plan, err, snap, outage, camIndex, crowd, crowdBy, scale, hot, heat, down, setDown, selected, select, toggle, cell, setCell,
-    forecast, layers, setLayers, setHeat, focus, focusPts, goTo, query, setQuery, tab, setTab, overlay, cellClick,
+    plan, err, snap, outage, covered, camIndex, crowd, crowdBy, scale, hot, heat, down, setDown, selected, select, toggle, cell, setCell,
+    forecast, layers, setLayers, view, setView, sim, setSim, hover, key, grid, focus, focusPts, goTo, query, setQuery, tab, setTab, overlay, cellClick,
   };
 }
 
@@ -169,42 +219,61 @@ export function useCameras(enabled: boolean, heatFirst = false) {
 export function CamerasLayers2D({ cams }: { cams: CamerasCtl }) {
   if (!cams.plan || !cams.outage) return null;
   return (
-      <Layers2D plan={cams.plan} outage={cams.outage} down={cams.down} selected={cams.selected} layers={cams.layers} cell={cams.cell} camIndex={cams.camIndex}
-        onSelect={cams.select} heat={cams.heat} crowd={cams.crowd} hot={cams.hot} />
+      <Layers2D plan={cams.plan} outage={cams.outage} covered={cams.covered} down={cams.down} selected={cams.selected} layers={cams.layers} cell={cams.cell}
+        onSelect={cams.select} hoverStore={cams.hover} keyCams={cams.key} grid={cams.grid} heat={cams.heat} crowd={cams.crowd} hot={cams.hot} />
   );
 }
 
-/** Layer chips. `heatChip` = false where the page has its own heatmap switch. */
-export function CamerasToolbar({ cams, mode, heatChip = true }: { cams: CamerasCtl; mode: "2d" | "3d"; heatChip?: boolean }) {
+/** The three views as one switch. Pressing the active one turns the camera layer off (`onChange(null)`). */
+export function CamerasViews({ view, onChange }: { view: CamView | null; onChange: (v: CamView | null) => void }) {
+  return (
+    <div role="group" aria-label="Ce arată harta" className="flex items-center gap-0.5">
+      {(Object.keys(VIEWS) as CamView[]).map((v) => <Chip key={v} on={view === v} onClick={() => onChange(view === v ? null : v)} icon={VIEWS[v].icon} title={VIEWS[v].title}><span className={view === v ? "" : "max-sm:sr-only"}>{VIEWS[v].label}</span></Chip>)}
+    </div>
+  );
+}
+
+/** Time control of the heatmap and the advanced layers. `views` = false where the page places <CamerasViews/> itself. */
+export function CamerasToolbar({ cams, mode, views = true }: { cams: CamerasCtl; mode: "2d" | "3d"; views?: boolean }) {
   const { layers, setLayers } = cams;
   const [more, setMore] = useState(false);
+  const [time, setTime] = useState(false);
   if (!cams.plan) return <span className="px-2 text-fg3">{cams.err ? `Planul de camere nu s-a încărcat: ${cams.err}` : "Se încarcă planul de camere…"}</span>;
+  const flip = (k: Exclude<keyof Layers, "grid">) => () => setLayers((l) => ({ ...l, [k]: !l[k] }));
   return (
     <>
-      {heatChip && cams.snap && <Chip on={layers.heat} onClick={() => cams.setHeat(!layers.heat)} icon="flame">Aglomerație</Chip>}
-      <Chip on={more} onClick={() => setMore(!more)} icon="layers">Straturi</Chip>
-      {cams.snap && layers.heat && <ForecastBar f={cams.forecast} />}
+      {views && <CamerasViews view={cams.view} onChange={(v) => v && cams.setView(v)} />}
+      <Chip on={more} onClick={() => setMore(!more)} icon="layers" title="Straturi separate, pentru planificarea camerelor"><span className="max-sm:sr-only">Avansat</span></Chip>
+      {cams.snap && layers.heat && (
+        <>
+          {/* On a phone the time control would cover half the map: it opens from a chip that shows the time. */}
+          <span className="sm:hidden"><Chip on={time} onClick={() => setTime(!time)} icon="clock" title="Alege ora hărții">{cams.snap.ts.slice(11, 16)}</Chip></span>
+          <div className={`w-full ${time ? "" : "max-sm:hidden"}`}><ForecastBar f={cams.forecast} /></div>
+        </>
+      )}
       {more && (
       <div className="flex w-full flex-wrap items-center gap-1 border-t border-line pt-1.5">
-      <Chip on={layers.fov} onClick={() => setLayers((l) => ({ ...l, fov: !l.fov }))}>Câmpuri vizuale</Chip>
-      <Chip on={layers.blind} onClick={() => setLayers((l) => ({ ...l, blind: !l.blind }))}>Zone oarbe</Chip>
-      {mode === "2d" ? (
-        <>
-          <label className="flex items-center gap-1 h-8 rounded-full px-2 text-[13px] font-semibold text-fg2">
+      <Chip on={layers.cams} onClick={flip("cams")}>Toate camerele</Chip>
+      <Chip on={layers.fov} onClick={flip("fov")}>Teren acoperit</Chip>
+      <Chip on={layers.blind} onClick={flip("blind")}>Zone oarbe</Chip>
+      <label className="flex items-center gap-1 h-8 rounded-full px-2 text-[13px] font-semibold text-fg2">
             Grid
             <select value={layers.grid} onChange={(e) => setLayers((l) => ({ ...l, grid: e.target.value as GridMode }))} className="rounded-full bg-sunk px-2 py-1 text-fg">
               <option value="off">ascuns</option>
+              <option value="rezerva">fără rezervă</option>
               <option value="proprietar">proprietar</option>
               <option value="calitate">calitate</option>
               <option value="redundanta">nr. camere</option>
             </select>
-          </label>
-          <Chip on={layers.suggestions} onClick={() => setLayers((l) => ({ ...l, suggestions: !l.suggestions }))}>Sugestii</Chip>
-          <Chip on={layers.obstacles} onClick={() => setLayers((l) => ({ ...l, obstacles: !l.obstacles }))}>Obstacole</Chip>
-          <Chip on={layers.mounts} onClick={() => setLayers((l) => ({ ...l, mounts: !l.mounts }))}>Puncte de montare</Chip>
+      </label>
+      {mode === "2d" ? (
+        <>
+          <Chip on={layers.suggestions} onClick={flip("suggestions")}>Sugestii</Chip>
+          <Chip on={layers.obstacles} onClick={flip("obstacles")}>Obstacole</Chip>
+          <Chip on={layers.mounts} onClick={flip("mounts")}>Puncte de montare</Chip>
         </>
       ) : (
-        <Chip on={layers.frustums} onClick={() => setLayers((l) => ({ ...l, frustums: !l.frustums }))}>Toate frustumurile</Chip>
+        <Chip on={layers.frustums} onClick={flip("frustums")}>Toate frustumurile</Chip>
       )}
       </div>
       )}
@@ -214,76 +283,46 @@ export function CamerasToolbar({ cams, mode, heatChip = true }: { cams: CamerasC
 
 export function CamerasLegend({ cams, mode }: { cams: CamerasCtl; mode: "2d" | "3d" }) {
   if (!cams.outage) return null;
-  return <Legend layers={cams.layers} mode={mode} lost={cams.outage.lostArea > 0} snap={cams.snap} scale={cams.scale} />;
+  return <Legend layers={cams.layers} mode={mode} lost={cams.outage.lostArea > 0} anyDown={cams.down.size > 0} selected={cams.selected != null} sim={cams.sim} snap={cams.snap} scale={cams.scale} />;
 }
 
-/** KPIs, outage banner and the tabs (cameras, crowd, blind zones, suggestions, data). Fills its parent (flex column). */
+/** KPIs of the current view, the simulation box and the tabs (cameras, blind zones, suggestions, data). Fills its parent (flex column). */
 export function CamerasPanel({ cams, mode }: { cams: CamerasCtl; mode: "2d" | "3d" }) {
-  const { plan, outage, down, setDown, selected, select, toggle, tab, setTab, layers, setHeat, query, setQuery, snap, crowd, crowdBy, scale, hot, camIndex, cell, setCell, goTo } = cams;
+  const { plan, outage, down, selected, select, toggle, tab, setTab, crowdBy, scale, cell, setCell, goTo, sim } = cams;
+  // A new view or tab starts from the top of its list.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => { scroller.current?.scrollTo(0, 0); }, [cams.view, tab, sim]);
   if (cams.err) return <p className="p-4 text-accent">Nu pot încărca planul de camere: {cams.err}. Rulează <code>npm run cameras:build</code>.</p>;
   if (!plan || !outage) return <p className="p-4 text-center text-fg3">Se încarcă planul de camere…</p>;
-  const total = plan.cameras.length;
-  const base = plan.report.procent_acoperit;
-  const noCamera = plan.grid.celule.length - outage.withOwner;
   const sel = selected ? plan.byId.get(selected) ?? null : null;
+  /** Closes the camera card and gives the keyboard focus back to its row. */
+  const close = () => { if (selected) focusRow(document.getElementById(`cam-${selected}`)); select(null); };
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-2 gap-2 p-3">
-        <Kpi label="Suprafață acoperită" value={pct(outage.procent)} delta={down.size ? `${fmt((outage.procent - base) * 100, 1)} pp` : `${fmt(plan.coveredArea / 10000, 2)} ha din ${fmt(plan.freeArea / 10000, 2)}`} bad={outage.procent < base - 1e-6} />
-        <Kpi label="Camere active" value={`${total - down.size} / ${total}`} delta={down.size ? `${down.size} căzute` : `țintă ponderată ${pct(plan.report.procent_acoperit_ponderat)}`} bad={down.size > 0} />
-        <Kpi label="Celule fără nicio cameră" value={fmt(noCamera)} delta={outage.orphaned ? `+${outage.orphaned} față de normal` : `din ${fmt(plan.grid.celule.length)} celule de ${plan.grid.celula_m} m`} bad={outage.orphaned > 0} />
-        <Kpi label={down.size ? "Preluate de camera de rezervă" : "Celule cu rezervă"} value={fmt(down.size ? outage.reassigned : plan.grid.celule.filter((c) => c.rezerve.length > 0).length)} delta={down.size ? `teren pierdut ${fmt(outage.lostArea)} m²` : "au cel puțin 2 camere"} bad={false} />
-      </div>
-      {down.size > 0 && (
-        <div className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-xl border border-critical/40 bg-critical-soft px-3 py-2 text-xs">
-          <span>Simulare: <b>{[...down].sort().slice(0, 4).join(", ")}{down.size > 4 ? ` +${down.size - 4}` : ""}</b> {down.size === 1 ? "căzută" : "căzute"}. Proprietarii și zonele oarbe sunt recalculate.</span>
-          <button onClick={() => setDown(new Set())} className="shrink-0 rounded-full bg-sunk px-2.5 py-1 font-semibold hover:bg-sunk">Repornește tot</button>
-        </div>
-      )}
+    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => { if (e.key === "Escape" && selected && !(e.target instanceof HTMLInputElement)) { e.stopPropagation(); close(); } }}>
+      <ViewKpis cams={cams} plan={plan} outage={outage} />
+      {(sim || cams.view === "faults") && <SimulationBox cams={cams} plan={plan} outage={outage} />}
 
-      <div className="flex gap-0.5 overflow-x-auto whitespace-nowrap px-3 pb-2 text-xs font-semibold">
-        {([["camere", `Camere (${total})`], ...(snap ? [["aglomeratie", `Aglomerație${hot.length ? ` (${hot.length})` : ""}`] as const] : []), ["zone", "Zone oarbe"], ["sugestii", "Sugestii"], ["date", "Date"]] as const).map(([id, label]) => (
-          <button key={id} onClick={() => { setTab(id); if (id === "aglomeratie" && !layers.heat) setHeat(true); if (id === "sugestii") cams.setLayers((l) => ({ ...l, suggestions: true })); }} className={`h-8 shrink-0 rounded-full px-3 ${tab === id ? "bg-ink text-on-ink" : "text-fg2 hover:bg-sunk"}`}>{label}</button>
+      <div className="flex shrink-0 gap-0.5 overflow-x-auto whitespace-nowrap px-3 pb-2 text-xs font-semibold">
+        {([["camere", "Camere"], ["zone", "Zone oarbe"], ["sugestii", "Sugestii"], ["date", "Date"]] as const).map(([id, label]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => { setTab(id); cams.setLayers((l) => ({ ...l, suggestions: id === "sugestii" })); }} className={`h-8 shrink-0 rounded-full px-3 ${tab === id ? "bg-ink text-on-ink" : "text-fg2 hover:bg-sunk"}`}>{label}</button>
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-line p-3 text-sm">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto border-t border-line p-3 text-sm">
         {cell != null && mode === "2d" && <CellCard plan={plan} index={cell} outage={outage} down={down} onSelect={select} onClose={() => setCell(null)} />}
 
-        {tab === "camere" && (
-          <>
-            <div className="mb-2 flex gap-2">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Caută (cam_07, bar, scenă…)" className="min-w-0 flex-1 rounded-lg bg-sunk px-2.5 py-1.5 text-sm outline-none placeholder:text-fg3" />
-              <button
-                onClick={() => { const live = plan.cameras.filter((c) => !down.has(c.id)); const c = live[Math.floor(Math.random() * live.length)]; if (c) { toggle(c.id); select(c.id); } }}
-                className="shrink-0 rounded-lg bg-critical text-white px-2.5 py-1.5 text-xs font-semibold hover:bg-critical/85" title="Oprește o cameră la întâmplare">
-                Pică una
-              </button>
-            </div>
-            <ul className="space-y-1">
-              {plan.cameras.filter((c) => !query || `${c.id} ${c.loc} ${MOUNT_LABEL[c.tip] ?? ""}`.toLowerCase().includes(query.toLowerCase())).map((c) => (
-                <CameraRow key={c.id} c={c} color={camColor(camIndex.get(c.id) ?? 0)} off={down.has(c.id)} selected={selected === c.id} plan={plan} outage={outage}
-                  onSelect={() => select(selected === c.id ? null : c.id)} onToggle={() => toggle(c.id)} />
-              ))}
-            </ul>
-          </>
-        )}
-
-        {tab === "aglomeratie" && snap && crowd && (
-          <CrowdTab snap={snap} crowd={crowd} down={down} selected={selected} scale={scale} hot={hot}
-            onSelect={(id) => { select(selected === id ? null : id); setTab("aglomeratie"); }} />
-        )}
+        {tab === "camere" && <CameraList cams={cams} plan={plan} />}
 
         {tab === "zone" && (
           <>
             <p className="mb-2 text-xs text-fg3">
-              Zonă oarbă = teren liber din festival pe care nu-l vede nicio cameră: <b className="text-critical-text">{fmt(plan.report.suprafata_neacoperita_m2 / 10000, 2)} ha neacoperit</b> (nicio cameră îndreptată acolo) și <b className="text-warn-text">{fmt(plan.report.suprafata_in_spatele_obstacolelor_m2 / 10000, 2)} ha în spatele obstacolelor</b>. Sunt listate cele de peste 10 m².
+              Zonă oarbă = teren liber din festival pe care nu-l vede nicio cameră: <b className="text-fg">{fmt(plan.report.suprafata_neacoperita_m2 / 10000, 2)} ha neacoperit</b> (nicio cameră îndreptată acolo) și <b className="text-fg">{fmt(plan.report.suprafata_in_spatele_obstacolelor_m2 / 10000, 2)} ha în spatele obstacolelor</b>. Sunt listate cele de peste 10 m².
             </p>
             <ul className="space-y-1">
               {plan.zones.map((z) => (
                 <li key={z.id}>
                   <button onClick={() => goTo(z.centru[0], z.centru[1], Math.max(25, Math.sqrt(z.arie)))} className="flex w-full items-center gap-2 rounded-lg bg-surface px-2.5 py-1.5 text-left hover:bg-sunk">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: REASON[z.motiv]?.color ?? "#ef4444" }} />
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={(REASON[z.motiv] ?? REASON.neacoperit).css} />
                     <span className="w-12 shrink-0 font-mono text-xs text-fg3">{z.id}</span>
                     <span className="min-w-0 flex-1 truncate text-xs">{REASON[z.motiv]?.label ?? z.motiv}{z.obstacol ? ` (${z.obstacol})` : ""}</span>
                     <span className="shrink-0 text-xs font-semibold">{fmt(z.arie)} m²</span>
@@ -316,7 +355,7 @@ export function CamerasPanel({ cams, mode }: { cams: CamerasCtl; mode: "2d" | "3
 
         {tab === "date" && <DataTab plan={plan} />}
       </div>
-      {sel && (tab === "camere" || tab === "aglomeratie") && <CameraDetail c={sel} plan={plan} off={down.has(sel.id)} onToggle={() => toggle(sel.id)} crowd={crowdBy.get(sel.id)?.cam ?? null} scale={scale} />}
+      {sel && tab === "camere" && <CameraDetail key={sel.id} c={sel} plan={plan} outage={outage} down={down} sim={sim} onToggle={() => toggle(sel.id)} onSelect={select} onClose={close} crowd={crowdBy.get(sel.id)?.cam ?? null} scale={scale} />}
     </div>
   );
 }
@@ -354,34 +393,46 @@ function Kpi({ label, value, delta, bad }: { label: string; value: string; delta
   );
 }
 
-function Legend({ layers, mode, lost, snap, scale }: { layers: Layers; mode: "2d" | "3d"; lost: boolean; snap: SnapshotFile | null; scale: DensityScale }) {
-  const Sw = ({ c, children }: { c: string; children: React.ReactNode }) => <span className="mr-3 inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{children}</span>;
+function Legend({ layers, mode, lost, anyDown, selected, sim, snap, scale }: { layers: Layers; mode: "2d" | "3d"; lost: boolean; anyDown: boolean; selected: boolean; sim: boolean; snap: SnapshotFile | null; scale: DensityScale }) {
+  const [open, setOpen] = useState(true);
+  const Sw = ({ c, css, children }: { c?: string; css?: React.CSSProperties; children: React.ReactNode }) => <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={css ?? { background: c }} />{children}</span>;
+  const heat = layers.heat && !!snap;
+  const grid = layers.grid;
+  // Only what is on the map right now.
+  const items = [
+    (layers.cams || layers.heat) && <Sw key="cam" css={{ background: COL.camera, borderRadius: 99, boxShadow: `0 0 0 1.5px ${COL.edge}` }}>cameră</Sw>,
+    selected && <Sw key="sel" css={{ background: COL.selected, boxShadow: `0 0 0 1.5px ${COL.edge}` }}>camera selectată</Sw>,
+    anyDown && <Sw key="down" css={{ background: COL.bad, borderRadius: 99 }}>cameră căzută</Sw>,
+    lost && <Sw key="lost" c={COL.bad}>acoperire pierdută</Sw>,
+    layers.fov && <Sw key="fov" c={COL.covered}>acoperit</Sw>,
+    ...(layers.blind ? Object.values(REASON).map((r) => <Sw key={r.label} css={r.css}>{r.label}</Sw>) : []),
+    mode === "2d" && layers.suggestions && <Sw key="sug" c="#a4f590">sugestie de cameră nouă</Sw>,
+    grid === "rezerva" && <Sw key="single" c="#f59e0b">o singură cameră, fără rezervă</Sw>,
+    grid === "calitate" && <span key="q" className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-14 rounded-sm" style={{ background: "linear-gradient(90deg,hsl(0 85% 50%),hsl(60 85% 50%),hsl(120 85% 50%))" }} />calitate slabă → bună</span>,
+    ...(grid === "redundanta" ? [<Sw key="r0" c="#9494a3">0 camere</Sw>, <Sw key="r1" c="#f59e0b">1</Sw>, <Sw key="r2" c="#84cc16">2</Sw>, <Sw key="r3" c="#16a34a">3+</Sw>] : []),
+    grid === "proprietar" && <span key="own">o culoare per cameră proprietar</span>,
+  ].filter(Boolean);
   return (
     <>
-      {layers.heat && snap && (
-        <div>
-          <p className="mb-2 flex items-center justify-between gap-3"><span className="t-eyebrow text-fg2">Oameni / m² · {snapLabel(snap)}</span><Tag tone="warn">Simulat</Tag></p>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="pointer-events-auto flex w-full items-center gap-2 text-left">
+        <span className="t-eyebrow text-fg2">{heat ? `Oameni / m² · ${snapLabel(snap)}` : "Legendă"}</span>
+        {heat && <Tag tone="warn">Simulat</Tag>}
+        {sim && <Tag tone="critical">Simulare defecțiuni</Tag>}
+        <span className={`ml-auto transition ${open ? "" : "rotate-180"}`}><Icon name="down" size={14} /></span>
+      </button>
+      {open && heat && (
+        <div className="mt-2">
           <div className="flex w-72 overflow-hidden rounded-full">
             {scale.classes.map((c) => <span key={c.id} className="h-2 flex-1" style={{ background: c.color }} />)}
           </div>
           <div className="mt-1 flex w-72 text-[11px] tabular-nums text-fg3">
             {scale.classes.map((c, i) => <span key={c.id} className="flex-1 text-center">{i === 0 ? `< ${fmt(c.sub, 1)}` : c.sub === Infinity ? `≥ ${fmt(scale.classes[i - 1].sub, 1)}` : `${fmt(scale.classes[i - 1].sub, 1)}–${fmt(c.sub, 1)}`}</span>)}
           </div>
-          <p className="mt-1.5 w-72 text-[11px] leading-snug text-fg3">Peste {fmt(scale.alert, 1)} = risc de aglomerare. {fmt(scale.watch, 1)}–{fmt(scale.alert, 1)} = de monitorizat.</p>
+          <p className="mt-1 w-72 text-[11px] leading-snug text-fg3">Peste {fmt(scale.alert, 1)} = risc de aglomerare</p>
         </div>
       )}
-      {layers.cams && <div className={layers.heat ? "mt-2 border-t border-line pt-2" : ""}>
-      <Sw c="#22d3ee">cameră activă / ce vede</Sw>
-      <Sw c="#fde047">camera selectată</Sw>
-      <Sw c="#ef4444">neacoperit</Sw>
-      <Sw c="#f59e0b">în spatele unui obstacol</Sw>
-      {lost && <Sw c="#ff0033">pierdut prin camera căzută</Sw>}
-      {mode === "2d" && layers.suggestions && <Sw c="#a4f590">sugestie de cameră nouă</Sw>}
-      {mode === "2d" && layers.grid === "calitate" && <span className="mr-3 inline-flex items-center gap-1"><span className="inline-block h-2.5 w-14 rounded-sm" style={{ background: "linear-gradient(90deg,hsl(0 85% 50%),hsl(60 85% 50%),hsl(120 85% 50%))" }} />calitate slabă → bună (a proprietarului)</span>}
-      {mode === "2d" && layers.grid === "redundanta" && <><Sw c="#ef4444">0 camere</Sw><Sw c="#f59e0b">1</Sw><Sw c="#84cc16">2</Sw><Sw c="#16a34a">3+</Sw></>}
-      {mode === "2d" && layers.grid === "proprietar" && <span className="mr-3">o culoare per cameră proprietar · click pe hartă = detaliile celulei</span>}
-      </div>}
-      {mode === "3d" && <span className="text-fg3">click pe un punct = selectezi camera · drag = rotești</span>}
+      {open && items.length > 0 && <div className={`mt-2 flex max-w-[22rem] flex-wrap gap-x-3 gap-y-1 ${heat ? "border-t border-line pt-2" : ""}`}>{items}</div>}
+      {open && mode === "3d" && <p className="mt-1.5 text-fg3">click pe un punct = selectezi camera · drag = rotești</p>}
     </>
   );
 }
@@ -393,18 +444,41 @@ const polyLL = (plan: Plan, m: MultiPoly) => m.map((p) => p.map((r) => r.map((q)
 
 /** Marker position: 1.5 m along the camera's direction, so two cameras on the same mount do not hide each other. */
 const camSpot = (c: PlanCamera): Pt => [c.x + Math.sin((c.yaw * Math.PI) / 180) * 1.5, c.y + Math.cos((c.yaw * Math.PI) / 180) * 1.5];
+/** How much a camera marker shows at each zoom: a plain dot, a dot with its direction, or also its name. */
+type Detail = "dot" | "arrow" | "name";
+const detailAt = (zoom: number): Detail => (zoom < -0.75 ? "dot" : zoom < 0.75 ? "arrow" : "name");
+/** Edge blur in px: 10 close up, less when zoomed out, so neighbouring shapes do not melt together. */
+const blurAt = (zoom: number) => Math.round(Math.min(10, Math.max(3.5, 10 * 2 ** (zoom - 0.25))) * 10) / 10;
+/** Where the name goes: under the marker, or to the sides when cameras share a mount (their names would overlap). */
+type Side = "under" | "left" | "right";
+function labelSides(cams: PlanCamera[]) {
+  const near = (a: PlanCamera, b: PlanCamera) => Math.hypot(a.x - b.x, a.y - b.y) < 8;
+  return new Map(cams.map((c): [string, Side] => {
+    const group = cams.filter((o) => near(c, o)).sort((a, b) => camSpot(a)[0] - camSpot(b)[0] || a.id.localeCompare(b.id));
+    const i = group.indexOf(c);
+    return [c.id, group.length < 2 ? "under" : i === 0 ? "left" : i === group.length - 1 ? "right" : "under"];
+  }));
+}
 const iconCache = new Map<string, L.DivIcon>();
-function camIcon(yaw: number, state: "on" | "off" | "sel", label: string) {
-  const key = `${Math.round(yaw)}|${state}|${state === "sel" ? label : ""}`;
+function camIcon(yaw: number, state: "on" | "off" | "sel" | "hover", label: string, detail: Detail, broken: boolean, side: Side) {
+  const named = detail === "name" || state !== "on";
+  const key = `${Math.round(yaw)}|${state}|${detail}|${broken}|${named ? label + side : ""}`;
   let icon = iconCache.get(key);
   if (!icon) {
-    const color = state === "sel" ? "#fde047" : state === "off" ? "#ef4444" : "#22d3ee";
-    const s = state === "sel" ? 20 : 14;
+    const color = broken ? COL.bad : state === "sel" ? COL.selected : COL.camera;
+    const dot = state === "on" && detail === "dot";
+    const s = state === "sel" ? 20 : state !== "on" ? 16 : dot ? 7 : 12;
+    const arrow = dot ? "" : `<div style="position:absolute;left:50%;top:${-s * 0.55}px;margin-left:${-s * 0.3}px;border-left:${s * 0.3}px solid transparent;border-right:${s * 0.3}px solid transparent;border-bottom:${s * 0.7}px solid ${color}"></div>`;
+    const ring = dot ? `box-shadow:0 0 0 1.5px ${COL.edge}` : `border:2px solid ${COL.edge};box-shadow:0 0 0 1.5px rgba(255,255,255,${state === "on" ? 0.55 : 0.95})`;
+    const place = side === "under" ? `left:50%;top:${s + 5}px;transform:translateX(-50%)` : `top:50%;${side === "left" ? "right" : "left"}:${s + 5}px;transform:translateY(-50%)`;
+    const name = named ? `<div style="position:absolute;${place};padding:1px 6px;border-radius:9999px;background:${broken ? "#b42318" : state === "sel" ? COL.selected : "rgba(11,11,18,.78)"};color:${state === "sel" && !broken ? COL.edge : "#fff"};font:600 10.5px/1.4 inherit;white-space:nowrap;pointer-events:none">${label}</div>` : "";
+    // The hit area stays 20 px even when the dot is small.
+    const hit = Math.max(s, 20), pad = (hit - s) / 2;
     icon = L.divIcon({
       className: "",
-      iconSize: [s, s],
-      iconAnchor: [s / 2, s / 2],
-      html: `<div style="position:relative;width:${s}px;height:${s}px;transform:rotate(${yaw}deg)"><div style="position:absolute;left:50%;top:${-s * 0.55}px;margin-left:${-s * 0.3}px;border-left:${s * 0.3}px solid transparent;border-right:${s * 0.3}px solid transparent;border-bottom:${s * 0.7}px solid ${color}"></div><div style="position:absolute;inset:0;border-radius:9999px;background:${color};border:2px solid #0b0b12;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)${state === "off" ? ";opacity:.9" : ""}"></div></div>`,
+      iconSize: [hit, hit],
+      iconAnchor: [hit / 2, hit / 2],
+      html: `<div style="position:absolute;left:${pad}px;top:${pad}px;width:${s}px;height:${s}px"><div style="position:absolute;inset:0;transform:rotate(${yaw}deg)">${arrow}<div style="position:absolute;inset:0;border-radius:9999px;background:${color};${ring}"></div></div>${name}</div>`,
     });
     iconCache.set(key, icon);
   }
@@ -420,8 +494,9 @@ const suggestionIcon = (n: number) => L.divIcon({
   html: `<div style="width:22px;height:22px;border-radius:5px;background:#a4f590;color:#0b0b12;border:2px solid #0b0b12;box-shadow:0 0 0 1.5px #fff;display:flex;align-items:center;justify-content:center;font:700 12px/1 inherit">${n}</div>`,
 });
 
+const gridOpacity = (mode: GridMode) => (mode === "rezerva" ? 0.4 : 0.75);
 /** The grid as one small image (a pixel block per cell), so 6 000 cells cost nothing to draw. */
-function gridImage(plan: Plan, outage: Outage, mode: GridMode, selected: string | null, camIndex: Map<string, number>) {
+function gridCanvas(plan: Plan, outage: Outage, mode: GridMode, selected: string | null, camIndex: Map<string, number>) {
   const { coloane: cols, randuri: rows, celule } = plan.grid;
   const k = 8;
   const canvas = document.createElement("canvas");
@@ -431,36 +506,49 @@ function gridImage(plan: Plan, outage: Outage, mode: GridMode, selected: string 
   celule.forEach((cell, i) => {
     const owner = outage.owners[i];
     let color: string;
-    if (!owner) color = cell.proprietar ? "rgba(255,0,51,0.8)" : "rgba(239,68,68,0.38)"; // lost just now vs. never covered
+    if (mode === "rezerva") {
+      // Only the weak spots: ground that a single failure would leave unseen.
+      if (outage.count[i] !== 1) return;
+      color = "#f59e0b";
+    } else if (!owner) color = cell.proprietar ? "rgba(239,68,68,0.8)" : "rgba(148,148,163,0.45)"; // lost just now vs. never covered
     else if (mode === "calitate") color = qualityColor(cell.camere.find((c) => c.camera_id === owner)?.calitate ?? 0);
     else if (mode === "redundanta") color = outage.count[i] >= 3 ? "#16a34a" : outage.count[i] === 2 ? "#84cc16" : "#f59e0b";
     else color = camColor(camIndex.get(owner) ?? 0);
     g.globalAlpha = 1;
     if (mode === "proprietar" && selected && owner) {
-      // The selected camera's own cells in yellow, the ones it only backs up in pale yellow, the rest faded.
-      if (owner === selected) color = "#fde047";
-      else if (cell.camere.some((c) => c.camera_id === selected)) { color = "#fde047"; g.globalAlpha = 0.45; }
+      // The selected camera's own cells in white, the ones it only backs up in pale white, the rest faded.
+      if (owner === selected) color = COL.selected;
+      else if (cell.camere.some((c) => c.camera_id === selected)) { color = COL.selected; g.globalAlpha = 0.55; }
       else g.globalAlpha = 0.4;
     }
     g.fillStyle = color;
     g.fillRect(cell.c * k, (rows - 1 - cell.r) * k, k - 1, k - 1);
   });
-  return canvas.toDataURL();
+  return canvas;
 }
 
 const StaticLayers = memo(function StaticLayers({ plan, layers }: { plan: Plan; layers: Layers }) {
   return (
     <>
       {plan.scene.contur.map((p, i) => <Polyline key={i} positions={[...p[0], p[0][0]].map((q) => ll(plan, q as Pt))} pathOptions={{ color: "#ffffff", weight: 2, opacity: 0.9, dashArray: "6 5" }} interactive={false} />)}
-      {layers.blind && plan.zones.map((z) => (
-        <Polygon key={z.id} positions={z.poly.map((r) => r.map((q) => ll(plan, q)))} pathOptions={{ color: REASON[z.motiv]?.color ?? "#ef4444", weight: 1, fillOpacity: layers.grid !== "off" ? 0.12 : z.motiv === "neacoperit" ? 0.42 : 0.6 }} interactive={false} />
-      ))}
+      {/* Leaflet hands fillColor straight to the SVG fill, so a pattern works as a colour. */}
+      <Pane name="cam-blind" style={{ zIndex: 412, pointerEvents: "none" }}>
+        <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+          <defs>
+            <pattern id="cam-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#6b6b78" fillOpacity="0.3" /><rect width="1.5" height="7" fill="#d4d4de" fillOpacity="0.4" /></pattern>
+            <pattern id="cam-dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#6b6b78" fillOpacity="0.4" /><circle cx="2.5" cy="2.5" r="0.9" fill="#e4e4ec" fillOpacity="0.6" /></pattern>
+          </defs>
+        </svg>
+        {layers.blind && plan.zones.map((z) => (
+          <Polygon key={z.id} positions={z.poly.map((r) => r.map((q) => ll(plan, q)))} pathOptions={{ stroke: false, fillColor: `url(#${(REASON[z.motiv] ?? REASON.neacoperit).pattern})`, fillOpacity: layers.grid !== "off" ? 0.4 : 1 }} interactive={false} />
+        ))}
+      </Pane>
       {layers.obstacles && plan.scene.obstacole.map((o) => (
         <Polygon key={o.id} positions={(o.contur as Pt[]).map((q) => ll(plan, q))} interactive={false}
           pathOptions={o.tip === "copac" ? { color: "#15803d", weight: 1, fillOpacity: 0.15 } : { color: "#ffffff", weight: 1.5, fillColor: "#1e1e27", fillOpacity: 0.55 }} />
       ))}
       {layers.mounts && plan.scene.puncte_montare.filter((m) => !m.stalp_nou).map((m) => (
-        <CircleMarker key={m.id} center={ll(plan, [m.x, m.y])} radius={m.camere.length ? 3.5 : 2.5} pathOptions={{ color: "#0b0b12", weight: 1, fillColor: m.camere.length ? "#22d3ee" : "#ffffff", fillOpacity: 0.95 }}>
+        <CircleMarker key={m.id} center={ll(plan, [m.x, m.y])} radius={m.camere.length ? 3.5 : 2.5} pathOptions={{ color: "#0b0b12", weight: 1, fillColor: m.camere.length ? COL.camera : "#ffffff", fillOpacity: 0.95 }}>
           <Tooltip className="cam-tip">{m.loc} · {MOUNT_LABEL[m.tip] ?? m.tip} · {m.inaltime_m} m{m.camere.length ? ` · ${m.camere.join(", ")}` : " · liber"}</Tooltip>
         </CircleMarker>
       ))}
@@ -468,9 +556,23 @@ const StaticLayers = memo(function StaticLayers({ plan, layers }: { plan: Plan; 
   );
 });
 
-function Layers2D({ plan, outage, down, selected, layers, cell, camIndex, onSelect, heat, crowd, hot }: { plan: Plan; outage: Outage; down: Set<string>; selected: string | null; layers: Layers; cell: number | null; camIndex: Map<string, number>; onSelect: (id: string | null) => void; heat: HeatRaster | null; crowd: CrowdField[] | null; hot: CrowdSpot[] }) {
+const BLURRED = ["cam-covered", "cam-lost", "cam-field"];
+function PaneBlur({ names, px }: { names: string[]; px: number }) {
+  const map = useMap();
+  useEffect(() => { for (const n of names) { const el = map.getPane(n); if (el) el.style.filter = `blur(${px * (n === "cam-field" ? 0.6 : 1)}px)`; } }, [map, names, px]);
+  return null;
+}
+
+function Layers2D({ plan, outage, covered, down, selected, layers, cell, onSelect, heat, crowd, hot, hoverStore, keyCams, grid }: { grid: HTMLCanvasElement | null; hoverStore: HoverStore; keyCams: ReadonlySet<string>; plan: Plan; outage: Outage; covered: MultiPoly; down: Set<string>; selected: string | null; layers: Layers; cell: number | null; onSelect: (id: string | null) => void; heat: HeatRaster | null; crowd: CrowdField[] | null; hot: CrowdSpot[] }) {
   const fields = useMemo(() => new Map(plan.cameras.map((c) => [c.id, { viz: polyLL(plan, c.vizibil), teo: polyLL(plan, c.teoretic) }])), [plan]);
-  const gridUrl = useMemo(() => (layers.grid === "off" ? null : gridImage(plan, outage, layers.grid, selected, camIndex)), [plan, outage, layers.grid, selected, camIndex]);
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
+  const detail = detailAt(zoom), blur = blurAt(zoom);
+  const hover = useSyncExternalStore(hoverStore.subscribe, hoverStore.get, () => null)?.id ?? null;
+  const sides = useMemo(() => labelSides(plan.cameras), [plan]);
+  const coveredLL = useMemo(() => polyLL(plan, covered), [plan, covered]);
+  const gridUrl = useMemo(() => grid?.toDataURL() ?? null, [grid]);
   const gridBounds = useMemo<L.LatLngBoundsExpression>(() => [ll(plan, [0, 0]), ll(plan, [plan.grid.coloane * plan.grid.celula_m, plan.grid.randuri * plan.grid.celula_m])], [plan]);
   const lost = useMemo(() => polyLL(plan, outage.lost), [plan, outage.lost]);
   const heatUrl = useMemo(() => (heat ? rasterCanvas(heat).toDataURL() : null), [heat]);
@@ -481,32 +583,39 @@ function Layers2D({ plan, outage, down, selected, layers, cell, camIndex, onSele
   }, [plan, crowd, selected, layers.heat]);
   const busy = layers.grid !== "off" || layers.heat;
   const sel = selected ? plan.byId.get(selected) : null;
+  // One field at a time: the selected camera, plus the one under the pointer.
+  const shown = [...new Set([selected, hover])].filter((id): id is string => !!id && fields.has(id) && !down.has(id));
   const c = cell != null ? plan.grid.celule[cell] : null;
   const s = plan.grid.celula_m;
   const [mapStyle] = useMapStyle();
   return (
     <>
       {/* The illustration is very bright: dim it so the layers on top stay readable. */}
-      <Rectangle key={mapStyle} bounds={mapStyle === "satelit" ? SATELLITE_BOUNDS : IMAGE_BOUNDS} interactive={false} pathOptions={{ stroke: false, fillColor: "#0b0b12", fillOpacity: layers.cams ? 0.4 : 0 }} />
+      <Rectangle key={mapStyle} bounds={mapStyle === "satelit" ? SATELLITE_BOUNDS : IMAGE_BOUNDS} interactive={false} pathOptions={{ stroke: false, fillColor: "#0b0b12", fillOpacity: !layers.cams ? 0 : mapStyle === "satelit" ? 0.4 : 0.6 }} />
       <Pane name="cam-heat" style={{ zIndex: 405 }}>
         {heatUrl && heatBounds && <ImageOverlay url={heatUrl} bounds={heatBounds} opacity={1} />}
       </Pane>
       <Pane name="cam-grid" style={{ zIndex: 410 }}>
-        {gridUrl && <ImageOverlay url={gridUrl} bounds={gridBounds} opacity={0.75} />}
+        {gridUrl && <ImageOverlay url={gridUrl} bounds={gridBounds} opacity={gridOpacity(layers.grid)} />}
+      </Pane>
+      {/* Pane reads `style` only when it is created, so later zooms change the blur on the pane elements themselves. */}
+      <PaneBlur names={BLURRED} px={blur} />
+      {/* All the ground the cameras see, as one even tint with a soft edge. */}
+      <Pane name="cam-covered" style={{ zIndex: 415, filter: `blur(${blur}px)`, pointerEvents: "none" }}>
+        {layers.fov && coveredLL.length > 0 && <Polygon positions={coveredLL} interactive={false} pathOptions={{ color: COL.covered, weight: blur, opacity: busy ? 0.35 : 0.55, fillColor: COL.covered, fillOpacity: busy ? 0.08 : 0.32 }} />}
+      </Pane>
+      <Pane name="cam-lost" style={{ zIndex: 416, filter: `blur(${blur}px)`, pointerEvents: "none" }}>
+        {lost.length > 0 && <Polygon positions={lost} interactive={false} pathOptions={{ color: COL.bad, weight: blur, opacity: 0.7, fillColor: COL.bad, fillOpacity: 0.6 }} />}
+      </Pane>
+      {/* Selected / hovered field: white with a dark halo, readable on any heatmap colour. */}
+      <Pane name="cam-field" style={{ zIndex: 418, filter: `blur(${blur * 0.6}px)`, pointerEvents: "none" }}>
+        {shown.map((id) => <Polygon key={`${id}-edge`} positions={fields.get(id)!.viz} interactive={false} pathOptions={{ color: COL.edge, weight: blur * 2, opacity: id === selected ? 0.6 : 0.4, fill: false }} />)}
+        {shown.map((id) => <Polygon key={id} positions={fields.get(id)!.viz} interactive={false} pathOptions={{ color: COL.selected, weight: blur * 0.8, opacity: id === selected ? 1 : 0.7, fillColor: COL.selected, fillOpacity: id === selected ? 0.16 : 0.1 }} />)}
       </Pane>
       <Pane name="cam-vectors" style={{ zIndex: 420 }}>
       <StaticLayers plan={plan} layers={layers} />
-      {layers.fov && plan.cameras.map((cam) => !down.has(cam.id) && cam.id !== selected && (
-        <Polygon key={cam.id} positions={fields.get(cam.id)!.viz} interactive={false} pathOptions={{ color: "#22d3ee", weight: 1, opacity: busy ? 0.45 : 0.8, fillOpacity: busy ? 0 : 0.16 }} />
-      ))}
-      {lost.length > 0 && <Polygon positions={lost} interactive={false} pathOptions={{ color: "#ff0033", weight: 2, fillColor: "#ff0033", fillOpacity: 0.55, dashArray: "4 3" }} />}
-      {sel && (
-        <>
-          <Polygon positions={fields.get(sel.id)!.teo} interactive={false} pathOptions={{ color: "#fde047", weight: 1.5, dashArray: "5 5", fill: false }} />
-          {!down.has(sel.id) && <Polygon positions={fields.get(sel.id)!.viz} interactive={false} pathOptions={{ color: "#fde047", weight: 2.5, fillColor: "#fde047", fillOpacity: 0.3 }} />}
-        </>
-      )}
-      {owned && <Polygon positions={owned} interactive={false} pathOptions={{ color: "#ffffff", weight: 2.5, dashArray: "6 4", fill: false }} />}
+      {sel && <Polygon positions={fields.get(sel.id)!.teo} interactive={false} pathOptions={{ color: down.has(sel.id) ? COL.bad : COL.selected, weight: 1, opacity: 0.6, dashArray: "3 6", fill: false }} />}
+      {owned && <Polygon positions={owned} interactive={false} pathOptions={{ color: "#ffffff", weight: 1.5, dashArray: "6 4", fill: false }} />}
       {c && <Rectangle bounds={[ll(plan, [c.c * s, c.r * s]), ll(plan, [(c.c + 1) * s, (c.r + 1) * s])]} interactive={false} pathOptions={{ color: "#ffffff", weight: 3, fill: false }} />}
       </Pane>
       {layers.heat && hot.map((h) => (
@@ -518,12 +627,12 @@ function Layers2D({ plan, outage, down, selected, layers, cell, camIndex, onSele
           <Tooltip className="cam-tip">Sugestia {i + 1}: {g.json.stalp_nou ? `stâlp nou de ${g.json.inaltime_m} m` : g.json.loc} · +{fmt(g.castig)} m²</Tooltip>
         </Marker>
       ))}
-      {layers.cams && plan.cameras.map((cam) => {
-        const state = cam.id === selected ? "sel" : down.has(cam.id) ? "off" : "on";
+      {plan.cameras.filter((cam) => layers.cams || keyCams.has(cam.id) || cam.id === selected || cam.id === hover).map((cam) => {
+        const off = down.has(cam.id), state = cam.id === selected ? "sel" : off ? "off" : cam.id === hover ? "hover" : "on";
         return (
-          <Marker key={cam.id} position={ll(plan, camSpot(cam))} icon={camIcon(cam.yaw, state, cam.id)} zIndexOffset={state === "sel" ? 1000 : state === "off" ? 500 : 0}
-            eventHandlers={{ click: () => onSelect(cam.id === selected ? null : cam.id) }}>
-            <Tooltip className="cam-tip" direction="top" offset={[0, -8]}>{cam.id} · {cam.loc}{down.has(cam.id) ? " · CĂZUTĂ" : ""}</Tooltip>
+          <Marker key={cam.id} position={ll(plan, camSpot(cam))} icon={camIcon(cam.yaw, state, cam.id, detail, off, sides.get(cam.id) ?? "under")} zIndexOffset={state === "sel" ? 1000 : state === "on" ? 0 : 500} keyboard={false}
+            eventHandlers={{ click: () => onSelect(cam.id === selected ? null : cam.id), mouseover: () => hoverStore.set({ id: cam.id, from: "map" }), mouseout: () => hoverStore.leave(cam.id) }}>
+            <Tooltip className="cam-tip" direction="top" offset={[0, -8]}>{cam.id} · {cam.loc}{off ? " · CĂZUTĂ" : ""}</Tooltip>
           </Marker>
         );
       })}
@@ -533,59 +642,223 @@ function Layers2D({ plan, outage, down, selected, layers, cell, camIndex, onSele
 
 // ---------- side panel pieces ----------
 
-function CameraRow({ c, color, off, selected, plan, outage, onSelect, onToggle }: { c: PlanCamera; color: string; off: boolean; selected: boolean; plan: Plan; outage: Outage; onSelect: () => void; onToggle: () => void }) {
-  const owned = useMemo(() => outage.owners.reduce((n, o) => n + (o === c.id ? 1 : 0), 0), [outage, c.id]);
+/** The numbers that matter for the current view. */
+function ViewKpis({ cams, plan, outage }: { cams: CamerasCtl; plan: Plan; outage: Outage }) {
+  const { down, crowd, snap, scale, hot, view } = cams;
+  const total = plan.cameras.length, base = plan.report.procent_acoperit;
+  const active = <Kpi label="Camere active" value={`${total - down.size} / ${total}`} delta={down.size ? `${down.size} ${down.size === 1 ? "căzută" : "căzute"}` : "toate funcționează"} bad={down.size > 0} />;
+  if (view === "crowd" && crowd && snap) {
+    const live = crowd.filter((f) => !down.has(f.cam.camera_aplicatie));
+    const people = live.reduce((n, f) => n + f.cam.persoane, 0), area = live.reduce((n, f) => n + f.cam.suprafata_detinuta_m2, 0);
+    return (
+      <div className="grid shrink-0 grid-cols-2 gap-2 p-3">
+        <Kpi label={`Zone peste ${fmt(scale.alert, 1)} pers/m²`} value={fmt(hot.length)} delta={hot.length ? hot.slice(0, 2).map(spotName).join(", ") : "nicio zonă cu risc"} bad={hot.length > 0} />
+        <Kpi label="Persoane văzute" value={fmt(people)} delta={`în medie ${fmt(area ? people / area : 0, 2)} pers/m²`} bad={false} />
+      </div>
+    );
+  }
+  if (view === "faults") {
+    const single = outage.count.reduce((n, k) => n + (k === 1 ? 1 : 0), 0);
+    return (
+      <div className="grid shrink-0 grid-cols-2 gap-2 p-3">
+        {active}
+        {down.size
+          ? <Kpi label="Teren pierdut" value={`${fmt(outage.lostArea)} m²`} delta={`${fmt(outage.reassigned)} celule preluate de rezerve`} bad={outage.lostArea > 0} />
+          : <Kpi label="Văzut de o singură cameră" value={pct(single / plan.grid.celule.length)} delta="din festival, fără rezervă" bad={false} />}
+      </div>
+    );
+  }
   return (
-    <li id={`cam-${c.id}`} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${selected ? "bg-warn-soft ring-1 ring-warn" : "bg-surface hover:bg-sunk"}`}>
-      <button onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: off ? "#ef4444" : color }} />
-        <span className={`w-[4.2rem] shrink-0 font-mono text-xs font-semibold ${off ? "text-critical-text line-through" : ""}`}>{c.id}</span>
+    <div className="grid shrink-0 grid-cols-2 gap-2 p-3">
+      <Kpi label="Suprafață acoperită" value={pct(outage.procent)} delta={down.size ? `${fmt((outage.procent - base) * 100, 1)} pp` : `${fmt(plan.coveredArea / 10000, 2)} ha din ${fmt(plan.freeArea / 10000, 2)}`} bad={outage.procent < base - 1e-6} />
+      {active}
+    </div>
+  );
+}
+
+/** Simulated failures, kept apart from the normal controls so that nobody takes them for real switches. */
+function SimulationBox({ cams, plan, outage }: { cams: CamerasCtl; plan: Plan; outage: Outage }) {
+  const { sim, setSim, down, setDown, toggle, select } = cams;
+  if (!sim) {
+    return (
+      <div className="mx-3 mb-2 flex shrink-0 items-center gap-3 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-fg2">
+        <span className="min-w-0 flex-1">Vezi ce se pierde dacă o cameră cade. Nu oprește nicio cameră reală.</span>
+        <Button variant="soft" onClick={() => setSim(true)} className="shrink-0">Simulează</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="mx-3 mb-2 shrink-0 rounded-xl border border-dashed border-critical/60 bg-critical-soft px-3 py-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-bold text-critical-text">Simulare defecțiuni</p>
+        <button onClick={() => setSim(false)} className="rounded-full px-2 py-1 font-semibold text-fg2 hover:bg-sunk hover:text-fg">Închide simularea</button>
+      </div>
+      <p role="status" className="mt-0.5">{down.size ? <><b>{[...down].sort().slice(0, 4).join(", ")}{down.size > 4 ? ` +${down.size - 4}` : ""}</b> {down.size === 1 ? "căzută" : "căzute"}: {fmt(outage.lostArea)} m² nu se mai văd.</> : "Oprește camere din comutatoarele listei. Nicio cameră reală nu e afectată."}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button variant="soft" onClick={() => { const live = plan.cameras.filter((c) => !down.has(c.id)); const c = live[Math.floor(Math.random() * live.length)]; if (c) { toggle(c.id); select(c.id); } }}>Oprește una la întâmplare</Button>
+        {down.size > 0 && <Button variant="soft" onClick={() => setDown(new Set())}>Repornește tot</Button>}
+      </div>
+    </div>
+  );
+}
+
+const focusRow = (li: Element | null | undefined) => li?.querySelector<HTMLButtonElement>("button")?.focus();
+type ListFilter = "all" | "crowded" | "down";
+/** Failed cameras first, then the most crowded ones. */
+function CameraList({ cams, plan }: { cams: CamerasCtl; plan: Plan }) {
+  const { down, crowdBy, scale, selected, select, toggle, query, setQuery, hover, sim, layers, camIndex, snap } = cams;
+  const [filter, setFilter] = useState<ListFilter>("all");
+  const { rows, crowded } = useMemo(() => {
+    const all = plan.cameras.map((c) => {
+      const off = down.has(c.id);
+      return { c, off, peak: off ? -1 : crowdBy.get(c.id)?.cam.densitate_max_m2 ?? -1 };
+    });
+    return {
+      rows: all.sort((a, b) => Number(b.off) - Number(a.off) || b.peak - a.peak || a.c.id.localeCompare(b.c.id)),
+      crowded: all.filter((r) => r.peak >= scale.watch).length,
+    };
+  }, [plan, crowdBy, down, scale]);
+  // The list is one Tab stop; the arrows move inside it. `at` is the row that Tab lands on.
+  const [at, setAt] = useState<string | null>(null);
+  const ul = useRef<HTMLUListElement>(null);
+  const q = query.trim().toLowerCase();
+  const list = rows.filter(({ c, off, peak }) => (filter === "all" || (filter === "down" ? off : peak >= scale.watch))
+    && (!q || `${c.id} ${c.loc} ${MOUNT_LABEL[c.tip] ?? ""} ${ZONE_LABEL[crowdBy.get(c.id)?.cam.tip_zona ?? ""] ?? ""}`.toLowerCase().includes(q)));
+  const stop = [at, selected].find((id) => id && list.some((r) => r.c.id === id)) ?? list[0]?.c.id;
+  const chips: [ListFilter, string][] = [["all", `Toate ${plan.cameras.length}`], ...(snap ? [["crowded", `Aglomerate ${crowded}`] as [ListFilter, string]] : []), ["down", `Căzute ${down.size}`]];
+  return (
+    <>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Caută o cameră" placeholder="Caută (cam_007, bar, scenă…)" onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); focusRow(ul.current?.firstElementChild); } else if (e.key === "Escape" && query) setQuery(""); }} className="mb-2 w-full rounded-lg bg-sunk px-2.5 py-1.5 text-sm outline-none placeholder:text-fg3 focus-visible:ring-1 focus-visible:ring-fg" />
+      <div role="group" aria-label="Filtrează camerele" className="mb-2 flex gap-1 text-xs font-semibold">
+        {chips.map(([id, label]) => <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)} className={`h-7 rounded-full px-2.5 ${filter === id ? "bg-ink text-on-ink" : "bg-sunk text-fg2 hover:text-fg"}`}>{label}</button>)}
+      </div>
+      {list.length === 0 && <p className="py-4 text-center text-xs text-fg3">{q ? "Nicio cameră nu se potrivește căutării." : filter === "down" ? "Nicio cameră căzută." : "Nicio cameră într-o zonă aglomerată."}</p>}
+      <ul ref={ul} aria-label="Camere: săgețile sus și jos schimbă rândul, Enter deschide, Esc închide" className="space-y-1" onKeyDown={(e) => {
+        const li = (e.target as HTMLElement).closest("li");
+        const to = e.key === "ArrowDown" ? li?.nextElementSibling : e.key === "ArrowUp" ? li?.previousElementSibling
+          : e.key === "Home" ? ul.current?.firstElementChild : e.key === "End" ? ul.current?.lastElementChild : undefined;
+        if (to === undefined) return;
+        e.preventDefault();
+        focusRow(to);
+      }}>
+        {list.map(({ c, off }) => (
+          <CameraRow key={c.id} c={c} off={off} selected={selected === c.id} tabStop={c.id === stop} onFocus={() => setAt(c.id)} crowd={crowdBy.get(c.id)?.cam ?? null} scale={scale} hover={hover} sim={sim}
+            color={layers.grid === "proprietar" ? camColor(camIndex.get(c.id) ?? 0) : null} onSelect={() => select(selected === c.id ? null : c.id)} onToggle={() => toggle(c.id)} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function CameraRow({ c, color, off, selected, tabStop, onFocus, crowd, scale, hover, sim, onSelect, onToggle }: { c: PlanCamera; color: string | null; off: boolean; selected: boolean; tabStop: boolean; onFocus: () => void; crowd: SnapshotCamera | null; scale: DensityScale; hover: HoverStore; sim: boolean; onSelect: () => void; onToggle: () => void }) {
+  const from = useSyncExternalStore(hover.subscribe, () => { const h = hover.get(); return h?.id === c.id ? h.from : null; }, () => null);
+  const el = useRef<HTMLLIElement>(null);
+  // Pointing at a camera on the map brings its row into view.
+  useEffect(() => { if (from === "map") el.current?.scrollIntoView({ block: "nearest" }); }, [from]);
+  // A row can disappear under the pointer (filter, tab): do not leave its field lit on the map.
+  useEffect(() => () => hover.leave(c.id), [hover, c.id]);
+  return (
+    <li ref={el} id={`cam-${c.id}`} onMouseEnter={() => hover.set({ id: c.id, from: "list" })} onMouseLeave={() => hover.leave(c.id)}
+      className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 ${selected ? "bg-sunk ring-1 ring-fg" : from ? "bg-sunk" : "bg-surface"}`}>
+      <button onClick={onSelect} tabIndex={tabStop ? 0 : -1} onFocus={() => { onFocus(); hover.set({ id: c.id, from: "list" }); }} onBlur={() => hover.leave(c.id)} aria-pressed={selected} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+        {color && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs">{c.loc}</span>
-          <span className="block text-[11px] text-fg3">{fmt(c.arie)} m² · {off ? "căzută" : `${owned} celule`} · {c.h} m</span>
+          <span className="block truncate text-xs font-semibold">{c.loc}</span>
+          <span className="block truncate text-[11px] text-fg3"><span className="font-mono">{c.id}</span>{crowd ? ` · ${ZONE_LABEL[crowd.tip_zona] ?? crowd.tip_zona}` : ""}{crowd && !off ? ` · ${fmt(crowd.persoane)} pers` : ""}</span>
         </span>
+        {off ? <Tag tone="critical">Căzută</Tag> : crowd && (
+          <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold tabular-nums" title="Densitatea maximă, persoane pe m²">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: densityClass(scale, crowd.densitate_max_m2).color }} />{fmt(crowd.densitate_max_m2, 1)}<span className="font-normal text-fg3">/m²</span>
+          </span>
+        )}
       </button>
-      <button onClick={onToggle} role="switch" aria-checked={!off} title={off ? "Repornește camera" : "Simulează: cameră căzută"}
-        className={`relative h-5 w-9 shrink-0 rounded-full transition ${off ? "bg-critical text-white" : "bg-ok text-white"}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${off ? "left-0.5" : "left-[1.125rem]"}`} />
-      </button>
+      {sim && (
+        <button onClick={onToggle} tabIndex={tabStop ? 0 : -1} role="switch" aria-checked={!off} aria-label={`${off ? "Repornește" : "Oprește"} ${c.id} în simulare`} title={off ? "Repornește în simulare" : "Oprește în simulare"}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition ${off ? "bg-critical" : "bg-ok"}`}>
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${off ? "left-0.5" : "left-[1.125rem]"}`} />
+        </button>
+      )}
     </li>
   );
 }
 
-function CameraDetail({ c, plan, off, onToggle, crowd, scale }: { c: PlanCamera; plan: Plan; off: boolean; onToggle: () => void; crowd: SnapshotCamera | null; scale: DensityScale }) {
-  const j = c.json;
+/** Who takes over this camera's ground if it fails: share of its cells per backup camera, and what nobody else sees. */
+function backupsOf(plan: Plan, id: string, down: Set<string>) {
+  const by = new Map<string, number>();
+  let own = 0, none = 0;
+  for (const cell of plan.grid.celule) {
+    if (cell.proprietar !== id) continue;
+    own++;
+    const next = cell.rezerve.find((r) => !down.has(r));
+    if (next) by.set(next, (by.get(next) ?? 0) + 1); else none++;
+  }
+  return { list: [...by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([cam, n]) => ({ cam, share: n / own })), none: own ? none / own : 0 };
+}
+
+function CameraDetail({ c, plan, outage, down, sim, onToggle, onSelect, onClose, crowd, scale }: { onClose: () => void; c: PlanCamera; plan: Plan; outage: Outage; down: Set<string>; sim: boolean; onToggle: () => void; onSelect: (id: string | null) => void; crowd: SnapshotCamera | null; scale: DensityScale }) {
+  const j = c.json, off = down.has(c.id);
   const [copied, setCopied] = useState(false);
+  // Following a link to a backup camera replaces this card: keep the keyboard focus in the new one.
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => { if (document.activeElement === document.body) card.current?.focus({ preventScroll: true }); }, []);
+  const backups = useMemo(() => backupsOf(plan, c.id, down), [plan, c.id, down]);
+  const owned = useMemo(() => outage.owners.reduce((n, o) => n + (o === c.id ? 1 : 0), 0), [outage, c.id]);
   const row = (k: string, v: React.ReactNode) => <><dt className="text-fg3">{k}</dt><dd className="text-right font-mono">{v}</dd></>;
   return (
-    <div className="max-h-[45%] shrink-0 overflow-y-auto border-t border-line bg-surface p-4 text-xs">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold"><span className="text-warn-text">{c.id}</span> · {c.loc}</p>
-        <button onClick={onToggle} className={`shrink-0 rounded-full px-2.5 py-1 font-semibold ${off ? "bg-ok text-white hover:bg-ok/85" : "bg-critical text-white hover:bg-critical/85"}`}>{off ? "Repornește" : "Simulează căderea"}</button>
+    <section ref={card} tabIndex={-1} aria-label={`Camera ${c.id}`} className="outline-none max-h-[55%] shrink-0 overflow-y-auto border-t border-line bg-surface p-4 text-xs">
+      <div className="mb-3 flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{c.loc}</p>
+          <p className="mt-0.5 text-fg3"><span className="font-mono">{c.id}</span>{crowd ? ` · ${ZONE_LABEL[crowd.tip_zona] ?? crowd.tip_zona}` : ""}</p>
+        </div>
+        <Tag tone={off ? "critical" : "ok"}>{off ? "Căzută" : "Activă"}</Tag>
+        <button onClick={onClose} aria-label="Închide" title="Închide" className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-fg3 hover:bg-sunk hover:text-fg"><Icon name="close" size={14} /></button>
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-        {row("montaj", `${MOUNT_LABEL[c.tip] ?? c.tip} · ${j.pozitie.inaltime_m} m`)}
-        {row("poziție (lat, lon)", `${j.pozitie.lat.toFixed(6)}, ${j.pozitie.lon.toFixed(6)}`)}
-        {row("poziție locală", `x ${j.pozitie.x_m} m · y ${j.pozitie.y_m} m`)}
-        {row("orientare", `yaw ${j.yaw_deg}° · tilt ${j.tilt_deg}°`)}
-        {row("obiectiv", `${j.fov_h_deg}° × ${j.fov_v_deg}° · ${j.rezolutie_px.join("×")} px`)}
-        {row("distanță utilă", `${j.distanta_max_m} m`)}
-        {row("suprafață utilă", `${fmt(j.suprafata_utila_m2)} m²`)}
-        {row("celule proprietar", `${j.celule_proprietar} (în plan)`)}
-        {crowd && row("aglomerație (snapshot)", <>{fmt(crowd.persoane)} pers · medie {fmt(crowd.densitate_m2, 2)} · max {fmt(crowd.densitate_max_m2, 2)} / m²</>)}
-        {crowd && row("în snapshot", `${crowd.camera_id} · ${ZONE_LABEL[crowd.tip_zona] ?? crowd.tip_zona} · ${fmt(crowd.suprafata_detinuta_m2)} m² deținuți`)}
-      </dl>
-      <details className="mt-2">
-        <summary className="cursor-pointer text-fg3 hover:text-fg">Omografie imagine → hartă</summary>
+      {off ? <p className="mb-3 rounded-lg bg-critical-soft px-2.5 py-2 text-critical-text">Fără date cât timp camera e căzută: oamenii din zona ei nu sunt numărați.</p> : crowd && (
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <div className="rounded-lg bg-sunk px-2.5 py-2">
+            <p className="text-[11px] text-fg3">Persoane</p>
+            <p className="text-base font-bold tabular-nums">{fmt(crowd.persoane)}</p>
+            <p className="text-[11px] text-fg3">{crowd.interval_persoane ? `probabil ${fmt(crowd.interval_persoane[0])}–${fmt(crowd.interval_persoane[1])}` : `pe ${fmt(crowd.suprafata_detinuta_m2)} m²`}</p>
+          </div>
+          <div className="rounded-lg bg-sunk px-2.5 py-2">
+            <p className="text-[11px] text-fg3">Densitate maximă</p>
+            <p className="flex items-center gap-1.5 text-base font-bold tabular-nums"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: densityClass(scale, crowd.densitate_max_m2).color }} />{fmt(crowd.densitate_max_m2, 1)} <span className="text-[11px] font-normal text-fg3">pers/m²</span></p>
+            <p className="text-[11px] text-fg3">medie {fmt(crowd.densitate_m2, 1)}</p>
+          </div>
+        </div>
+      )}
+      <p className="mb-1 font-semibold">{off ? "Zona ei e preluată de" : "Dacă pică, zona ei e preluată de"}</p>
+      <ul className="space-y-0.5">
+        {backups.list.map((b) => (
+          <li key={b.cam}><button onClick={() => onSelect(b.cam)} className="flex w-full justify-between gap-2 rounded-md px-1.5 py-1 text-left hover:bg-sunk"><span className="min-w-0 truncate"><span className="font-mono">{b.cam}</span> <span className="text-fg3">{plan.byId.get(b.cam)?.loc}</span></span><span className="shrink-0 tabular-nums">{fmt(b.share * 100)}%</span></button></li>
+        ))}
+        {backups.none > 0 && <li className="flex justify-between px-1.5 py-1 text-warn-text"><span>nicio altă cameră</span><span className="tabular-nums">{fmt(backups.none * 100)}%</span></li>}
+      </ul>
+      {sim && <Button variant={off ? "soft" : "danger"} onClick={onToggle} className="mt-3 w-full">{off ? "Repornește în simulare" : "Oprește în simulare"}</Button>}
+      <details className="mt-3 border-t border-line pt-2">
+        <summary className="cursor-pointer text-fg3 hover:text-fg">Date tehnice</summary>
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+          {row("montaj", `${MOUNT_LABEL[c.tip] ?? c.tip} · ${j.pozitie.inaltime_m} m`)}
+          {row("poziție (lat, lon)", `${j.pozitie.lat.toFixed(6)}, ${j.pozitie.lon.toFixed(6)}`)}
+          {row("poziție locală", `x ${j.pozitie.x_m} m · y ${j.pozitie.y_m} m`)}
+          {row("orientare", `yaw ${j.yaw_deg}° · tilt ${j.tilt_deg}°`)}
+          {row("obiectiv", `${j.fov_h_deg}° × ${j.fov_v_deg}° · ${j.rezolutie_px.join("×")} px`)}
+          {row("distanță utilă", `${j.distanta_max_m} m`)}
+          {row("suprafață utilă", `${fmt(j.suprafata_utila_m2)} m²`)}
+          {row("celule deținute", `${owned} acum · ${j.celule_proprietar} în plan`)}
+          {crowd && row("id în snapshot", crowd.camera_id)}
+        </dl>
+        <p className="mt-3 font-semibold">Omografie imagine → hartă</p>
         <p className="mt-1 text-fg3">[lon, lat, w] = H · [u, v, 1], apoi se împarte la w. Pixelul (0, 0) e colțul stânga-sus.</p>
         <pre className="mt-1 overflow-x-auto rounded bg-sunk p-2 text-[10px] leading-snug">{j.omografie.map((r) => r.map((v) => v.toPrecision(10)).join("  ")).join("\n")}</pre>
         <p className="mt-1 text-fg3">Varianta în metri locali (x, y):</p>
         <pre className="mt-1 overflow-x-auto rounded bg-sunk p-2 text-[10px] leading-snug">{j.omografie_m.map((r) => r.map((v) => v.toPrecision(8)).join("  ")).join("\n")}</pre>
         <button onClick={() => { void navigator.clipboard.writeText(JSON.stringify({ camera_id: j.camera_id, omografie: j.omografie, omografie_m: j.omografie_m })); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-          className="mt-1 rounded bg-sunk px-2 py-1 hover:bg-sunk">{copied ? "Copiat ✓" : "Copiază JSON"}</button>
+          className="mt-1 rounded bg-sunk px-2 py-1 hover:bg-line">{copied ? "Copiat ✓" : "Copiază JSON"}</button>
+        <p className="mt-2 text-[11px] text-fg3">Cameră simulată: {plan.scene.camera.model}.</p>
       </details>
-      <p className="mt-2 text-[11px] text-fg3">Cameră simulată: {plan.scene.camera.model}.</p>
-    </div>
+    </section>
   );
 }
 
@@ -662,47 +935,3 @@ function DataTab({ plan }: { plan: Plan }) {
   );
 }
 
-function CrowdTab({ snap, crowd, down, selected, onSelect, scale, hot }: { snap: SnapshotFile; crowd: CrowdField[]; down: Set<string>; selected: string | null; onSelect: (id: string) => void; scale: DensityScale; hot: CrowdSpot[] }) {
-  const live = crowd.filter((f) => !down.has(f.cam.camera_aplicatie));
-  const people = live.reduce((s, f) => s + f.cam.persoane, 0), area = live.reduce((s, f) => s + f.cam.suprafata_detinuta_m2, 0);
-  const rows = [...crowd].sort((a, b) => b.cam.densitate_max_m2 - a.cam.densitate_max_m2);
-  const cellArea = snap.celula_m * snap.celula_m;
-  return (
-    <>
-      <p className="mb-2 text-xs text-fg3">
-        <b className="text-fg">{new Date(snap.ts).toLocaleDateString("ro-RO", { dateStyle: "medium" })}, {snapLabel(snap)}</b> (date simulate). Densitatea e calculată local, pe celule de {snap.celula_m} × {snap.celula_m} m; fiecare cameră numără oamenii doar pe celulele pe care le deține, deci nimeni nu e numărat de două ori.
-      </p>
-      <div className="mb-2 grid grid-cols-3 gap-1.5 text-center">
-        <div className="rounded-lg bg-surface px-2 py-1.5"><p className="text-base font-bold">{fmt(people)}</p><p className="text-[10px] text-fg3">persoane{snap.checkin_total_zi != null ? ` (plafon ${fmt(snap.checkin_total_zi)})` : ""}</p></div>
-        <div className="rounded-lg bg-surface px-2 py-1.5"><p className="text-base font-bold">{fmt(area ? people / area : 0, 2)}</p><p className="text-[10px] text-fg3">pers / m² în medie</p></div>
-        <div className={`rounded-lg px-2 py-1.5 ${hot.length ? "bg-critical-soft ring-1 ring-critical/40" : "bg-surface"}`}><p className="text-base font-bold">{hot.length}</p><p className="text-[10px] text-fg3">{hot.length === 1 ? "zonă" : "zone"} peste {fmt(scale.alert, 1)} pers/m²</p></div>
-      </div>
-      {hot.map((h) => (
-        <button key={h.maxCell} onClick={() => h.owner && onSelect(h.owner)} className="mb-1 flex w-full items-center gap-2 rounded-lg border border-critical/40 bg-critical-soft px-2.5 py-1.5 text-left text-xs hover:bg-critical-soft/70">
-          <Icon name="alert" size={18} className="text-critical-text" />
-          <span className="min-w-0 flex-1"><b>Risc de aglomerare: {spotName(h)}</b><span className="block text-[11px] text-fg3">până la {fmt(h.max, 2)} pers/m² · ~{fmt(h.cells.length * cellArea)} m²{h.owner ? ` · cameră ${h.field?.cam.camera_id ?? ""} (${h.owner})` : ""}</span></span>
-        </button>
-      ))}
-      {down.size > 0 && <p className="mb-2 rounded-lg bg-critical-soft px-2.5 py-1.5 text-xs text-critical-text">{crowd.length - live.length} {crowd.length - live.length === 1 ? "cameră căzută" : "camere căzute"}: zona lor nu mai are date (gol în heatmap), oamenii de acolo nu mai sunt numărați.</p>}
-      <p className="mb-1 mt-2 text-[11px] text-fg3">Camere, după cea mai aglomerată celulă (max) · media pe tot câmpul deținut</p>
-      <ul className="space-y-1">
-        {rows.map(({ cam: c }) => {
-          const off = down.has(c.camera_aplicatie), cls = densityClass(scale, c.densitate_max_m2);
-          return (
-            <li key={c.camera_id}>
-              <button onClick={() => onSelect(c.camera_aplicatie)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left ${selected === c.camera_aplicatie ? "bg-warn-soft ring-1 ring-warn" : "bg-surface hover:bg-sunk"} ${off ? "opacity-50" : ""}`}>
-                <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: cls.color }} title={cls.label} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs"><b className="font-mono">{c.camera_id}</b> <span className="text-fg3">→ {c.camera_aplicatie}</span> · {ZONE_LABEL[c.tip_zona] ?? c.tip_zona}</span>
-                  <span className="block text-[11px] text-fg3">{off ? "căzută: fără date" : `${fmt(c.persoane)} pers pe ${fmt(c.suprafata_detinuta_m2)} m² · medie ${fmt(c.densitate_m2, 2)}${isForecast(snap) && c.interval_persoane ? ` · probabil ${fmt(c.interval_persoane[0])}–${fmt(c.interval_persoane[1])}` : ""}`}</span>
-                </span>
-                <span className="shrink-0 text-right text-xs font-semibold tabular-nums">{fmt(c.densitate_max_m2, 2)}<span className="block text-[10px] font-normal text-fg3">max</span></span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-2 text-[11px] text-fg3">Fișier: data/cameras/snapshot.json. Pragurile culorilor și scenariul simulat sunt în data/cameras/config.json → aglomeratie; după modificări rulează <code>npm run cameras:snapshot</code>.</p>
-    </>
-  );
-}

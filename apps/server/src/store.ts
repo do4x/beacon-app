@@ -33,6 +33,13 @@ export async function insertIncident(input: {
   return inc;
 }
 
+export async function getIncident(id: string): Promise<Incident | null> {
+  if (!db) return memory.incidents.find((i) => i.id === id) ?? null;
+  const r = await db.from("incidents").select("*").eq("id", id).maybeSingle();
+  if (r.error) throw r.error;
+  return r.data as Incident | null;
+}
+
 /** Update an incident row (status / assignee) in Supabase or memory. Used by the staff dispatcher. */
 export async function updateIncident(id: string, patch: { status?: Incident["status"]; assigned_to?: string | null }) {
   const t = new Date().toISOString();

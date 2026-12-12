@@ -4,6 +4,7 @@ import { FlatList, View } from "react-native";
 import { Btn, Card, Empty, Pill, Select, T } from "../../components/ui.tsx";
 import { DEPT_COLOR, TASK_META, clockTime, staffApi, type StaffOps } from "../../lib/staff.ts";
 import { C } from "../../theme.ts";
+import { CaseActions } from "./CaseActions.tsx";
 
 const STATUS = {
   in_coada: { label: "în coadă", color: "rgba(250,204,21,0.25)", fg: "#fef08a" },
@@ -12,10 +13,9 @@ const STATUS = {
 } as const;
 
 export function TasksTab({ ops, me, onOpenChannel, onFocusPoint, onChanged }: {
-  ops: StaffOps | null; me: string; onOpenChannel: (id: string) => void; onFocusPoint: (p: { x: number; y: number }) => void; onChanged: () => void;
+  ops: StaffOps | null; me: string; onOpenChannel: (id: string) => void; onFocusPoint: (p: { x: number; y: number }) => void; onChanged: () => Promise<void>;
 }) {
   const [show, setShow] = useState<"active" | "all">("active");
-  const [busy, setBusy] = useState<string | null>(null);
   if (!ops) return <T dim style={{ padding: 16, textAlign: "center" }}>Se încarcă echipa…</T>;
   const tasks = ops.tasks.filter((t) => show === "all" || t.status !== "rezolvat");
   return (
@@ -45,6 +45,7 @@ export function TasksTab({ ops, me, onOpenChannel, onFocusPoint, onChanged }: {
         renderItem={({ item: t }) => {
           const meta = TASK_META[t.type] ?? TASK_META.altele;
           const st = STATUS[t.status];
+          const workers = t.assignees.filter((a) => a.role === "worker");
           return (
             <Card style={{ gap: 6, opacity: t.status === "rezolvat" ? 0.55 : 1, borderColor: t.priority === "urgent" && t.status !== "rezolvat" ? "rgba(239,68,68,0.5)" : C.line, backgroundColor: t.priority === "urgent" && t.status !== "rezolvat" ? "rgba(239,68,68,0.1)" : C.night3 }}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
@@ -56,7 +57,7 @@ export function TasksTab({ ops, me, onOpenChannel, onFocusPoint, onChanged }: {
                 <T dim size={11} style={{ marginLeft: "auto" }}>{t.id} · {clockTime(t.created_at)}</T>
               </View>
               <T>{t.description}</T>
-              <T dim size={12}>📍 {t.zone_name}</T>
+              <T dim size={12}>📍 {t.zone_name} · raportat de {t.reporter_name}{t.resolved_by_name ? ` · rezolvat de ${t.resolved_by_name}` : ""}</T>
               {t.assignees.length > 0 && (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
                   {t.assignees.map((a) => (
@@ -77,11 +78,13 @@ export function TasksTab({ ops, me, onOpenChannel, onFocusPoint, onChanged }: {
               <View style={{ flexDirection: "row", gap: 6 }}>
                 {t.channel_id && <Btn small kind="ghost" title="💬 Canal" onPress={() => onOpenChannel(t.channel_id!)} />}
                 {t.x != null && t.y != null && <Btn small kind="ghost" title="📍 Hartă" onPress={() => onFocusPoint({ x: t.x!, y: t.y! })} />}
-                {t.status !== "rezolvat" && (
-                  <Btn small kind="green" style={{ marginLeft: "auto" }} title="Rezolvă" disabled={busy === t.id}
-                    onPress={async () => { setBusy(t.id); await staffApi.resolve(t.id, me).catch(() => {}); setBusy(null); onChanged(); }} />
-                )}
               </View>
+              {t.status !== "rezolvat" && (
+                <CaseActions ops={ops} me={me} need={t} workerIds={workers.map((a) => a.staff_id)} assigned={workers.length > 0} missing={t.staff_still_needed}
+                  assigning={t.status === "in_coada" && !t.queued_at}
+                  onAssign={async (id) => { await staffApi.assign(t.id, id, me); await onChanged(); }}
+                  onResolve={async () => { await staffApi.resolve(t.id, me); await onChanged(); }} />
+              )}
             </Card>
           );
         }} />

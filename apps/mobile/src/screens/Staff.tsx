@@ -1,10 +1,11 @@
-// Staff dashboard for phones: KPIs, bottom tabs (Hartă, Alerte, Incidente, Sarcini, Chat, Semnale).
+// Staff dashboard for phones: KPIs, lineup strip (always visible), bottom tabs (Hartă, Alerte, Incidente, Sarcini, Chat, Semnale).
 // Same data and actions as the web /staff page.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
 import type { MapWebViewHandle } from "../components/MapWebView.tsx";
+import { LineupStrip } from "../components/LineupStrip.tsx";
 import { Select, T } from "../components/ui.tsx";
 import { STATUS_LABEL, staffApi, useMyChannels, useOps, useStaffOps, type StaffStatus, type StaffTask } from "../lib/staff.ts";
 import { C } from "../theme.ts";
@@ -27,6 +28,7 @@ export function Staff({ onHome }: { onHome: () => void }) {
   const myChannels = useMyChannels(me);
   const [tab, setTab] = useState<Tab>("map");
   const [openChannel, setOpenChannel] = useState<string | null>(null);
+  const [stageSelect, setStageSelect] = useState<{ stageId: string; at: number } | null>(null);
   const mapRef = useRef<MapWebViewHandle>(null);
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(id); }, []);
@@ -80,7 +82,7 @@ export function Staff({ onHome }: { onHome: () => void }) {
           <Kpi label="Timp mediu răspuns" value={avgResponse == null ? "—" : `${avgResponse.toFixed(1)} min`} />
           <Kpi label={`Mesaje / min (${WINDOW_MIN} min)`} value={perMin.toFixed(1)} />
         </ScrollView>
-        {(tab === "tasks" || tab === "chat") && (
+        {(tab === "incidents" || tab === "tasks" || tab === "chat") && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingBottom: 8 }}>
             <T dim size={12}>Scrii ca</T>
             <Select style={{ flex: 1 }} title="Scrii ca" value={me} onChange={setMe}
@@ -96,17 +98,22 @@ export function Staff({ onHome }: { onHome: () => void }) {
         )}
       </View>
 
+      {/* Who is on each stage now / next: outside the tabs, visible on every tab */}
+      <LineupStrip now={ops.serverNow ? ops.serverNow.demo + (Date.now() - ops.serverNow.real) : Date.now()} onFocus={focusPoint} select={stageSelect} />
+
       {/* Body: the map stays mounted (keeps the WebView), the other tabs render on demand */}
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, display: tab === "map" ? "flex" : "none" }}>
-          <OpsTab ref={mapRef} zones={ops.zones} onCreate={async (b) => { await ops.createIncident(b); staff.reload(); }} />
+          <OpsTab ref={mapRef} zones={ops.zones} onStage={(stageId) => setStageSelect({ stageId, at: Date.now() })} onCreate={async (b) => { await ops.createIncident({ ...b, reporter_id: me }); staff.reload(); }} />
         </View>
         {tab === "alerts" && <AlertsTab alerts={ops.alerts} zoneName={zoneName} onFocusZone={focusZone} onPatch={(id, b) => void ops.patchAlert(id, b).catch(() => {})} onDispatch={(id) => ops.dispatchAlert(id).catch(() => ops.reload())} />}
         {tab === "incidents" && (
           <IncidentsTab incidents={ops.incidents} zoneName={zoneName} taskByIncident={taskByIncident} onOpenChannel={goChannel} onFocusPoint={focusPoint}
-            onPatch={(id, b) => void ops.patchIncident(id, b).then(staff.reload).catch(() => {})} />
+            ops={staff.ops} me={me}
+            onAssign={async (id, staffId) => { await staffApi.assignIncident(id, staffId, me); await Promise.all([ops.reload(), staff.reload()]); }}
+            onResolve={async (id) => { await ops.patchIncident(id, { status: "resolved", by: me }); await staff.reload(); }} />
         )}
-        {tab === "tasks" && <TasksTab ops={staff.ops} me={me} onOpenChannel={goChannel} onFocusPoint={focusPoint} onChanged={staff.reload} />}
+        {tab === "tasks" && <TasksTab ops={staff.ops} me={me} onOpenChannel={goChannel} onFocusPoint={focusPoint} onChanged={async () => { await Promise.all([ops.reload(), staff.reload()]); }} />}
         {tab === "chat" && <ChatTab ops={staff.ops} me={me} channels={myChannels.channels} open={openChannel} setOpen={setOpenChannel} reloadChannels={myChannels.reload} />}
         {tab === "signals" && <SignalsTab messages={ops.messages} zoneName={zoneName} />}
       </View>
