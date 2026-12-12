@@ -81,6 +81,22 @@ coverage, blind zones, camera-down simulation and the crowd density heatmap. Dat
 The official map geometry (`data/cameras/scene.json`) also gives every 3D map its buildings, planets and trees at their
 real size (`apps/web/src/components/officialBuildings3D.ts`); the cubes guessed from the map image are only the fallback.
 
+## Crowd counting and prediction (`beacon-model/`)
+Python code imported from [do4x/beacon-model](https://github.com/do4x/beacon-model), branch `predictie-lightgbm`. It is standalone: not in the
+npm workspaces and **not yet connected to the app**. `beacon-model/predictie` predicts crowd heatmaps with LightGBM
+(+10/+20/+30 min and up to 14 days ahead), in the same format as `data/cameras/snapshot.json`. The models are trained on
+SIMULATED data. Own Python deps: `lightgbm`, `numpy`, `pandas`, `scikit-learn`, `scipy`.
+
+```
+cd beacon-model/predictie
+python -m venv .venv                                             # Windows paths below; on Mac/Linux use .venv/bin/python
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python server.py --acum 2026-08-15T22:30 --live ../heatmaps   # http://127.0.0.1:8770
+```
+
+Make changes in the `beacon-model` repo, then update this copy:
+`git subtree pull --prefix=beacon-model https://github.com/do4x/beacon-model.git predictie-lightgbm --squash`
+
 ## Mobile app (Expo)
 `apps/mobile`: the whole site as a phone app (fan + staff), Expo SDK 58. `cd apps/mobile && npm install && npx expo start`, then scan the QR code with Expo Go. Details in `apps/mobile/README.md`.
 
