@@ -67,8 +67,12 @@ await reloadCache();
 startSignalEngine();
 startCrowdWatch();
 startStaffTicker();
-app.listen(env.port, () => {
+const server = app.listen(env.port, () => {
   console.log(
     `[server] http://localhost:${env.port}  supabase=${hasSupabase} anthropic=${hasAnthropic} data=${cache.source} (${cache.pois.length} POIs)`,
   );
 });
+// Next's /api rewrite reuses keep-alive sockets. With Node's default 5s idle timeout the server can close a socket
+// just as the proxy sends on it -> "Failed to proxy ... ECONNRESET". Keep idle sockets open longer than the client does.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
