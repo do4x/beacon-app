@@ -20,10 +20,12 @@ function AssignResolve({ status, assignedTo, defaultTeam, onAssign, onResolve }:
   );
 }
 
-export function AlertsTab({ alerts, zoneName, onFocusZone, onPatch }: {
+export function AlertsTab({ alerts, zoneName, onFocusZone, onPatch, onDispatch }: {
   alerts: Alert[]; zoneName: (id: string | null) => string; onFocusZone: (id: string) => void;
   onPatch: (id: string, b: { status?: string; assigned_to?: string | null }) => void;
+  onDispatch: (id: string) => Promise<void>;
 }) {
+  const [sending, setSending] = useState<string | null>(null);
   return (
     <FlatList data={alerts} keyExtractor={(a) => a.id} contentContainerStyle={{ padding: 12, gap: 10 }}
       ListEmptyComponent={<Empty text="Nicio alertă. Motorul de semnale verifică zonele la fiecare 30 s." />}
@@ -33,7 +35,7 @@ export function AlertsTab({ alerts, zoneName, onFocusZone, onPatch }: {
         return (
           <Card style={{ opacity: a.status === "resolved" ? 0.55 : 1, gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Pill text={a.kind.replace(/_/g, " ").toUpperCase()} color="rgba(236,28,140,0.3)" fg={C.pinkSoft} />
+              <Pill text={(a.kind === "crowd_forecast" ? "predicție aglomerație" : a.kind.replace(/_/g, " ")).toUpperCase()} color="rgba(236,28,140,0.3)" fg={C.pinkSoft} />
               <Pressable onPress={() => a.zone_id && onFocusZone(a.zone_id)} style={{ flex: 1 }}>
                 <T size={12} bold numberOfLines={1} style={{ textDecorationLine: "underline" }}>{zoneName(a.zone_id)} ↗</T>
               </Pressable>
@@ -45,8 +47,15 @@ export function AlertsTab({ alerts, zoneName, onFocusZone, onPatch }: {
               <T size={12}><T dim size={12}>Acțiune sugerată: </T>{a.suggested_action}</T>
             </View>
             {a.assigned_to && a.status !== "resolved" && <T size={12} color="#fef08a">→ {a.assigned_to}</T>}
-            <AssignResolve status={a.status} assignedTo={a.assigned_to ?? null} defaultTeam={defaultTeam}
-              onAssign={(team) => onPatch(a.id, { status: "assigned", assigned_to: team })} onResolve={() => onPatch(a.id, { status: "resolved" })} />
+            {a.kind === "crowd_forecast" && a.status !== "resolved" ? (
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                <Btn small title="Trimite echipa" disabled={sending === a.id} onPress={async () => { setSending(a.id); await onDispatch(a.id); setSending(null); }} />
+                <Btn small kind="ghost" title="Ignoră" onPress={() => onPatch(a.id, { status: "resolved" })} />
+              </View>
+            ) : (
+              <AssignResolve status={a.status} assignedTo={a.assigned_to ?? null} defaultTeam={defaultTeam}
+                onAssign={(team) => onPatch(a.id, { status: "assigned", assigned_to: team })} onResolve={() => onPatch(a.id, { status: "resolved" })} />
+            )}
           </Card>
         );
       }} />

@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { dataRouter } from "./routes/data.ts";
 import { staffRouter } from "./routes/staff.ts";
 import { engineStatus, runSignals, startSignalEngine } from "./signals/engine.ts";
+import { crowdStatus, startCrowdWatch } from "./signals/crowd.ts";
 import { demoRouter } from "./routes/demo.ts";
 import { staffChatRouter } from "./routes/staffchat.ts";
 import { startStaffTicker } from "./staff/dispatch.ts";
@@ -54,7 +55,7 @@ app.use("/api", mcpRouter);
 app.use("/api", camerasRouter);
 
 app.post("/api/signals/run", async (_req, res) => void res.json(await runSignals()));
-app.get("/api/signals/status", (_req, res) => void res.json(engineStatus()));
+app.get("/api/signals/status", (_req, res) => void res.json({ ...engineStatus(), crowd: crowdStatus() }));
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ZodError) return void res.status(400).json({ error: "invalid input", issues: err.issues });
@@ -64,6 +65,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 
 await reloadCache();
 startSignalEngine();
+startCrowdWatch();
 startStaffTicker();
 app.listen(env.port, () => {
   console.log(

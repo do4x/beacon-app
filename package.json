@@ -14,6 +14,8 @@
     "seed": "npm run seed -w apps/server",
     "simulate": "npm run simulate -w apps/server --",
     "staff:demo": "npm run staff:demo -w apps/server --",
+    "predict": "node scripts/predict.mjs",
+    "predict:setup": "node scripts/predict.mjs setup",
     "cameras:import": "node scripts/cameras/import-official-map.ts",
     "cameras:build": "node scripts/cameras/build.ts",
     "cameras:snapshot": "node scripts/cameras/snapshot.ts && node scripts/cameras/snapshot-check.ts"

@@ -11,6 +11,7 @@ import { CircleMarker, ImageOverlay, Marker, Pane, Polygon, Polyline, Rectangle,
 import type { MultiPoly, Pt } from "../../../../packages/shared/cameras/types.ts";
 import { loadPlan, simulateOutage, type CamerasFile, type GridFile, type Outage, type Plan, type PlanCamera, type ReportFile, type SceneFile } from "../../../../packages/shared/cameras/live.ts";
 import { api } from "../lib/api.ts";
+import { ForecastBar, isForecast, snapLabel, useForecast } from "./ForecastBar.tsx";
 import { IMAGE_BOUNDS } from "../lib/map.ts";
 import type { Overlay3D } from "./Map3D.tsx";
 import { buildCameras3D, rasterCanvas, type Cameras3D, type Cameras3DState } from "./Cameras3D.ts";
@@ -56,7 +57,10 @@ export function useCameras(enabled: boolean) {
   const [layers, setLayers] = useState<Layers>({ grid: "off", heat: false, fov: true, blind: true, obstacles: false, mounts: false, suggestions: true, frustums: false });
   const [focus, setFocus] = useState<Focus | null>(null);
   const [query, setQuery] = useState("");
-  const [snap, setSnap] = useState<SnapshotFile | null>(null);
+  const [file, setFile] = useState<SnapshotFile | null>(null);
+  // Now, +10 / +20 / +30 min or another night, from the prediction server; without it, the snapshot file.
+  const forecast = useForecast(enabled, file);
+  const snap = forecast.snap ?? file;
   const loading = useRef(false);
 
   // The plan files are large (~3 MB): load them the first time the camera layer is switched on.
@@ -67,7 +71,7 @@ export function useCameras(enabled: boolean) {
       .then(([s, c, g, r]) => setPlan(loadPlan(s, c, g, r)))
       .catch((e) => { setErr(String(e.message)); loading.current = false; });
     // The crowd snapshot is optional: without it everything works, only the heatmap is off.
-    api<SnapshotFile>("/api/cameras/snapshot").then(setSnap).catch(() => setSnap(null));
+    api<SnapshotFile>("/api/cameras/snapshot").then(setFile).catch(() => setFile(null));
   }, [enabled]);
 
   const outage = useMemo(() => (plan ? simulateOutage(plan, down) : null), [plan, down]);
@@ -154,7 +158,7 @@ export function useCameras(enabled: boolean) {
 
   return {
     plan, err, snap, outage, camIndex, crowd, crowdBy, scale, hot, heat, down, setDown, selected, select, toggle, cell, setCell,
-    layers, setLayers, setHeat, focus, focusPts, goTo, query, setQuery, tab, setTab, overlay, cellClick,
+    forecast, layers, setLayers, setHeat, focus, focusPts, goTo, query, setQuery, tab, setTab, overlay, cellClick,
   };
 }
 
@@ -196,6 +200,7 @@ export function CamerasToolbar({ cams, mode }: { cams: CamerasCtl; mode: "2d" | 
       ) : (
         <Chip on={layers.frustums} onClick={() => setLayers((l) => ({ ...l, frustums: !l.frustums }))}>Toate frustumurile</Chip>
       )}
+      {cams.snap && layers.heat && <ForecastBar f={cams.forecast} />}
     </>
   );
 }
@@ -352,7 +357,7 @@ function Legend({ layers, mode, lost, snap, scale }: { layers: Layers; mode: "2d
     <>
       {layers.heat && snap && (
         <div className="mb-1.5">
-          <p className="mb-1 font-semibold text-white">Aglomerație · snapshot {snap.ts.slice(11, 16)} <span className="font-normal text-white/50">(simulat) · persoane / m²</span></p>
+          <p className="mb-1 font-semibold text-white">Aglomerație · {snapLabel(snap)} <span className="font-normal text-white/50">(simulat) · persoane / m²</span></p>
           <div className="flex w-72 overflow-hidden rounded-sm">
             {scale.classes.map((c) => <span key={c.id} className="h-2.5 flex-1" style={{ background: c.color }} />)}
           </div>
@@ -659,10 +664,10 @@ function CrowdTab({ snap, crowd, down, selected, onSelect, scale, hot }: { snap:
   return (
     <>
       <p className="mb-2 text-xs text-white/65">
-        Snapshot <b className="text-white">{new Date(snap.ts).toLocaleString("ro-RO", { dateStyle: "medium", timeStyle: "short" })}</b> (simulat, headliner pe scena principală). Densitatea e calculată local, pe celule de {snap.celula_m} × {snap.celula_m} m; fiecare cameră numără oamenii doar pe celulele pe care le deține, deci nimeni nu e numărat de două ori.
+        <b className="text-white">{new Date(snap.ts).toLocaleDateString("ro-RO", { dateStyle: "medium" })}, {snapLabel(snap)}</b> (date simulate). Densitatea e calculată local, pe celule de {snap.celula_m} × {snap.celula_m} m; fiecare cameră numără oamenii doar pe celulele pe care le deține, deci nimeni nu e numărat de două ori.
       </p>
       <div className="mb-2 grid grid-cols-3 gap-1.5 text-center">
-        <div className="rounded-lg bg-night/70 px-2 py-1.5"><p className="text-base font-bold">{fmt(people)}</p><p className="text-[10px] text-white/50">persoane (plafon {fmt(snap.checkin_total_zi)})</p></div>
+        <div className="rounded-lg bg-night/70 px-2 py-1.5"><p className="text-base font-bold">{fmt(people)}</p><p className="text-[10px] text-white/50">persoane{snap.checkin_total_zi != null ? ` (plafon ${fmt(snap.checkin_total_zi)})` : ""}</p></div>
         <div className="rounded-lg bg-night/70 px-2 py-1.5"><p className="text-base font-bold">{fmt(area ? people / area : 0, 2)}</p><p className="text-[10px] text-white/50">pers / m² în medie</p></div>
         <div className={`rounded-lg px-2 py-1.5 ${hot.length ? "bg-red-500/20 ring-1 ring-red-500/50" : "bg-night/70"}`}><p className="text-base font-bold">{hot.length}</p><p className="text-[10px] text-white/50">{hot.length === 1 ? "zonă" : "zone"} peste {fmt(scale.alert, 1)} pers/m²</p></div>
       </div>
@@ -683,7 +688,7 @@ function CrowdTab({ snap, crowd, down, selected, onSelect, scale, hot }: { snap:
                 <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: cls.color }} title={cls.label} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs"><b className="font-mono">{c.camera_id}</b> <span className="text-white/45">→ {c.camera_aplicatie}</span> · {ZONE_LABEL[c.tip_zona] ?? c.tip_zona}</span>
-                  <span className="block text-[11px] text-white/45">{off ? "căzută: fără date" : `${fmt(c.persoane)} pers pe ${fmt(c.suprafata_detinuta_m2)} m² · medie ${fmt(c.densitate_m2, 2)}`}</span>
+                  <span className="block text-[11px] text-white/45">{off ? "căzută: fără date" : `${fmt(c.persoane)} pers pe ${fmt(c.suprafata_detinuta_m2)} m² · medie ${fmt(c.densitate_m2, 2)}${isForecast(snap) && c.interval_persoane ? ` · probabil ${fmt(c.interval_persoane[0])}–${fmt(c.interval_persoane[1])}` : ""}`}</span>
                 </span>
                 <span className="shrink-0 text-right text-xs font-semibold" style={{ color: cls.color }}>{fmt(c.densitate_max_m2, 2)}<span className="block text-[10px] font-normal text-white/40">max</span></span>
               </button>

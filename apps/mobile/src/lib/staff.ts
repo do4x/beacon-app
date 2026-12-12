@@ -139,11 +139,16 @@ export function useOps() {
     await api(`/api/alerts/${id}`, { method: "PATCH", json: body });
     await load();
   }, [load]);
+  /** "Trimite echipa" on a crowd forecast: the server opens an auto-assigned incident. */
+  const dispatchAlert = useCallback(async (id: string) => {
+    await api(`/api/alerts/${id}/dispatch`, { method: "POST" });
+    await load();
+  }, [load]);
   const createIncident = useCallback(async (body: { type: string; description: string; x: number; y: number; severity: number }) => {
     await api("/api/incidents", { method: "POST", json: body });
     await load();
   }, [load]);
-  return { zones, incidents, alerts, messages, serverNow, online, reload: load, patchIncident, patchAlert, createIncident };
+  return { zones, incidents, alerts, messages, serverNow, online, reload: load, patchIncident, patchAlert, dispatchAlert, createIncident };
 }
 
 export function useStaffOps() {

@@ -21,9 +21,11 @@ export const env = {
   supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
   corsOrigins: (process.env.CORS_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean),
   // Unset -> demo night (Saturday 22:30). Set to empty string -> real time.
-  demoClock: process.env.DEMO_CLOCK ?? "2026-07-18T22:30:00+03:00",
+  demoClock: process.env.DEMO_CLOCK ?? "2026-08-15T22:30:00+03:00",
   pxToM: num(process.env.PX_TO_M, DEFAULT_PX_TO_M),
   signalIntervalSec: num(process.env.SIGNAL_INTERVAL_SEC, 30),
+  // Crowd prediction server (npm run predict).
+  forecastUrl: (process.env.FORECAST_URL || "http://127.0.0.1:8770").replace(/\/$/, ""),
   signalWindowMin: num(process.env.SIGNAL_WINDOW_MIN, 5),
   // Optional bearer token for the public MCP endpoint (/mcp). Unset -> open (demo).
   mcpToken: process.env.MCP_TOKEN || "",

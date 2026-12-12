@@ -21,10 +21,12 @@ export interface SnapshotCamera {
   densitate_m2: number;
   /** Densest owned cell. */
   densitate_max_m2: number;
-  distanta_echiv_m: number;
+  distanta_echiv_m: number | null;
   culoare: string;
   intensitate: number;
-  incredere: number;
+  incredere: number | null;
+  /** Forecasts only: likely range for `persoane`. */
+  interval_persoane?: [number, number];
   tip_zona_snapshot?: string;
 }
 export interface ScaleClass { culoare: string; pana_la_pers_m2: number | null }
@@ -38,7 +40,7 @@ export interface SnapshotFile {
   suprafata_festival_m2: number;
   suprafata_libera_m2: number;
   total_persoane_camere: number;
-  checkin_total_zi: number;
+  checkin_total_zi: number | null;
   scalat_de_plafon: boolean;
   scala_densitate: ScaleClass[];
   prag_alerta_pers_m2: number;
@@ -47,6 +49,8 @@ export interface SnapshotFile {
   /** People per m² of each owned cell, by grid.json cell id (rRcC). */
   densitate_celule_m2: Record<string, number>;
   camere: SnapshotCamera[];
+  /** Only from the prediction server. orizont_min 0 with sursa "live" = a camera reading, not a forecast. */
+  predictie?: { generat_pentru: string; orizont_min: number; sursa: "live" | "live+plan" | "plan"; snapshot_live: string | null; noapte_id: string };
 }
 
 // ---------- colour scale ----------

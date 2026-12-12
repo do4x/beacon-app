@@ -72,6 +72,7 @@ Without Supabase the dashboard works from `data/*.json` (writes go to server mem
 | `python scripts/build-walkgrid.py` | rebuild `data/walkgrid.bin` from the map image (`--preview out.png --route x1,y1,x2,y2` to check routes) |
 | `python scripts/gen-events.py` | regenerate the mock schedule `data/events.json` |
 | `python scripts/gen-staff.py` | regenerate the mock staff `data/staff/{coordinators,employees}.json` |
+| `npm run predict` / `predict:setup` | crowd prediction server / its one-time Python install |
 | `npm run staff:demo` | staff chat + task dispatch scenarios (in memory, demo clock, assertions); API in `docs/ARCHITECTURE.md` → "Staff chat & dispatch" |
 
 ## CCTV planner and the official 3D buildings
@@ -82,17 +83,21 @@ The official map geometry (`data/cameras/scene.json`) also gives every 3D map it
 real size (`apps/web/src/components/officialBuildings3D.ts`); the cubes guessed from the map image are only the fallback.
 
 ## Crowd counting and prediction (`beacon-model/`)
-Python code imported from [do4x/beacon-model](https://github.com/do4x/beacon-model), branch `predictie-lightgbm`. It is standalone: not in the
-npm workspaces and **not yet connected to the app**. `beacon-model/predictie` predicts crowd heatmaps with LightGBM
-(+10/+20/+30 min and up to 14 days ahead), in the same format as `data/cameras/snapshot.json`. The models are trained on
-SIMULATED data. Own Python deps: `lightgbm`, `numpy`, `pandas`, `scikit-learn`, `scipy`.
+Python code imported from [do4x/beacon-model](https://github.com/do4x/beacon-model), branch `predictie-lightgbm`.
+`beacon-model/predictie` predicts crowd heatmaps with LightGBM, from `timetables/` (programme + ticket sales), `artists/`
+(popularity) and the latest camera snapshot. The models and the demo camera feed are SIMULATED.
 
 ```
-cd beacon-model/predictie
-python -m venv .venv                                             # Windows paths below; on Mac/Linux use .venv/bin/python
-.venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python server.py --acum 2026-08-15T22:30 --live ../heatmaps   # http://127.0.0.1:8770
+npm run predict:setup     # once per computer (Python 3.11+): lightgbm, numpy, pandas, scikit-learn, scipy
+npm run dev               # now also starts the prediction server on 127.0.0.1:8770 (or alone: npm run predict)
 ```
+
+- `/staff` → 📹 Camere → 🔥 Heatmap: Acum, +10 / +20 / +30 min, or any hour of a festival night up to 14 days ahead.
+- Cameras measure ≥ 5 people/m² → incident, auto-assigned. Predicted only → alert with **Trimite echipa** (`apps/server/src/signals/crowd.ts`).
+- Without the prediction server the app works as before, with the fixed snapshot. Hosted elsewhere: `FORECAST_URL`.
+- The demo night is Saturday 15 August 2026. An older `.env` needs `DEMO_CLOCK=2026-08-15T22:30:00+03:00`, and an already
+  seeded Supabase needs `npm run seed` for the new event dates.
+- People counting in video (`beacon/video.py`) is not connected.
 
 Make changes in the `beacon-model` repo, then update this copy:
 `git subtree pull --prefix=beacon-model https://github.com/do4x/beacon-model.git predictie-lightgbm --squash`

@@ -101,7 +101,7 @@ export function Staff({ onHome }: { onHome: () => void }) {
         <View style={{ flex: 1, display: tab === "map" ? "flex" : "none" }}>
           <OpsTab ref={mapRef} zones={ops.zones} onCreate={async (b) => { await ops.createIncident(b); staff.reload(); }} />
         </View>
-        {tab === "alerts" && <AlertsTab alerts={ops.alerts} zoneName={zoneName} onFocusZone={focusZone} onPatch={(id, b) => void ops.patchAlert(id, b).catch(() => {})} />}
+        {tab === "alerts" && <AlertsTab alerts={ops.alerts} zoneName={zoneName} onFocusZone={focusZone} onPatch={(id, b) => void ops.patchAlert(id, b).catch(() => {})} onDispatch={(id) => ops.dispatchAlert(id).catch(() => ops.reload())} />}
         {tab === "incidents" && (
           <IncidentsTab incidents={ops.incidents} zoneName={zoneName} taskByIncident={taskByIncident} onOpenChannel={goChannel} onFocusPoint={focusPoint}
             onPatch={(id, b) => void ops.patchIncident(id, b).then(staff.reload).catch(() => {})} />

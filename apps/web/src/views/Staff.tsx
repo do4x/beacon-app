@@ -3,6 +3,7 @@ import { INCIDENT_TYPES, type Alert, type Incident, type IncidentType, type Zone
 import { pointInPolygon } from "../../../../packages/shared/geo.ts";
 import { zonePressure } from "../../../../packages/shared/pressure.ts";
 import { INTENT_LABEL, OpsMap, SEV_COLOR, TEAMS, TYPE_META, WINDOW_MIN, ago } from "../components/OpsMap.tsx";
+import { api } from "../lib/api.ts";
 import { useOpsData } from "../lib/useOpsData.ts";
 import { DemoPanel } from "../components/DemoPanel.tsx";
 import { HomeButton } from "../components/HomeButton.tsx";
@@ -165,7 +166,8 @@ export function Staff() {
               {ops.alerts.length === 0 && <Empty text="Nicio alertă. Motorul de semnale verifică zonele la fiecare 30 s." />}
               {ops.alerts.map((a) => (
                 <AlertCard key={a.id} a={a} zoneName={zoneName(a.zone_id)} isNew={ops.isNew(a.id)} onFocus={() => { setFocusPoint(null); setFocusZone(focusZone === a.zone_id ? null : a.zone_id); }}
-                  onAssign={(team) => ops.patchAlert(a.id, { status: "assigned", assigned_to: team })} onResolve={() => ops.patchAlert(a.id, { status: "resolved" })} />
+                  onAssign={(team) => ops.patchAlert(a.id, { status: "assigned", assigned_to: team })} onResolve={() => ops.patchAlert(a.id, { status: "resolved" })}
+                  onDispatch={async () => { await api(`/api/alerts/${a.id}/dispatch`, { method: "POST" }); ops.reload(); staff.reload(); }} />
               ))}
             </div>
           )}
@@ -255,13 +257,16 @@ function AssignResolve({ status, assignedTo, defaultTeam, onAssign, onResolve }:
   );
 }
 
-function AlertCard({ a, zoneName, isNew, onFocus, onAssign, onResolve }: { a: Alert; zoneName: string; isNew: boolean; onFocus: () => void; onAssign: (t: string) => void; onResolve: () => void }) {
+function AlertCard({ a, zoneName, isNew, onFocus, onAssign, onResolve, onDispatch }: { a: Alert; zoneName: string; isNew: boolean; onFocus: () => void; onAssign: (t: string) => void; onResolve: () => void; onDispatch: () => Promise<void> }) {
   const ev = a.evidence ?? { counts: {}, window_min: WINDOW_MIN, message_ids: [] };
+  const forecast = a.kind === "crowd_forecast";
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const defaultTeam = a.kind.includes("medical") ? "Echipa Medicală" : a.kind.includes("safety") ? "Securitate A" : a.kind.includes("transport") ? "Staff Transport" : a.zone_id === "arena" ? "Staff Arena" : "Staff Food Corner";
   return (
     <div className={`rounded-xl border p-3 ${a.status === "resolved" ? "border-white/5 bg-night/50 opacity-60" : isNew ? "border-pink bg-pink/15" : "border-white/10 bg-night-3"}`}>
       <div className="mb-1 flex items-center gap-2">
-        <span className="rounded bg-pink/30 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink-soft">{a.kind.replace(/_/g, " ")}</span>
+        <span className="rounded bg-pink/30 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink-soft">{forecast ? "predicție aglomerație" : a.kind.replace(/_/g, " ")}</span>
         <button onClick={onFocus} className="truncate text-xs font-semibold underline decoration-dotted">{zoneName}</button>
         <span className="ml-auto text-[11px] text-white/50">{ago(a.created_at)}</span>
       </div>
@@ -269,7 +274,16 @@ function AlertCard({ a, zoneName, isNew, onFocus, onAssign, onResolve }: { a: Al
       {ev.summary && <p className="mt-1 text-xs text-white/60">📊 {ev.summary}</p>}
       <p className="mt-1.5 rounded-lg bg-night/60 px-2 py-1.5 text-xs"><span className="text-white/50">Acțiune sugerată: </span>{a.suggested_action}</p>
       {a.assigned_to && a.status !== "resolved" && <p className="mt-1 text-xs text-yellow-200">→ {a.assigned_to}</p>}
-      <div className="mt-2"><AssignResolve status={a.status} assignedTo={a.assigned_to ?? null} defaultTeam={defaultTeam} onAssign={onAssign} onResolve={onResolve} /></div>
+      {forecast && a.status !== "resolved" ? (
+        <div className="mt-2 flex items-center gap-2">
+          <button disabled={sending} onClick={async () => { setSending(true); setErr(null); try { await onDispatch(); } catch (e) { setErr((e as Error).message); } setSending(false); }}
+            className="flex-1 rounded-lg bg-pink px-3 py-1 text-xs font-semibold disabled:opacity-50">Trimite echipa</button>
+          <button onClick={onResolve} className="rounded-lg bg-white/10 px-3 py-1 text-xs font-semibold">Ignoră</button>
+        </div>
+      ) : (
+        <div className="mt-2"><AssignResolve status={a.status} assignedTo={a.assigned_to ?? null} defaultTeam={defaultTeam} onAssign={onAssign} onResolve={onResolve} /></div>
+      )}
+      {err && <p className="mt-1 text-xs text-red-400">{err}</p>}
     </div>
   );
 }

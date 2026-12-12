@@ -1,0 +1,629 @@
+[
+  {
+    "artist_id": "art_001",
+    "nume": "Eminem",
+    "tip": "headliner",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 6500000,
+      "deezer_fani": 18000000,
+      "youtube_abonati": 55000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 27,
+    "scor_extern": 100.0,
+    "artist_popularitate": 100
+  },
+  {
+    "artist_id": "art_002",
+    "nume": "Travis Scott",
+    "tip": "headliner",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 4000000,
+      "deezer_fani": 8000000,
+      "youtube_abonati": 20000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 21,
+    "scor_extern": 93.9,
+    "artist_popularitate": 94
+  },
+  {
+    "artist_id": "art_003",
+    "nume": "Pitbull",
+    "tip": "headliner",
+    "gen_muzical": "pop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 4500000,
+      "deezer_fani": 14000000,
+      "youtube_abonati": 30000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 29,
+    "scor_extern": 97.0,
+    "artist_popularitate": 97
+  },
+  {
+    "artist_id": "art_004",
+    "nume": "Playboi Carti",
+    "tip": "headliner",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 3000000,
+      "deezer_fani": 3000000,
+      "youtube_abonati": 6000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 20,
+    "scor_extern": 85.9,
+    "artist_popularitate": 86
+  },
+  {
+    "artist_id": "art_005",
+    "nume": "Future",
+    "tip": "headliner",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 3000000,
+      "deezer_fani": 5000000,
+      "youtube_abonati": 9000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 23,
+    "scor_extern": 89.9,
+    "artist_popularitate": 90
+  },
+  {
+    "artist_id": "art_006",
+    "nume": "Timbaland",
+    "tip": "headliner",
+    "gen_muzical": "nostalgie",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 2500000,
+      "deezer_fani": 3000000,
+      "youtube_abonati": 2000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 33,
+    "scor_extern": 77.8,
+    "artist_popularitate": 78
+  },
+  {
+    "artist_id": "art_007",
+    "nume": "Busta Rhymes",
+    "tip": "main",
+    "gen_muzical": "nostalgie",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 2500000,
+      "deezer_fani": 3000000,
+      "youtube_abonati": 4000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 32,
+    "scor_extern": 81.8,
+    "artist_popularitate": 82
+  },
+  {
+    "artist_id": "art_008",
+    "nume": "Steve Aoki",
+    "tip": "headliner",
+    "gen_muzical": "electronic",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 2000000,
+      "deezer_fani": 4000000,
+      "youtube_abonati": 5000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 25,
+    "scor_extern": 81.8,
+    "artist_popularitate": 82
+  },
+  {
+    "artist_id": "art_009",
+    "nume": "Quavo",
+    "tip": "main",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 1800000,
+      "deezer_fani": 2000000,
+      "youtube_abonati": 3000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 22,
+    "scor_extern": 74.7,
+    "artist_popularitate": 75
+  },
+  {
+    "artist_id": "art_010",
+    "nume": "Fat Joe",
+    "tip": "main",
+    "gen_muzical": "nostalgie",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 1500000,
+      "deezer_fani": 1500000,
+      "youtube_abonati": 1200000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 33,
+    "scor_extern": 62.6,
+    "artist_popularitate": 63
+  },
+  {
+    "artist_id": "art_011",
+    "nume": "Ice Spice",
+    "tip": "main",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 1500000,
+      "deezer_fani": 1000000,
+      "youtube_abonati": 2500000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 20,
+    "scor_extern": 67.7,
+    "artist_popularitate": 68
+  },
+  {
+    "artist_id": "art_012",
+    "nume": "Don Toliver",
+    "tip": "main",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 1500000,
+      "deezer_fani": 1000000,
+      "youtube_abonati": 2000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 21,
+    "scor_extern": 66.7,
+    "artist_popularitate": 67
+  },
+  {
+    "artist_id": "art_013",
+    "nume": "Yeat",
+    "tip": "main",
+    "gen_muzical": "hip-hop",
+    "tara": "US",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 1200000,
+      "deezer_fani": 800000,
+      "youtube_abonati": 2000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 20,
+    "scor_extern": 61.6,
+    "artist_popularitate": 62
+  },
+  {
+    "artist_id": "art_014",
+    "nume": "Tyla",
+    "tip": "main",
+    "gen_muzical": "pop",
+    "tara": "ZA",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 1000000,
+      "deezer_fani": 1200000,
+      "youtube_abonati": 3000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 22,
+    "scor_extern": 65.7,
+    "artist_popularitate": 66
+  },
+  {
+    "artist_id": "art_015",
+    "nume": "Nemzzz",
+    "tip": "support",
+    "gen_muzical": "hip-hop",
+    "tara": "UK",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 400000,
+      "deezer_fani": 200000,
+      "youtube_abonati": 500000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": null,
+    "varsta_medie_public": 20,
+    "scor_extern": 45.5,
+    "artist_popularitate": 46
+  },
+  {
+    "artist_id": "art_016",
+    "nume": "INNA",
+    "tip": "headliner",
+    "gen_muzical": "pop",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 1200000,
+      "deezer_fani": 6000000,
+      "youtube_abonati": 7000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 85,
+    "varsta_medie_public": 29,
+    "scor_extern": 80.8,
+    "artist_popularitate": 85
+  },
+  {
+    "artist_id": "art_017",
+    "nume": "Edward Maya",
+    "tip": "main",
+    "gen_muzical": "nostalgie",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 600000,
+      "deezer_fani": 2000000,
+      "youtube_abonati": 2000000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 70,
+    "varsta_medie_public": 31,
+    "scor_extern": 64.6,
+    "artist_popularitate": 70
+  },
+  {
+    "artist_id": "art_018",
+    "nume": "David Deejay",
+    "tip": "support",
+    "gen_muzical": "electronic",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 200000,
+      "deezer_fani": 800000,
+      "youtube_abonati": 500000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 62,
+    "varsta_medie_public": 30,
+    "scor_extern": 47.5,
+    "artist_popularitate": 62
+  },
+  {
+    "artist_id": "art_019",
+    "nume": "DJ Sava",
+    "tip": "support",
+    "gen_muzical": "electronic",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 100000,
+      "deezer_fani": 500000,
+      "youtube_abonati": 600000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 58,
+    "varsta_medie_public": 27,
+    "scor_extern": 46.5,
+    "artist_popularitate": 58
+  },
+  {
+    "artist_id": "art_020",
+    "nume": "Tzanca Uraganu",
+    "tip": "headliner",
+    "gen_muzical": "manele",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 20000,
+      "deezer_fani": 150000,
+      "youtube_abonati": 1500000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 88,
+    "varsta_medie_public": 25,
+    "scor_extern": 46.5,
+    "artist_popularitate": 88
+  },
+  {
+    "artist_id": "art_021",
+    "nume": "Luis Gabriel",
+    "tip": "main",
+    "gen_muzical": "manele",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 10000,
+      "deezer_fani": 100000,
+      "youtube_abonati": 1300000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 80,
+    "varsta_medie_public": 26,
+    "scor_extern": 40.4,
+    "artist_popularitate": 80
+  },
+  {
+    "artist_id": "art_022",
+    "nume": "RAVA",
+    "tip": "main",
+    "gen_muzical": "trap",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 15000,
+      "deezer_fani": 60000,
+      "youtube_abonati": 400000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 70,
+    "varsta_medie_public": 20,
+    "scor_extern": 34.3,
+    "artist_popularitate": 70
+  },
+  {
+    "artist_id": "art_023",
+    "nume": "Erika Isac",
+    "tip": "main",
+    "gen_muzical": "pop",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 20000,
+      "deezer_fani": 80000,
+      "youtube_abonati": 600000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 72,
+    "varsta_medie_public": 21,
+    "scor_extern": 41.4,
+    "artist_popularitate": 72
+  },
+  {
+    "artist_id": "art_024",
+    "nume": "Iorga",
+    "tip": "support",
+    "gen_muzical": "trap",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 10000,
+      "deezer_fani": 50000,
+      "youtube_abonati": 250000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 62,
+    "varsta_medie_public": 20,
+    "scor_extern": 27.3,
+    "artist_popularitate": 62
+  },
+  {
+    "artist_id": "art_025",
+    "nume": "Vanilla",
+    "tip": "support",
+    "gen_muzical": "pop",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 8000,
+      "deezer_fani": 40000,
+      "youtube_abonati": 300000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 60,
+    "varsta_medie_public": 20,
+    "scor_extern": 25.3,
+    "artist_popularitate": 60
+  },
+  {
+    "artist_id": "art_026",
+    "nume": "Alin Junior",
+    "tip": "support",
+    "gen_muzical": "manele",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 5000,
+      "deezer_fani": 30000,
+      "youtube_abonati": 300000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 60,
+    "varsta_medie_public": 24,
+    "scor_extern": 22.2,
+    "artist_popularitate": 60
+  },
+  {
+    "artist_id": "art_027",
+    "nume": "Madatorricelli",
+    "tip": "support",
+    "gen_muzical": "trap",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 12000,
+      "deezer_fani": 50000,
+      "youtube_abonati": 350000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 58,
+    "varsta_medie_public": 20,
+    "scor_extern": 31.3,
+    "artist_popularitate": 58
+  },
+  {
+    "artist_id": "art_028",
+    "nume": "Lazy Ed",
+    "tip": "support",
+    "gen_muzical": "trap",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 8000,
+      "deezer_fani": 30000,
+      "youtube_abonati": 200000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 55,
+    "varsta_medie_public": 20,
+    "scor_extern": 21.2,
+    "artist_popularitate": 55
+  },
+  {
+    "artist_id": "art_029",
+    "nume": "AdelinMM",
+    "tip": "local",
+    "gen_muzical": "manele",
+    "tara": "RO",
+    "fictiv": false,
+    "surse": {
+      "lastfm_ascultatori": 2000,
+      "deezer_fani": 10000,
+      "youtube_abonati": 80000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 45,
+    "varsta_medie_public": 21,
+    "scor_extern": 15.2,
+    "artist_popularitate": 45
+  },
+  {
+    "artist_id": "art_030",
+    "nume": "Sunset Collective",
+    "tip": "local",
+    "gen_muzical": "indie",
+    "tara": "RO",
+    "fictiv": true,
+    "surse": {
+      "lastfm_ascultatori": 500,
+      "deezer_fani": 2000,
+      "youtube_abonati": 5000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 25,
+    "varsta_medie_public": 26,
+    "scor_extern": 12.1,
+    "artist_popularitate": 25
+  },
+  {
+    "artist_id": "art_031",
+    "nume": "Marea Neagra Band",
+    "tip": "local",
+    "gen_muzical": "rock",
+    "tara": "RO",
+    "fictiv": true,
+    "surse": {
+      "lastfm_ascultatori": 400,
+      "deezer_fani": 1500,
+      "youtube_abonati": 4000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 22,
+    "varsta_medie_public": 30,
+    "scor_extern": 9.1,
+    "artist_popularitate": 22
+  },
+  {
+    "artist_id": "art_032",
+    "nume": "DJ Costinesti",
+    "tip": "local",
+    "gen_muzical": "electronic",
+    "tara": "RO",
+    "fictiv": true,
+    "surse": {
+      "lastfm_ascultatori": 300,
+      "deezer_fani": 1000,
+      "youtube_abonati": 3000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 20,
+    "varsta_medie_public": 23,
+    "scor_extern": 6.1,
+    "artist_popularitate": 20
+  },
+  {
+    "artist_id": "art_033",
+    "nume": "Duo Faleza",
+    "tip": "local",
+    "gen_muzical": "pop",
+    "tara": "RO",
+    "fictiv": true,
+    "surse": {
+      "lastfm_ascultatori": 200,
+      "deezer_fani": 800,
+      "youtube_abonati": 2000,
+      "data_colectare": null,
+      "valori_estimate": true
+    },
+    "corectie_manuala": 18,
+    "varsta_medie_public": 28,
+    "scor_extern": 3.0,
+    "artist_popularitate": 18
+  }
+]

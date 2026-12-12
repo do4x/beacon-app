@@ -79,6 +79,15 @@ unavailable, deterministic templates produce the same structure.
 Zone pressure (heat map) = `1 − exp(−w/12)`, where `w` sums intent weights (crowd/safety/medical 3, water/queue 1.5,
 toilet 1 …) × (1 + 0.5·urgency) over the window, plus 2.5 × severity per open incident (`packages/shared/pressure.ts`).
 
+### Crowd watch (`apps/server/src/signals/crowd.ts`, every `SIGNAL_INTERVAL_SEC`)
+Asks the prediction server (`FORECAST_URL`, `beacon-model/predictie/server.py`) for now, +10, +20 and +30 min, on the app's clock.
+A place = 5 m cells at or above `prag_alerta_pers_m2` (5), at least 100 m².
+- **Now, from a camera reading** → `insertIncident` (crowd, severity 3, `ai_alert`) → auto-assigned. One per place (60 m), not
+  again for 10 min after it is resolved. If there is no fresh reading, "now" is a forecast too and sends nobody.
+- **Forecast** → alert `crowd_forecast`, one per zone, closed by itself when no longer predicted. `POST /api/alerts/:id/dispatch`
+  ("Trimite echipa") turns it into an incident for 3 people; pressing twice sends one team.
+- `GET /api/cameras/forecast?plus=|ts=` and `/forecast/status` feed the heatmap's time control (503 when the server is off).
+
 ### Model settings
 - Chat: `claude-sonnet-5-5`, manual streaming tool loop (`apps/server/src/agent/chat.ts`), `effort: "low"`, server-side
   refusal fallback (`fallbacks: "default"`), prompt caching, per-session history in server memory. Tool inputs are zod-validated.

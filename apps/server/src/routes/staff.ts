@@ -6,6 +6,7 @@ import { INCIDENT_TYPES, type Alert, type FanMessage, type Incident } from "../.
 import { db } from "../db.ts";
 import { insertIncident, memory } from "../store.ts";
 import { alertsMemory } from "../signals/engine.ts";
+import { dispatchForecastAlert } from "../signals/crowd.ts";
 import { now } from "../clock.ts";
 import { resolveTaskByIncident } from "../staff/dispatch.ts";
 
@@ -82,6 +83,13 @@ staffRouter.patch("/alerts/:id", async (req, res) => {
   if (!a) return void res.status(404).json({ error: "not found" });
   Object.assign(a, update);
   res.json(a);
+});
+
+// "Trimite echipa" on a crowd forecast: the alert becomes an auto-assigned incident.
+staffRouter.post("/alerts/:id/dispatch", async (req, res) => {
+  const inc = await dispatchForecastAlert(req.params.id);
+  if (!inc) return void res.status(409).json({ error: "Alerta nu mai e activă sau echipa a fost deja trimisă." });
+  res.json(inc);
 });
 
 export type StaffState = { incidents: Incident[]; alerts: Alert[]; fan_messages: FanMessage[]; now: string; source: string };

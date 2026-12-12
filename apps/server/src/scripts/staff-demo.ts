@@ -3,6 +3,8 @@
 // Run: npm run staff:demo -w apps/server   (add --quiet to skip the full task JSON)
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import express from "express";
 
 // Force the in-memory path before anything reads the env (.env never overrides variables already set).
@@ -12,7 +14,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "";
 process.env.STAFF_SNAPSHOT = "0";
 process.env.STAFF_BATCH_MS ??= "50";
 
-const { hasSupabase } = await import("../env.ts");
+const { env, hasSupabase } = await import("../env.ts");
 const { setDemoClock, now } = await import("../clock.ts");
 const { reloadCache } = await import("../data.ts");
 const { insertIncident, memory } = await import("../store.ts");
@@ -22,7 +24,7 @@ const dispatch = await import("../staff/dispatch.ts");
 const zones = await import("../staff/zones.ts");
 
 assert.equal(hasSupabase, false, "the demo must run without Supabase");
-setDemoClock("2026-07-18T22:30:00+03:00");
+setDemoClock("2026-08-15T22:30:00+03:00");
 await reloadCache();
 
 const quiet = process.argv.includes("--quiet");
@@ -255,6 +257,53 @@ const incJ = await insertIncident({ type: "security", description: "Gard căzut"
 await new Promise((r) => setTimeout(r, 400));
 assert.equal(workers((await ok("GET", "/tasks")).find((t: Json) => t.incident_id === incJ.id)).length, 2, "staff_required works on incidents too");
 
+
+// ---------- k) crowd watch ----------
+title("k) Aglomerație: măsurată de camere -> incident asignat automat; prezisă -> alertă cu 'Trimite echipa'");
+await ok("POST", "/reset");
+const { runCrowdWatch, dispatchForecastAlert } = await import("../signals/crowd.ts");
+const { alertsMemory } = await import("../signals/engine.ts");
+// Stand-in for the Python prediction server: people per m² on two 3 × 3 cell blocks, per horizon.
+const snapFile = JSON.parse(readFileSync(new URL("../../../../data/cameras/snapshot.json", import.meta.url), "utf8"));
+const ids = Object.keys(snapFile.densitate_celule_m2);
+const block = (id: string) => { const [r, c] = id.slice(1).split("c").map(Number); return [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => `r${r + i}c${c + j}`)); };
+const solid = ids.filter((id) => block(id).every((b) => b in snapFile.densitate_celule_m2));
+const A = block(solid[0]), B = block(solid[solid.length - 1]);
+let scene: Record<string, { a: number; b: number; sursa: string }> = {};
+const fake = createServer((req, res) => {
+  const s = scene[new URL(req.url!, "http://x").searchParams.get("plus")!];
+  res.end(JSON.stringify({ ...snapFile, camere: [], predictie: { sursa: s.sursa }, densitate_celule_m2: Object.fromEntries(ids.map((id) => [id, A.includes(id) ? s.a : B.includes(id) ? s.b : 1])) }));
+});
+await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
+env.forecastUrl = `http://127.0.0.1:${(fake.address() as { port: number }).port}`;
+const crowd = () => memory.incidents.filter((i) => i.type === "crowd" && i.source === "ai_alert");
+const openAlerts = () => alertsMemory.filter((a) => a.kind === "crowd_forecast" && a.status !== "resolved");
+const all = (a: number, b: number, sursa = "live") => ({ a, b, sursa });
+
+scene = { 0: all(6, 2, "plan"), 10: all(2, 2), 20: all(2, 2), 30: all(2, 2) };
+await runCrowdWatch();
+assert.equal(crowd().length, 0, "without a camera reading nobody is sent automatically");
+scene = { 0: all(6, 2), 10: all(6, 3), 20: all(6, 5.5), 30: all(6, 6) };
+await runCrowdWatch();
+await runCrowdWatch();
+await new Promise((r) => setTimeout(r, 400));
+assert.equal(crowd().length, 1, "one incident per place, not one per run");
+const crowdTask = (await ok("GET", "/tasks")).find((t: Json) => t.incident_id === crowd()[0].id);
+show("sarcină din camere", crowdTask);
+assert.equal(crowdTask.type, "aglomeratie");
+assert.equal(workers(crowdTask).filter((w: Json) => w.department === "securitate").length, 3);
+assert.equal(openAlerts().length, 1, "the predicted place is only an alert");
+assert.match(openAlerts()[0].message, /~20 min/);
+const alertId = openAlerts()[0].id;
+const sent = await Promise.all([dispatchForecastAlert(alertId), dispatchForecastAlert(alertId)]);
+assert.equal(sent.filter(Boolean).length, 1, "pressing twice sends one team");
+await new Promise((r) => setTimeout(r, 400));
+assert.equal(workers((await ok("GET", "/tasks")).find((t: Json) => t.incident_id === sent.find(Boolean)!.id)).length, 3);
+scene[0] = all(6, 6);
+await runCrowdWatch();
+assert.equal(crowd().length, 2, "the forecast came true, but a team is already there");
+assert.equal(openAlerts().length, 0);
+fake.close();
 
 server.close();
 console.log("\n✅ staff demo: all scenarios passed");
