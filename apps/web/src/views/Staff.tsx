@@ -130,6 +130,7 @@ export function Staff() {
           </div>
         </dl>
         <div className="ml-auto flex items-center gap-3">
+          <a href="/" className="card hidden h-10 items-center !rounded-full px-4 text-[13.5px] font-semibold sm:flex">Ecranele echipei</a>
           <div className="text-right">
             <p className="t-metric">{clock ? clock.toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" }) : "--:--"}</p>
             <p className={`t-foot flex items-center justify-end gap-1.5 ${ops.mode === "offline" ? "text-critical-text" : "text-fg3"}`} title={ops.mode === "realtime" ? "Date în timp real" : "Date actualizate la câteva secunde"}>

@@ -365,14 +365,14 @@
         <h3 class="sh-sec">Demo</h3>
         <${List}>
           <${Row} icon="bell" neutral title="Trimite-mi o sarcină nouă" sub="Banner, vibrație și tabul Sarcină" chevron=${false} onClick=${sendMeTask} />
-          <${Row} icon="refresh" neutral title="Resetează demo" sub="Totul revine la începutul scenariului" chevron=${false} onClick=${reset} />
+          ${B.live ? null : html`<${Row} icon="refresh" neutral title="Resetează demo" sub="Totul revine la începutul scenariului" chevron=${false} onClick=${reset} />`}
         </${List}>
 
         <h3 class="sh-sec">Server</h3>
         <${List}>
           <div class="row static sh-server">
             <span class="row-ic neutral"><${Icon} name="server" size=${20} /></span>
-            <span class="grow t-callout">Date simulate · capturate local</span>
+            <span class="grow t-callout">${!B.live ? 'Date simulate · capturate local' : B.getState().online === false ? 'Serverul nu răspunde' : 'Date simulate · în timp real'}</span>
             <span class="sh-dot" aria-hidden="true"></span>
           </div>
         </${List}>

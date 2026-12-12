@@ -1,0 +1,9 @@
+/* The page around the four phones (everything inside a phone comes from design/beacon-redesign/css). */
+.wall { height: 100%; display: flex; flex-direction: column; }
+.wall-bar { flex: none; display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 24px; }
+.wall-bar h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
+.wall-bar p { margin: 0; font-size: 14px; color: var(--page-ink-2); }
+.wall-link { margin-left: auto; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 999px; background: var(--page-card); box-shadow: 0 0 0 1px var(--page-line); color: var(--page-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+.wall-phones { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.device.pulse { animation: phone-pulse 1.1s ease-out; }
+@keyframes phone-pulse { 0%, 45% { box-shadow: 0 0 0 5px #0A84FF, 0 18px 36px -18px rgba(0,0,0,.35); } 100% { box-shadow: 0 0 0 1.5px #2A2B31, 0 18px 36px -18px rgba(0,0,0,.35); } }

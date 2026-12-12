@@ -31,8 +31,9 @@
   ];
 
   // Floating glass bar with a lens that springs to the active tab.
-  function TabBar() {
-    const s = B.useStore((x) => ({ tab: x.tab, tasks: x.tab === 'task' ? 0 : B.sel.myTasks(x).length, unread: B.sel.unread(x) }));
+  // `only`: the one screen this phone shows (the dashboard's four phones); else the active tab.
+  function TabBar({ only }) {
+    const s = B.useStore((x) => ({ tab: only ?? x.tab, tasks: (only ?? x.tab) === 'task' ? 0 : B.sel.myTasks(x).length, unread: B.sel.unread(x) }));
     const i = Math.max(0, TABS.findIndex((t) => t.key === s.tab));
     const badges = { task: s.tasks, chat: s.unread };
     return html`<nav class="tabbar" role="tablist" aria-label="Secțiuni">
@@ -97,6 +98,12 @@
     return html`${Object.entries(SH).map(([name, C]) => html`<${C} key=${name} open=${sheet?.name === name} onClose=${A.closeSheet} ...${(sheet?.name === name && sheet.props) || {}} />`)}`;
   }
 
+  // Four phones: a sheet opens in the phone it was asked from.
+  function OnlySheets({ tab }) {
+    const here = B.useStore((x) => (x.sheetTab ?? 'task') === tab);
+    return here ? html`<${SheetHost} />` : null;
+  }
+
   // Stubs until a screen file registers itself (each lives in js/screens/*.js).
   const stub = (title, icon) => () => html`<${Screen} title=${title} kicker=${html`<${B.Kicker} />`}><${Empty} icon=${icon} title="În lucru" detail="Ecranul acesta vine în pasul următor." /></${Screen}>`;
   S.map ??= stub('Hartă', 'map');
@@ -130,8 +137,8 @@
     </div>`;
   }
 
-  function App({ framed }) {
-    const s = B.useStore((x) => ({ tab: x.tab, openChannel: x.openChannel }));
+  function App({ framed, only }) {
+    const s = B.useStore((x) => ({ tab: only ?? x.tab, openChannel: x.openChannel }));
     const compare = B.useStore((x) => !!x.compare);
     const scheme = B.useScheme();
     const [visited, setVisited] = useState(() => new Set([s.tab]));
@@ -140,16 +147,16 @@
     // #sarcina, #harta, #chat, #asistent
     useEffect(() => {
       const t = TABS.find((x) => x.key === s.tab);
-      if (t && location.hash !== `#${t.hash}`) try { history.replaceState(null, '', `#${t.hash}`); } catch (e) { /* sandboxed */ }
+      if (!B.live && t && location.hash !== `#${t.hash}`) try { history.replaceState(null, '', `#${t.hash}`); } catch (e) { /* sandboxed */ }
     }, [s.tab]);
 
     useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', scheme === 'dark' ? '#0A0B0F' : '#F3F3F5'); }, [scheme]);
 
     return html`<div class=${`app theme-${scheme}`} data-tab=${s.tab}>
       ${TABS.map((t) => (visited.has(t.key) ? html`<section key=${t.key} class="screen" hidden=${t.key !== s.tab} aria-hidden=${t.key !== s.tab ? 'true' : undefined}>${html`<${S[t.key]} />`}</section>` : null))}
-      ${s.tab === 'chat' && s.openChannel ? null : html`<div class="edge-fade" aria-hidden="true"></div><${TabBar} />`}
-      <${SheetHost} />
-      <${Toast} />
+      ${s.tab === 'chat' && s.openChannel ? null : html`<div class="edge-fade" aria-hidden="true"></div><${TabBar} only=${only} />`}
+      ${only ? html`<${OnlySheets} tab=${only} />` : html`<${SheetHost} />`}
+      ${!only || only === 'task' ? html`<${Toast} />` : null}
       ${framed ? html`<${BeforeShot} />` : null}
       ${framed && !compare ? html`<div class="home-ind" style=${{ color: scheme === 'dark' ? '#FFF' : '#000' }}></div>` : null}
     </div>`;
@@ -218,13 +225,37 @@
     </aside>`;
   }
 
+  // ------------------------------------------------------------------ the dashboard (B.live): the four screens side by side
+  function Wall({ scale }) {
+    const scheme = B.useScheme();
+    const s = B.useStore((x) => ({ pulse: x.pulse, online: x.online }));
+    return html`<div class="wall">
+      <header class="wall-bar">
+        <h1>Beacon</h1>
+        <p>${s.online === false ? 'Conexiune întreruptă. Încercăm să ne reconectăm.' : 'Date simulate · în timp real'}</p>
+        <a class="wall-link" href="/operatiuni">Alerte, camere și semnale</a>
+      </header>
+      <div class="wall-phones" style=${{ gap: `${24 * scale}px` }}>
+        ${TABS.map((t) => {
+          const use = () => B.getState().tab !== t.key && B.setState({ tab: t.key });
+          return html`<div key=${t.key} class="device-wrap" style=${{ width: 414 * scale, height: 868 * scale }} onPointerDownCapture=${use} onFocusCapture=${use}>
+            <div class=${`device theme-${scheme}${s.pulse?.tab === t.key ? ' pulse' : ''}`} key=${t.key} style=${{ transform: `scale(${scale})` }}>
+              <${App} framed=${true} only=${t.key} />
+            </div>
+          </div>`;
+        })}
+      </div>
+    </div>`;
+  }
+
   // ------------------------------------------------------------------ stage: frame + scale, or the bare page
   function Stage() {
     const measure = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
       const framed = w >= 560 && h >= 600;
-      const panel = framed && w >= 980;
+      if (B.live && w >= 1000 && h >= 500) return { wall: true, scale: Math.min(1, (h - 84) / 868, (w - 48) / (4 * 414 + 3 * 24)) };
+      const panel = framed && !B.live && w >= 980;
       const scale = framed ? Math.min(1, (h - 40) / 868, (w - 48 - (panel ? 356 : 0)) / 414) : 1;
       return { framed, panel, scale };
     };
@@ -236,6 +267,7 @@
     }, []);
     const scheme = B.useScheme();
     const compare = B.useStore((x) => !!x.compare);
+    if (m.wall) return html`<${Wall} scale=${m.scale} />`;
     if (!m.framed) return html`<div class="stage bare"><${App} framed=${false} /></div>`;
     return html`<div class="stage">
       ${m.panel ? html`<${Panel} />` : null}
@@ -252,5 +284,11 @@
   if (fromHash()) B.setState({ tab: fromHash().key });
   window.addEventListener('hashchange', () => { const t = fromHash(); if (t && t.key !== B.getState().tab) B.setState({ tab: t.key, openChannel: null }); });
 
-  render(html`<${Stage} />`, document.getElementById('root'));
+  const start = () => {
+    const root = document.getElementById('root');
+    root.textContent = ''; // the loading line
+    render(html`<${Stage} />`, root);
+  };
+  if (B.ready) B.ready.then(start);
+  else start();
 })();

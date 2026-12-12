@@ -20,7 +20,8 @@ Hackathon demo, 24h. Prefer fewer, working features. Keep the app runnable after
 - Coordinates are **image pixels** `{x, y}` on `apps/web/public/map/nibiru-map-2026.webp` (official map 2026, 3840×2016), origin top-left. Convert to Leaflet with `toLatLng` (`[-y, x]`). Zones are `[[x,y],...]`.
 - Secrets: `ANTHROPIC_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are server-only. The browser only gets `NEXT_PUBLIC_*` vars (anon key, read-only via RLS). All writes go through the server API.
 - Times are `timestamptz`; display in `Europe/Bucharest`. "Now" for schedule logic comes from `apps/server/src/clock.ts` (demo clock, overridable).
-- The staff dashboard is the home page `/` (`views/Staff.tsx`); `/staff` only redirects. Its design follows the Beacon redesign prototype (`design/beacon-redesign/DESIGN.md`), sized for a laptop: use the tokens and `k-…` signal colours in `globals.css` (light + dark), `components/ui.tsx`, `CaseCard.tsx` and `Icon.tsx`; sentence case, one ink (black / white) button per card, no emoji icons.
+- Home page `/` = the four Beacon phone screens side by side on live data: `apps/web/public/beacon/` (`live.js` = server data and actions) running the prototype's own code. **Change those screens in `design/beacon-redesign/`**; `next.config.ts` copies it to `public/beacon/lib/` (git-ignored) when Next starts.
+- The operations dashboard (alerts, incidents, cameras, signals, 3D) is `/operatiuni` (`views/Staff.tsx`); `/staff` and `/?tab=…` redirect there. It follows `design/beacon-redesign/DESIGN.md`, sized for a laptop: use the tokens and `k-…` signal colours in `globals.css` (light + dark), `components/ui.tsx`, `CaseCard.tsx` and `Icon.tsx`; sentence case, one ink (black / white) button per card, no emoji icons.
 - UI copy is Romanian first, English via the toggle (`apps/web/src/lib/i18n.ts`).
 - Mock data must be labelled as mock (`data/kb/*.md` headers, `simulated` flag in DB rows).
 
