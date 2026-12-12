@@ -104,6 +104,9 @@
   B.dist = (m) => (m == null ? ['–', ''] : m >= 1000 ? [B.num(m / 1000, 1), 'km'] : [String(Math.round(m)), 'm']);
   B.walkMin = (m) => (m == null ? null : Math.max(1, Math.ceil(m / B.WALK_M_PER_MIN)));
 
+  // Server text carries emoji markers ("✅ … asignat automat", "🏁 Rezolvat de …"): drop them, the UI has its own icons.
+  B.noEmoji = (t = '') => String(t ?? '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s{2,}/g, ' ').trim();
+
   // Romanian plural with "de": 1-19 take none ("12 oameni"), the rest do ("51 de oameni").
   // Romanian plural with "de" from 20 up (and for 100, 200…): 1 om, 5 oameni, 0 oameni, 51 de oameni.
   B.deN = (n, one, many) => (n === 1 ? `1 ${one}` : n !== 0 && (n % 100 === 0 || n % 100 >= 20) ? `${n} de ${many}` : `${n} ${many}`);

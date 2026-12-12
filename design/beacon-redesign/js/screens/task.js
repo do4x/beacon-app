@@ -180,7 +180,7 @@
         ${shown.map((e, i) => html`<div key=${`${e.at}${i}`} class=${B.cx('tl', i === 0 && 'first')}>
           <span class="tl-time tnum">${B.clockTime(e.at)}</span>
           <span class="tl-rail"><span class="tl-dot"></span></span>
-          <span class="tl-text">${e.text}</span>
+          <span class="tl-text">${B.noEmoji(e.text)}</span>
         </div>`)}
       </div>
     </${Section}>`;
