@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <title>NIBIRU: harta 2D tip satelit</title>
+  <style>
+    html, body { margin: 0; background: #10131c; font: 12px/1.4 system-ui, sans-serif; color: #fff; }
+    canvas { display: block; max-width: 100vw; height: auto; }
+    #hud { position: fixed; left: 8px; bottom: 8px; background: rgba(0, 0, 0, .6); padding: 5px 9px; border-radius: 6px; white-space: pre-wrap; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="hud">se randează…</div>
+  <script type="module" src="/scripts/map3d/preview/render2d.ts"></script>
+</body>
+</html>

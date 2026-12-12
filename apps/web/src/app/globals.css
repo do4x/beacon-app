@@ -97,6 +97,7 @@ option, optgroup { background: var(--c-surface); color: var(--c-fg); }
 * { scrollbar-width: thin; scrollbar-color: var(--c-line2) transparent; }
 
 .leaflet-container { background: var(--c-map); font-family: inherit; }
+.map-dim { filter: brightness(0.55) saturate(0.85); }
 .leaflet-div-icon { background: transparent; border: none; }
 .leaflet-tooltip {
   background: var(--c-surface); color: var(--c-fg); border: 1px solid var(--c-line); border-radius: 12px;

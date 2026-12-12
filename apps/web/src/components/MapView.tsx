@@ -1,7 +1,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import L from "leaflet";
 import { ImageOverlay, MapContainer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
-import { IMAGE_BOUNDS, MAP_IMAGE, fromLatLng, toLatLng } from "../lib/map.ts";
+import { IMAGE_BOUNDS, MAP_IMAGE, MAP_SATELLITE, SATELLITE_BOUNDS, fromLatLng, inFrame, toLatLng, useMapStyle, type MapStyle } from "../lib/map.ts";
+import { useLang } from "../lib/i18n.ts";
+import { IconButton } from "./ui.tsx";
 
 interface Props {
   children?: ReactNode;
@@ -14,19 +16,24 @@ interface Props {
   focusMaxZoom?: number;
   interactive?: boolean;
   zoomControl?: boolean;
-  /** Dark = the night version of the map (same pixels, from crowd-ops-mobile/assets/map). */
+  /** Dark = the night version of the illustration (same pixels, from crowd-ops-mobile/assets/map) or a dimmed satellite view. */
   scheme?: "light" | "dark";
   /** First view, and where the map returns without a focus. Defaults to the whole image. */
   home?: L.LatLngBoundsExpression;
 }
 
-/** Official 2D map in Leaflet CRS.Simple. Coordinates are image pixels (see lib/map.ts). */
+/**
+ * 2D map in Leaflet CRS.Simple. Coordinates are image pixels (see lib/map.ts). The picture is the satellite view
+ * rendered from the 3D scene (default, reaches further north and west) or the official illustration; the choice is
+ * shared by all maps and remembered. Both use the same pixel grid, so pins, zones and the heatmap stay in place.
+ */
 export function MapView({ children, className, onMapClick, focus, focusMaxZoom = 0.5, interactive = true, zoomControl = true, scheme = "light", home = IMAGE_BOUNDS }: Props) {
+  const [style] = useMapStyle();
   return (
+    <div className={`relative ${className ?? "h-full w-full"}`}>
     <MapContainer
       crs={L.CRS.Simple}
       bounds={home}
-      maxBounds={L.latLngBounds(IMAGE_BOUNDS as L.LatLngBoundsLiteral).pad(0.15)}
       minZoom={-3}
       maxZoom={2}
       zoomSnap={0.25}
@@ -38,15 +45,44 @@ export function MapView({ children, className, onMapClick, focus, focusMaxZoom =
       doubleClickZoom={interactive}
       touchZoom={interactive}
       keyboard={interactive}
-      className={className ?? "h-full w-full"}
+      className="h-full w-full"
     >
-      <ImageOverlay url={scheme === "dark" ? MAP_IMAGE.url.replace(".webp", "-night.webp") : MAP_IMAGE.url} bounds={IMAGE_BOUNDS} />
+      {style === "satelit"
+        ? <ImageOverlay key={`satelit-${scheme}`} url={MAP_SATELLITE.url} bounds={SATELLITE_BOUNDS} className={scheme === "dark" ? "map-dim" : ""} />
+        : <ImageOverlay key="ilustratie" url={scheme === "dark" ? MAP_IMAGE.url.replace(".webp", "-night.webp") : MAP_IMAGE.url} bounds={IMAGE_BOUNDS} />}
+      <StyleFrame style={style} />
       <FitView focus={focus} maxZoom={focusMaxZoom} home={home} />
       {zoomControl && interactive && <ZoomControl position="bottomright" />}
       <AutoResize />
       {onMapClick && <ClickHandler onMapClick={onMapClick} />}
       {children}
     </MapContainer>
+      {/* Beside the map, not inside it: its clicks must not open a new incident. */}
+      {interactive && <StyleSwitch raised={zoomControl} />}
+    </div>
+  );
+}
+
+/** How far the view may pan (MapContainer reads maxBounds only once) and the colour behind the picture. */
+function StyleFrame({ style }: { style: MapStyle }) {
+  const map = useMap();
+  useEffect(() => {
+    const sat = style === "satelit";
+    map.setMaxBounds(L.latLngBounds((sat ? SATELLITE_BOUNDS : IMAGE_BOUNDS) as L.LatLngBoundsLiteral).pad(sat ? 0.02 : 0.15));
+    map.getContainer().style.background = sat ? "#1d1c12" : ""; // the illustration keeps the colour from globals.css
+  }, [map, style]);
+  return null;
+}
+
+/** Satellite <-> illustration, above the zoom buttons. */
+function StyleSwitch({ raised }: { raised: boolean }) {
+  const [style, setStyle] = useMapStyle();
+  const { t } = useLang();
+  const next: MapStyle = style === "satelit" ? "ilustratie" : "satelit";
+  return (
+    <div className={`absolute right-3.5 z-[1000] ${raised ? "bottom-24" : "bottom-4"}`}>
+      <IconButton name="map" label={`${t.explore.mapStyle}: ${next === "satelit" ? t.explore.mapSatellite : t.explore.mapIllustration}`} onClick={() => setStyle(next)} />
+    </div>
   );
 }
 
@@ -63,7 +99,7 @@ function AutoResize() {
 }
 
 function ClickHandler({ onMapClick }: { onMapClick: (p: { x: number; y: number }) => void }) {
-  useMapEvents({ click: (e) => onMapClick(fromLatLng(e.latlng)) });
+  useMapEvents({ click: (e) => { const p = fromLatLng(e.latlng); if (inFrame(p.x, p.y)) onMapClick(p); } });
   return null;
 }
 

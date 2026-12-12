@@ -17,7 +17,7 @@ export interface Cameras3DState {
   lost: MultiPoly;
   /** Crowd heatmap image lying on the ground, or null. */
   heat: HeatRaster | null;
-  show: { fov: boolean; frustums: boolean; blind: boolean; buildings: boolean };
+  show: { cams: boolean; fov: boolean; frustums: boolean; blind: boolean; buildings: boolean };
 }
 export interface Cameras3D {
   update(s: Cameras3DState): void;
@@ -175,7 +175,7 @@ export function buildCameras3D(ctx: Overlay3D, plan: Plan, onPick: (id: string |
     const r = ctx.dom.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, ctx.camera);
-    const hit = ray.intersectObjects(items.map((i) => i.pin), false)[0];
+    const hit = ray.intersectObjects(items.filter((i) => i.pin.visible).map((i) => i.pin), false)[0];
     onPick((hit?.object.userData.id as string | undefined) ?? null);
   };
   ctx.dom.addEventListener("pointerdown", onDown);
@@ -184,12 +184,14 @@ export function buildCameras3D(ctx: Overlay3D, plan: Plan, onPick: (id: string |
   return {
     focus,
     update(s) {
+      ctx.tintMap(s.show.cams ? "#857f9c" : null); // the dark ground is for reading camera fields
       buildings.visible = s.show.buildings;
       blind.visible = s.show.blind;
       for (const it of items) {
         const off = s.down.has(it.c.id), sel = s.selected === it.c.id;
         it.pin.material = sel ? sSel : off ? sDown : sOn;
         it.pin.scale.setScalar(sel ? 0.03 : 0.016);
+        it.pin.visible = it.body.visible = s.show.cams || sel;
         it.pin.renderOrder = sel ? 30 : off ? 25 : 20;
         it.body.material = off ? hDown : hOn;
         it.lines.visible = sel || (s.show.frustums && !off);

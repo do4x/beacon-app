@@ -1,0 +1,376 @@
+{
+ "nota": "Documentație: obiecte mari din fotografii care nu sunt în lista oficială de structuri. Pozițiile sunt estimate din pozele camerelor (photo-poses.json), în metri oficiali [est, nord]; model_extra = obiectul din apps/web/src/map3d/landmarks care îl modelează deja.",
+ "obiecte": [
+  {
+   "nume": "Astronaut gonflabil cu sfera roz «NIBIRU»",
+   "pozitie_m": [
+    -159.5,
+    188.8
+   ],
+   "marime_m": [
+    5,
+    5
+   ],
+   "inaltime_m": 10.5,
+   "fotografii": [
+    "Imagine intrare nibiru astronaut.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "x-astronaut",
+   "nota": "La circa 13 m în afara capătului sud-vestic al Porții Acces 1, în fața feței exterioare; ±5 m."
+  },
+  {
+   "nume": "Garduri de dirijare lângă astronaut (Poarta 1)",
+   "pozitie_m": [
+    -161.0,
+    196.0
+   ],
+   "marime_m": [
+    12,
+    1
+   ],
+   "inaltime_m": 1.1,
+   "fotografii": [
+    "Imagine intrare nibiru astronaut.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": null,
+   "nota": "Garduri metalice mobile între astronaut și poartă; ±5 m."
+  },
+  {
+   "nume": "Autocar roșu Coca-Cola folosit ca bar, cu terasă",
+   "pozitie_m": [
+    -138.2,
+    66.2
+   ],
+   "marime_m": [
+    12,
+    3
+   ],
+   "inaltime_m": 4.0,
+   "fotografii": [
+    "Imagine roata.webp",
+    "Imagine cu vedere la tiroliana lidl.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "nib-149 (model pe amprenta BAR 07)",
+   "nota": "Stă pe amprenta oficială BAR 07; e decor mare care blochează vederea, de aceea e listat aici."
+  },
+  {
+   "nume": "Sferă roșie din zăbrele BT pe platformă roșie",
+   "pozitie_m": [
+    -196.5,
+    84.7
+   ],
+   "marime_m": [
+    11.5,
+    11.5
+   ],
+   "inaltime_m": 17.0,
+   "fotografii": [
+    "Imagine roata + emag.webp",
+    "Imagine cu vedere la tiroliana lidl.webp"
+   ],
+   "incredere": "mare",
+   "model_extra": "x-sfera-bt",
+   "nota": "Punct din codul hărții oficiale, dar nu e în lista de clădiri."
+  },
+  {
+   "nume": "Macara telescopică cu masă suspendată («dinner in the sky»)",
+   "pozitie_m": [
+    -205.0,
+    70.0
+   ],
+   "marime_m": [
+    3,
+    3
+   ],
+   "inaltime_m": 33.0,
+   "fotografii": [
+    "Imagine cu vedere la tiroliana lidl.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": "x-macara",
+   "nota": "Pe linia de privire a fotografiei, la vest de standul BT; baza e ascunsă, deci distanța e nesigură (±15 m)."
+  },
+  {
+   "nume": "Sfera NIBIRU din bare, pe bazin rotund cu fântână",
+   "pozitie_m": [
+    75.6,
+    -224.0
+   ],
+   "marime_m": [
+    8.8,
+    8.8
+   ],
+   "inaltime_m": 9.3,
+   "fotografii": [
+    "Imagine intrare nibiru.webp"
+   ],
+   "incredere": "mare",
+   "model_extra": "x-sfera-nibiru",
+   "nota": "Punct din codul hărții oficiale; bazin roșu de ≈13 m cu balustradă."
+  },
+  {
+   "nume": "Culoar de coadă cu garduri și stâlpi cu bannere (Poarta 2)",
+   "pozitie_m": [
+    84.0,
+    -235.0
+   ],
+   "marime_m": [
+    8,
+    30
+   ],
+   "inaltime_m": 4.2,
+   "fotografii": [
+    "Imagine intrare nibiru.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "x-garduri-poarta-2",
+   "nota": "Garduri de 1.1 m de la ≈(84, −250) spre poartă și pe lângă bazinul sferei; stâlpi cu steaguri cu astronaut."
+  },
+  {
+   "nume": "Chioșc negru «HELP DESK» la Poarta 2",
+   "pozitie_m": [
+    55.0,
+    -215.0
+   ],
+   "marime_m": [
+    4,
+    3
+   ],
+   "inaltime_m": 3.0,
+   "fotografii": [
+    "Imagine intrare nibiru.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": null,
+   "nota": "La stânga culoarului de intrare, văzut din dronă."
+  },
+  {
+   "nume": "Parasolare «floare» (coloană albă, patru pânze bej)",
+   "pozitie_m": [
+    120.0,
+    -125.0
+   ],
+   "marime_m": [
+    12,
+    12
+   ],
+   "inaltime_m": 10.4,
+   "fotografii": [
+    "Imagine promenada in care se vede si iesirea.webp",
+    "Captură de ecran 2026-12-12 172131.png",
+    "Imagine Drona unde se vede si Shaormeria baneasa.jpeg",
+    "Imagine promenda din drona.jpeg"
+   ],
+   "incredere": "medie",
+   "model_extra": "x-flori-parasolar",
+   "nota": "Poziția dată e a celui de pe promenada de sud-est (din «iesirea» ≈(115, −127) și din captura de ecran ≈(134, −123)); modelul îl are acum la (117, −130), pe pavaj, la 4,8 m sud de BAR 15 (punctul estimat cade pe amprenta barului). Altul, luminat roz, e la ≈(3…9, 90…100) în drona cu Shaormeria (modelul: (−2.9, 98.2), potrivit). Mai multe apar de-a lungul promenadei de nord în drona de zi."
+  },
+  {
+   "nume": "Chioșc Coca-Cola (perete roșu ondulat, casă portocalie)",
+   "pozitie_m": [
+    125.0,
+    -140.0
+   ],
+   "marime_m": [
+    5,
+    3
+   ],
+   "inaltime_m": 3.5,
+   "fotografii": [
+    "Imagine promenada in care se vede si iesirea.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "extra-chiosc-coca-cola",
+   "nota": "Pe partea estică a promenadei de sud-est, lângă cabinele Top-up 13–14."
+  },
+  {
+   "nume": "Sferă albă de informare cu text roz",
+   "pozitie_m": [
+    -150.0,
+    10.0
+   ],
+   "marime_m": [
+    4.5,
+    4.5
+   ],
+   "inaltime_m": 4.5,
+   "fotografii": [
+    "Imagine cu spectacol pe promenada.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": "extra-sfera-info",
+   "nota": "Apare lângă orizont, deci distanța nu se poate măsura; poate fi una dintre planetele parcului. Direcția: spre vest-sud-vest de platoul dintre Pizza Mafia și rondul verde."
+  },
+  {
+   "nume": "Stâlpi înalți cu ghirlande de beculețe peste platoul de spectacole",
+   "pozitie_m": [
+    -40.0,
+    40.0
+   ],
+   "marime_m": [
+    30,
+    30
+   ],
+   "inaltime_m": 8.0,
+   "fotografii": [
+    "Imagine cu spectacol pe promenada.webp",
+    "Imagine food zone cu pizza mafia.webp",
+    "Imagine cu vedere la pizza mafia.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": "extra-stalpi-lumini-pizza",
+   "nota": "Stâlpi albi de ≈7–8 m (unul cu camere CCTV în fața Pizza Mafia), legați cu șiruri de beculețe, peste platoul dintre Pizza Mafia și rondul verde."
+  },
+  {
+   "nume": "Jardinieră rotundă de beton cu bancă și arbuști",
+   "pozitie_m": [
+    44.0,
+    70.0
+   ],
+   "marime_m": [
+    4,
+    4
+   ],
+   "inaltime_m": 3.0,
+   "fotografii": [
+    "Imagine promenada zona cu mancare.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "extra-jardiniera-rotunda",
+   "nota": "La circa 10 m în fața camerei, pe promenada de la nord de KFC."
+  },
+  {
+   "nume": "Bariere de public în fața KFC / Dabo",
+   "pozitie_m": [
+    36.0,
+    45.0
+   ],
+   "marime_m": [
+    15,
+    1
+   ],
+   "inaltime_m": 1.1,
+   "fotografii": [
+    "Imagine promenada zona cu mancare.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "extra-bariere-food",
+   "nota": "Panouri metalice mobile."
+  },
+  {
+   "nume": "Bariere, strate cu flori și bănci în fața Cartofisserie",
+   "pozitie_m": [
+    32.0,
+    96.0
+   ],
+   "marime_m": [
+    25,
+    6
+   ],
+   "inaltime_m": 1.1,
+   "fotografii": [
+    "Imagine promenada zona cu mancare unde se vede cartofiseria.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "extra-bariere-cartofisserie",
+   "nota": "Rânduri de garduri în jurul stratelor plantate, cu bănci albe de beton și un cartof gigant decorativ."
+  },
+  {
+   "nume": "Straturi înalte cu leandri și bănci albe pe promenada estică",
+   "pozitie_m": [
+    115.0,
+    -65.0
+   ],
+   "marime_m": [
+    10,
+    40
+   ],
+   "inaltime_m": 3.0,
+   "fotografii": [
+    "Imagine promenada unde se vede si center stage ul.webp",
+    "Imagine center stage 2.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": null,
+   "nota": "Arbuști și pomi de 2–4 m pe o fâșie plantată lângă promenada estică; blochează vederea la nivelul ochilor."
+  },
+  {
+   "nume": "Schelă mare de scenă (cadru de zăbrele)",
+   "pozitie_m": [
+    -260.0,
+    0.0
+   ],
+   "marime_m": [
+    60,
+    15
+   ],
+   "inaltime_m": 25.0,
+   "fotografii": [
+    "Imagine food zone cu pizza mafia.webp",
+    "Imagine Muzeul planetelor.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": null,
+   "nota": "Apare în spatele planetei NIBIRU în ambele fotografii; direcția din poza Pizza Mafia indică marginea de vest, dincolo de parcul de planete (±40 m). Nu e în lista oficială; poate fi o scenă din altă ediție sau în montaj."
+  },
+  {
+   "nume": "Dom gonflabil mov «hype»",
+   "pozitie_m": [
+    -130.0,
+    60.0
+   ],
+   "marime_m": [
+    6,
+    6
+   ],
+   "inaltime_m": 5.0,
+   "fotografii": [
+    "Imagine Muzeul planetelor 3.webp"
+   ],
+   "incredere": "mică",
+   "model_extra": null,
+   "nota": "Lângă turnul LIDL #2, la marginea din stânga a fotografiei; poziție doar din direcție."
+  },
+  {
+   "nume": "Pânze galbene de umbrire pe stâlpi, în jurul coșului LIDL",
+   "pozitie_m": [
+    -115.0,
+    52.0
+   ],
+   "marime_m": [
+    20,
+    15
+   ],
+   "inaltime_m": 7.6,
+   "fotografii": [
+    "Imagine cu vedere la tiroliana lidl.webp",
+    "Imagine tiroliana LIdl.webp",
+    "Imagine Muzeul planetelor 3.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": "x-panze-lidl-1",
+   "nota": "În fotografii pânzele stau în jurul coșului albastru de pe amprenta LIDL Tower #2 (nib-005); extra-ul modelului se numește «LIDL Tower #1»: de verificat dacă e pus lângă turnul corect."
+  },
+  {
+   "nume": "Pufuri colorate pe gazonul parcului de planete",
+   "pozitie_m": [
+    -160.0,
+    5.0
+   ],
+   "marime_m": [
+    40,
+    20
+   ],
+   "inaltime_m": 0.8,
+   "fotografii": [
+    "Imagine Muzeul planetelor 3.webp"
+   ],
+   "incredere": "medie",
+   "model_extra": null,
+   "nota": "Decor mic, nu blochează vederea; listat doar pentru aspect."
+  }
+ ]
+}
