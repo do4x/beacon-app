@@ -171,9 +171,17 @@
   B.Segmented = function Segmented({ options, value, onChange, label, style }) {
     const i = Math.max(0, options.findIndex((o) => o.value === value));
     const n = options.length;
-    return html`<div class="seg" role="tablist" aria-label=${label} style=${style}>
+    const key = (e) => {
+      const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const j = (i + d + n) % n;
+      onChange(options[j].value);
+      e.currentTarget.parentNode.querySelectorAll('button')[j]?.focus();
+    };
+    return html`<div class="seg" role="radiogroup" aria-label=${label} style=${style}>
       <span class="thumb" style=${{ width: `calc((100% - 6px) / ${n})`, transform: `translateX(${i * 100}%)` }}></span>
-      ${options.map((o) => html`<button key=${o.value} type="button" role="tab" aria-selected=${String(o.value === value)} onClick=${() => onChange(o.value)}>
+      ${options.map((o, j) => html`<button key=${o.value} type="button" role="radio" aria-checked=${String(o.value === value)} tabindex=${j === i ? 0 : -1} onKeyDown=${key} onClick=${() => onChange(o.value)}>
         ${o.icon ? html`<${Icon} name=${o.icon} size=${16} stroke=${2} />` : null}${o.label}
       </button>`)}
     </div>`;
@@ -189,8 +197,8 @@
     </div>`;
   };
 
-  B.Switch = function Switch({ checked, onChange, label, kind = 'ok', id }) {
-    return html`<button type="button" id=${id} role="switch" class=${cx('sw', `k-${kind}`)} aria-checked=${String(!!checked)} aria-label=${label} onClick=${() => onChange(!checked)}></button>`;
+  B.Switch = function Switch({ checked, onChange, label, kind = 'ok', id, describedBy }) {
+    return html`<button type="button" id=${id} role="switch" class=${cx('sw', `k-${kind}`)} aria-checked=${String(!!checked)} aria-label=${label} aria-describedby=${describedBy} onClick=${() => onChange(!checked)}></button>`;
   };
 
   B.Search = function Search({ value, onInput, placeholder = 'Caută', label, id }) {
@@ -296,6 +304,27 @@
       return () => clearTimeout(t);
     }, [open]);
     useEffect(() => { if (on) el.current?.focus({ preventScroll: true }); }, [on]);
+    // Tab stays inside the open sheet; on close, focus goes back to whatever opened it.
+    useEffect(() => {
+      if (!open) return undefined;
+      const opener = document.activeElement;
+      const onKey = (e) => {
+        if (e.key !== 'Tab') return;
+        const sheet = el.current;
+        if (!sheet) return;
+        const items = [...sheet.querySelectorAll('button, [href], input, textarea, select, [tabindex]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent !== null);
+        if (!items.length) return;
+        const at = document.activeElement;
+        const inside = sheet.contains(at) && at !== sheet;
+        if (e.shiftKey && (!inside || at === items[0])) { e.preventDefault(); items[items.length - 1].focus(); }
+        else if (!e.shiftKey && (!inside || at === items[items.length - 1])) { e.preventDefault(); items[0].focus(); }
+      };
+      document.addEventListener('keydown', onKey);
+      return () => {
+        document.removeEventListener('keydown', onKey);
+        if (opener?.isConnected && opener.focus && !opener.closest('[hidden]')) opener.focus({ preventScroll: true });
+      };
+    }, [open]);
     if (!mounted) return null;
     const down = (e) => { if (e.target.closest('button')) return; e.currentTarget.setPointerCapture?.(e.pointerId); g.current = { y0: e.clientY, t: performance.now() }; };
     const move = (e) => { if (g.current) setDy(Math.max(0, e.clientY - g.current.y0)); };

@@ -179,7 +179,12 @@
   A.switchMe = (id) => B.setState({ meId: id, focusId: null, openChannel: null, steps: {}, assistant: { turns: [], busy: false }, sheet: null });
 
   A.setStatus = async (status) => {
-    putPerson(state.meId, (p) => ({ status, available: status === 'liber' && (p.active_task_ids?.length ?? 0) < (p.capacity ?? 1), on_shift: status === 'offline' ? p.on_shift : true }));
+    // As the server's dispatch.ts: "liber" at full capacity stays "ocupat".
+    putPerson(state.meId, (p) => {
+      const full = (p.active_task_ids?.length ?? 0) >= (p.capacity ?? 1);
+      const st = status === 'liber' && full && p.role !== 'coordinator' ? 'ocupat' : status;
+      return { status: st, available: st === 'liber' && !full, on_shift: status === 'offline' ? p.on_shift : true };
+    });
   };
 
   // Next local step; the coordinator reads it in the task's chat.
@@ -279,7 +284,7 @@
         ...s.ops,
         tasks: [...s.ops.tasks, t],
         queue: t.status === 'in_coada' ? [...s.ops.queue, id] : s.ops.queue,
-        people: s.ops.people.map((p) => (t.assignees.some((a) => a.staff_id === p.id && a.role === 'worker') ? { ...p, active_task_ids: [...(p.active_task_ids || []), id], status: 'ocupat', available: false } : p)),
+        people: s.ops.people.map((p) => (t.assignees.some((a) => a.staff_id === p.id && a.role === 'worker') ? { ...p, active_task_ids: [...(p.active_task_ids || []), id], status: 'ocupat', available: false, stats: { ...(p.stats || {}), tasks_received: (p.stats?.tasks_received ?? 0) + 1 } } : p)),
       },
     }));
     system(channelId, `Incident nou: ${t.description} (${t.zone_name}).`);

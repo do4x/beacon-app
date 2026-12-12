@@ -209,7 +209,9 @@
     const [title, body] = off
       ? ['În afara turei', 'Revii în tură din profil, când începi.']
       : paused
-        ? ['Ești în pauză', 'Dispecerul te sare până revii. Colegii din zonă preiau sarcinile.']
+        ? coordinator
+          ? ['Ești în pauză', 'Primești doar urgențele și escaladările din zonele tale. Restul le preiau colegii.']
+          : ['Ești în pauză', 'Dispecerul te sare până revii. Colegii din zonă preiau sarcinile.']
         : coordinator
           ? ['Niciun incident activ', `${me.coordinator_level === 'head' ? 'Supervizezi tot festivalul' : `Supervizezi ${zones === 1 ? 'o zonă' : `${zones} zone`}`}. Ești adăugat automat pe incidentele urgente și pe escaladări.`]
           : ['Aștepți o sarcină', 'Dispecerul îți trimite automat cea mai apropiată sarcină. Telefonul vibrează când apare.'];

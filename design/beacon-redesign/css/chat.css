@@ -20,7 +20,6 @@
 .scr-chat .search .ibtn::before, .sh-newdm .search .ibtn::before { inset: -8px; }
 .scr-chat .pills { padding-top: 4px; padding-bottom: 6px; }
 .scr-chat .pill { position: relative; }
-.scr-chat .pill::after { content: ""; position: absolute; inset: -4px 0; }
 
 .scr-chat .sec { margin: 28px 4px 10px; }
 .scr-chat .ch-pinned, .scr-chat .ch-solo { margin-top: 16px; }
