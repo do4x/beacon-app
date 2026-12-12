@@ -324,6 +324,8 @@
 
   // ------------------------------------------------------------------ chat
   A.markRead = (channelId) => {
+    // Announcements are never read by opening them: each waits for its own "Am citit" (A.ack), as in the app.
+    if (channelId === B.BROADCAST_ID) return;
     const me = state.meId;
     const at = now();
     B.setState((s) => ({ messages: { ...s.messages, [channelId]: (s.messages[channelId] || []).map((m) => (m.author_id === me || m.read_by?.[me] ? m : { ...m, read_by: { ...(m.read_by || {}), [me]: at } })) } }));

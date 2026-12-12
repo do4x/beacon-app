@@ -177,6 +177,7 @@
     { id: 'harta', group: 'Ecrane', title: 'Hartă și aglomerație', sub: 'Traseu, echipă, densitate', kind: 'me', run: () => { B.resetDemo(); A.setTab('map'); } },
     { id: 'chat', group: 'Ecrane', title: 'Chat', sub: 'Canale după tip', kind: 'securitate', run: () => { B.resetDemo(); A.setTab('chat'); } },
     { id: 'incident', group: 'Ecrane', title: 'Conversația incidentului', sub: 'Echipa și coordonatorul', kind: 'medical', run: () => { B.resetDemo(); const t = MY_TASK(); if (t?.channel_id) A.goToChannel(t.channel_id); } },
+    { id: 'dm', group: 'Ecrane', title: 'Mesaj direct', sub: 'Trimis, citit, răspuns', kind: 'me', run: () => { B.resetDemo(); const t = MY_TASK(); const c = t?.assignees.find((a) => a.role === 'coordinator'); A.dm(c?.staff_id ?? 'stf-003'); } },
     { id: 'anunt', group: 'Ecrane', title: 'Anunțuri', sub: '„Am citit” și confirmări', kind: 'brand', run: () => { B.resetDemo(); A.goToChannel(B.BROADCAST_ID); } },
     { id: 'asistent', group: 'Ecrane', title: 'Asistent', sub: 'Răspunsuri și acțiuni', kind: 'brand', run: () => { B.resetDemo(); A.setTab('assistant'); B.preloadAssistant?.(); } },
     { id: 'profil', group: 'Foi', title: 'Profil', sub: 'Stare, aspect, cont de test', kind: 'neutral', run: () => { B.resetDemo(); A.openSheet('profile'); } },

@@ -1,0 +1,145 @@
+/* Hartă tab: the official map full-bleed, a small glass header, three glass controls, one card at the bottom.
+   Everything is scoped to .scr-map; the base .map / pin rules live in app.css and task.css. */
+.scr-map { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
+.scr-map .map { --map-bg: var(--bg); }
+/* Past the sheet's top or bottom edge (zoomed far out, or an edge pulled under the overlays) the map fades into the canvas. */
+.scr-map .map-edge { position: absolute; left: 0; right: 0; top: 0; height: 44px; background: linear-gradient(to bottom, var(--map-bg), transparent); pointer-events: none; }
+.scr-map .map-edge.end { top: -44px; background: linear-gradient(to top, var(--map-bg), transparent); }
+.scr-map .map:focus-visible { outline: 3px solid var(--me); outline-offset: -3px; }
+.scr-map .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.scr-map .glass { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--glass-line); box-shadow: var(--shadow-float); }
+
+/* Density colours (heat.json) as --dc, and the tinted signal kind that carries each class in icons. */
+.scr-map .d-liber { --dc: var(--d-liber); }
+.scr-map .d-aerisit { --dc: var(--d-aerisit); }
+.scr-map .d-plin { --dc: var(--d-plin); }
+.scr-map .d-monitor { --dc: var(--d-monitor); }
+.scr-map .d-risc { --dc: var(--d-risc); }
+
+/* ------------------------------------------------------------------ top: header pill, layers, legend */
+.scr-map .mp-top { position: absolute; z-index: 45; top: calc(var(--safe-top) + 6px); left: 16px; right: 16px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.scr-map .mp-toprow { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.scr-map .mp-toprow > *, .scr-map .mp-legend { pointer-events: auto; }
+.scr-map .mp-head { display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding: 6px 18px 7px 16px; border-radius: 24px; }
+.scr-map .mp-title { font-size: 16.5px; line-height: 20px; font-weight: 650; letter-spacing: -0.012em; }
+.scr-map .mp-head .head-kicker { margin: 1px 0 0; }
+
+.scr-map .mp-layers-wrap { position: relative; flex: none; }
+.scr-map .mp-layers-wrap > .ibtn[aria-pressed=true] { background: var(--ink); color: var(--on-ink); border-color: transparent; }
+.scr-map .mp-layers { position: absolute; z-index: 50; top: calc(100% + 10px); right: 0; width: 272px; padding: 6px; border-radius: 24px; background: var(--glass-strong); transform-origin: 92% 0; animation: mp-pop .2s var(--ease-out); }
+@keyframes mp-pop { from { opacity: 0; transform: scale(.94) translateY(-6px); } }
+.scr-map .mp-lyr { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 10px; border-radius: 18px; cursor: pointer; transition: background-color .12s; }
+.scr-map .mp-lyr:active { background: var(--fill-press); }
+.scr-map .mp-lyr + .mp-lyr::before { content: ""; position: absolute; top: 0; left: 58px; right: 10px; height: 1px; background: var(--line); }
+.scr-map .mp-lyr-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--k-tint); color: var(--k); }
+.scr-map .mp-lyr-t { display: block; font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -0.01em; }
+.scr-map .mp-lyr-s { display: block; font-size: 13px; line-height: 17px; font-weight: 500; color: var(--text-2); }
+
+.scr-map .mp-legend { padding: 11px 14px 11px; border-radius: 22px; background: var(--glass-strong); animation: mp-fade .2s var(--ease-out); }
+@keyframes mp-fade { from { opacity: 0; transform: translateY(-4px); } }
+.scr-map .mp-legend-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.scr-map .mp-legend-fig { font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
+.scr-map .mp-legend-fig .unit { font-size: 13px; letter-spacing: 0; margin-left: 4px; }
+.scr-map .mp-legend-peak { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--text-2); text-align: right; }
+.scr-map .mp-legend-peak b { color: var(--text); font-weight: 650; }
+.scr-map .mp-scale { display: flex; gap: 4px; margin-top: 10px; }
+.scr-map .mp-step { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.scr-map .mp-step i { display: block; height: 6px; border-radius: 3px; background: var(--dc); }
+.scr-map .mp-step span { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.scr-map .mp-step .mp-step-l { margin-top: 7px; color: var(--text); }
+.scr-map .mp-step .mp-step-r { margin-top: 1px; }
+
+/* ------------------------------------------------------------------ bottom: controls and the card */
+.scr-map .mp-bottom { position: absolute; z-index: 45; left: 16px; right: 16px; bottom: calc(var(--safe-bottom) + 84px); display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
+.scr-map .mp-ctrls { align-self: flex-end; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+.scr-map .mp-cardslot { pointer-events: auto; }
+.scr-map .mp-card { position: relative; width: 100%; background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-float), var(--card-ring); animation: mp-rise .34s var(--ease-drawer); }
+@keyframes mp-rise { from { opacity: 0; transform: translateY(12px); } }
+.scr-map .mp-note { display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 18px; }
+
+.scr-map .mp-taskcard { transition: transform .14s var(--ease-out); }
+.scr-map .mp-taskcard:has(> .mp-task:active) { transform: scale(.985); }
+.scr-map .mp-taskcard.urgent { box-shadow: var(--shadow-float), var(--card-ring), 0 0 0 1.5px color-mix(in srgb, var(--k) 38%, transparent); }
+.scr-map .mp-task { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border: 0; border-radius: var(--r-card); background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.scr-map .mp-task:focus-visible { outline: 3px solid var(--me); outline-offset: 2px; }
+.scr-map .mp-task-k { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--k-ink); }
+.scr-map .mp-urgent { height: 24px; padding: 0 9px; }
+.scr-map .mp-task-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 1px; font-size: 18px; line-height: 23px; font-weight: 600; letter-spacing: -0.018em; }
+.scr-map .mp-task-s { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text-2); }
+.scr-map .mp-task-s svg { flex: none; }
+/* A coordinator's crew, nearest first: who is coming and in how many minutes. Scrolls sideways past three. */
+.scr-map .mp-crew { display: flex; gap: 6px; margin-top: -2px; padding: 0 14px 14px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 14px; }
+.scr-map .mp-crew::-webkit-scrollbar { display: none; }
+.scr-map .mp-crew-chip { flex: 1 0 auto; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px 0 7px; border: 0; border-radius: 24px; background: var(--fill); color: inherit; font: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; transition: background-color .12s, transform .12s var(--ease-out); }
+.scr-map .mp-crew-chip:active { background: var(--fill-press); transform: scale(.97); }
+.scr-map .mp-crew-chip:focus-visible { outline: 3px solid var(--me); outline-offset: 2px; }
+.scr-map .mp-crew-chip .av { font-size: 13px !important; }
+.scr-map .mp-crew-chip .av .st { box-shadow: 0 0 0 2px var(--fill); }
+.scr-map .mp-crew-t { display: flex; flex-direction: column; }
+.scr-map .mp-crew-n { font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.scr-map .mp-crew-e { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+
+.scr-map .mp-idle { padding: 2px 0; overflow: hidden; }
+.scr-map .mp-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 10px 16px 10px 14px; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background-color .12s; }
+.scr-map .mp-row:active:not([disabled]) { background: var(--fill-press); }
+.scr-map .mp-row[disabled] { cursor: default; }
+.scr-map .mp-row + .mp-row::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; height: 1px; background: var(--line); }
+.scr-map .mp-row-ic { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--k-tint); color: var(--k); }
+.scr-map .mp-row-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -0.01em; }
+.scr-map .mp-row-s { display: flex; align-items: center; margin-top: 1px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.scr-map .mp-row-s .tnum { margin: 0 .25em; }
+.scr-map .mp-dd { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--dc); box-shadow: 0 0 0 1px var(--line-strong); }
+.scr-map .mp-row-end { flex: none; text-align: right; }
+.scr-map .mp-row-fig { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+.scr-map .mp-row-fig .unit { font-size: 13px; }
+
+.scr-map .mp-mate { padding: 14px 14px 14px 16px; outline: none; }
+.scr-map .mp-mate:focus-visible { box-shadow: var(--shadow-float), 0 0 0 2px var(--me); }
+.scr-map .mp-mate-top { display: flex; align-items: center; gap: 12px; }
+.scr-map .mp-mate-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.scr-map .mp-mate-foot { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.scr-map .mp-mate-fig { flex: none; }
+.scr-map .mp-mate-fig.grow { flex: 1; min-width: 0; padding-left: 14px; border-left: 1px solid var(--line); }
+.scr-map .mp-mate-v { font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
+.scr-map .mp-mate-v .unit { font-size: 14px; }
+.scr-map .mp-mate-st { display: flex; align-items: center; gap: 7px; font-size: 17px; line-height: 26px; font-weight: 600; letter-spacing: -0.015em; }
+.scr-map .mp-st-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; }
+.scr-map .mp-mate-l { font-size: 13px; line-height: 17px; font-weight: 500; color: var(--text-2); }
+.scr-map .mp-mate-d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.scr-map .mp-write { flex: none; height: 44px; padding: 0 18px; }
+
+/* ------------------------------------------------------------------ pins on the map */
+/* Colleagues: a 44 px target centred on the spot, the avatar (or a dot when zoomed far out) inside. */
+.scr-map .mate-btn { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.scr-map .mate { margin: 0; width: 30px !important; height: 30px !important; font-size: 13px !important; letter-spacing: -0.02em; transition: transform .18s var(--ease-out); }
+.theme-dark .scr-map .mate { background: color-mix(in srgb, var(--k) 30%, var(--card)); }
+.scr-map .mate .st { width: 11px; height: 11px; min-width: 0; min-height: 0; right: -3px; bottom: -3px; box-shadow: 0 0 0 2px #FFF; }
+/* A colleague shown as a dot (zoomed far out, or where an avatar would cover another pin): small, so my own
+   position (18 px, with a halo) never reads as one of them. */
+.scr-map .mate-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--k); border: 2px solid #FFF; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.scr-map .mpin.crew { --ring: var(--k); }
+.scr-map .mpin.crew .mate { box-shadow: 0 0 0 2.5px var(--ring), 0 3px 8px rgba(0, 0, 0, 0.3); }
+.scr-map .mpin.sel { z-index: 3; }
+.scr-map .mpin.sel .mate { transform: scale(1.22); box-shadow: 0 0 0 2.5px var(--ink), 0 6px 14px rgba(0, 0, 0, 0.3); }
+
+/* The task pin as a button; the urgent ping stays on its ::before. Other incidents: smaller, no ping. */
+.scr-map .inc-btn { position: relative; padding: 0; font: inherit; cursor: pointer; }
+.scr-map .inc-btn::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+.scr-map .mp-other { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: #FFF; background: linear-gradient(140deg, var(--k-2), var(--k)); border: 2.5px solid #FFF; box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.scr-map .mp-other::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+
+/* Hotspots: the figure where it is most crowded (from heat.json "watch" up). "risc" stays solid red; the rest are a
+   card pill with the class colour as its rim, so the figure reads on any map colour. */
+.scr-map .hot { display: inline-flex; align-items: center; gap: 5px; height: 26px; min-width: 0; margin: 0; padding: 0 9px 0 7px; border: 2px solid #FFF; border-radius: 13px; color: #FFF; background: var(--d-risc); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25); transform: translate(-50%, -50%); }
+.scr-map .hot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .9; }
+.scr-map .hot-monitor, .scr-map .hot-plin, .scr-map .hot-aerisit, .scr-map .hot-liber { background: var(--card); color: var(--text); border-color: var(--dc); }
+.scr-map .hot-monitor { --dc: var(--d-monitor); }
+.scr-map .hot-plin { --dc: var(--d-plin); }
+.scr-map .hot-aerisit { --dc: var(--d-aerisit); }
+.scr-map .hot-liber { --dc: var(--d-liber); }
+.scr-map .hot-monitor::before, .scr-map .hot-plin::before, .scr-map .hot-aerisit::before, .scr-map .hot-liber::before { background: var(--dc); opacity: 1; }
+.scr-map .mpin.lifted { z-index: 4; }
+
+/* A soft wash under the top overlays: calmer behind the glass, and the phone's status bar stays legible. */
+.scr-map .mp-top::before { content: ""; position: absolute; z-index: -1; left: -16px; right: -16px; top: calc(-6px - var(--safe-top)); bottom: -76px; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 88%, transparent) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 62%, transparent 100%); pointer-events: none; }
+.scr-map .map-layer img:first-child, .scr-map .map-patch { filter: brightness(calc(1 - var(--map-dim))); }

@@ -105,9 +105,9 @@
   B.walkMin = (m) => (m == null ? null : Math.max(1, Math.ceil(m / B.WALK_M_PER_MIN)));
 
   // Romanian plural with "de": 1-19 take none ("12 oameni"), the rest do ("51 de oameni").
-  B.deN = (n, one, many) => (n === 1 ? `1 ${one}` : n % 100 === 0 || n % 100 >= 20 ? `${n} de ${many}` : `${n} ${many}`);
+  // Romanian plural with "de" from 20 up (and for 100, 200…): 1 om, 5 oameni, 0 oameni, 51 de oameni.
+  B.deN = (n, one, many) => (n === 1 ? `1 ${one}` : n !== 0 && (n % 100 === 0 || n % 100 >= 20) ? `${n} de ${many}` : `${n} ${many}`);
 
-  // The dispatcher's reason minus the distance (shown separately) and with readable skill names.
   // The dispatcher's reason, e.g. "152 m pe jos · 0 sarcini active · aceeași zonă · skill prim_ajutor".
   const SKILL = { prim_ajutor: 'prim ajutor', comunicare_copii: 'comunicare cu copiii', electrician: 'electrician', defibrilator: 'defibrilator' };
   const SKILL_SAY = { prim_ajutor: 'ai pregătire de prim ajutor', comunicare_copii: 'știi să vorbești cu copiii', electrician: 'ești electrician', defibrilator: 'știi să folosești defibrilatorul' };

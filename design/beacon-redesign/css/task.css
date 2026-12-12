@@ -39,10 +39,4 @@
 .announce-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px 14px 68px; }
 
 /* Map pins shared by the route preview and the Hartă tab */
-.hot { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 24px; padding: 0 7px; margin: -12px 0 0 -19px; border-radius: 12px; border: 2px solid #FFF; color: #FFF; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 3px 8px rgba(0,0,0,.25); }
-.hot-risc { background: var(--d-risc); }
-.hot-monitor { background: #E8590C; }
-.hot-plin { background: #B98A00; }
-.hot-aerisit, .hot-liber { background: #2F9E44; }
-.mate-btn { display: block; border: 0; background: none; padding: 0; cursor: pointer; }
 .inc-pin:not(.urgent)::before { display: none; }

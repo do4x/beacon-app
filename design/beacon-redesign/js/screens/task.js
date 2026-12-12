@@ -112,7 +112,7 @@
     const k = B.kind(task.type);
     return html`<button type="button" class="card flush tap route-card mt12" onClick=${() => A.setTab('map')} aria-label=${`Traseul pe hartă până la ${task.zone_name}`}>
       <div class="route-map">
-        <${B.MapView} interactive=${false} night=${scheme === 'dark'} me=${me?.last_gps} target=${{ x: task.x, y: task.y, kind: k, urgent: task.priority === 'urgent' }} route=${route?.points} pad=${{ top: 30, bottom: 30, side: 34 }} maxFit=${0.95} minBox=${[520, 300]} label=${`Traseul spre ${task.zone_name}`} />
+        <${B.MapView} interactive=${false} night=${scheme === 'dark'} me=${me?.last_gps} target=${{ x: task.x, y: task.y, kind: k, urgent: task.priority === 'urgent' }} route=${route?.points} routeDashed=${!!route?.points && !s.routes?.[task.id]?.[s.meId]?.points?.length} untitled pad=${{ top: 30, bottom: 30, side: 34 }} maxFit=${0.95} minBox=${[520, 300]} label=${`Traseul spre ${task.zone_name}`} />
       </div>
       <div class="route-foot">
         <span class="row-ic k-me"><${Icon} name="navigate" size=${19} stroke=${2} /></span>

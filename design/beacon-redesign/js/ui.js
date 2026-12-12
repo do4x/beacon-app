@@ -44,8 +44,9 @@
   };
 
   // Round icon-only button; 40 px drawn, 48 px to the finger.
-  B.IconButton = function IconButton({ icon, label, onClick, variant = 'fill', size = 40, iconSize, badge, class: cls, style, pressed }) {
-    return html`<button type="button" class=${cx('ibtn', variant !== 'fill' && `ibtn-${variant}`, cls)} style=${{ width: size, height: size, ...style }} aria-label=${label} aria-pressed=${pressed == null ? undefined : String(!!pressed)} onClick=${onClick}>
+  B.IconButton = function IconButton({ icon, label, onClick, variant = 'fill', size = 40, iconSize, badge, class: cls, style, pressed, expanded, haspopup, id }) {
+    // The visible circle can be small; the hit area (::before) always reaches 44px.
+    return html`<button type="button" id=${id} class=${cx('ibtn', variant !== 'fill' && `ibtn-${variant}`, cls)} style=${{ width: size, height: size, '--hit': `${Math.max(4, (44 - size) / 2)}px`, ...style }} aria-label=${label} aria-pressed=${pressed == null ? undefined : String(!!pressed)} aria-expanded=${expanded == null ? undefined : String(!!expanded)} aria-haspopup=${haspopup} onClick=${onClick}>
       <${Icon} name=${icon} size=${iconSize ?? Math.round(size * 0.5)} stroke=${1.9} />
       ${badge ? html`<span class="badge" style="position:absolute;top:-3px;right:-3px">${badge > 99 ? '99+' : badge}</span>` : null}
     </button>`;
@@ -79,7 +80,7 @@
   B.Avatar = function Avatar({ name = '?', dept, size = 40, status, ring, class: cls, style }) {
     const d = B.deptMeta(dept);
     const st = status ? B.STATUS_COLOR[status] : null;
-    return html`<span class=${cx('av', `k-${d.kind}`, st && ring && 'ringed', cls)} style=${{ width: size, height: size, fontSize: Math.round(size * 0.36), '--status': st, ...style }} aria-hidden="true">
+    return html`<span class=${cx('av', `k-${d.kind}`, st && ring && 'ringed', cls)} style=${{ width: size, height: size, fontSize: Math.max(13, Math.round(size * 0.36)), '--status': st, ...style }} aria-hidden="true">
       ${B.initials(name)}
       ${st && !ring ? html`<span class="st"></span>` : null}
     </span>`;
@@ -150,7 +151,7 @@
   // A list row. Leading: icon (tinted circle), avatar node, or nothing. Trailing: value text, badge, chevron.
   B.Row = function Row({ icon, kind, neutral, lead, title, sub, end, badge, chevron = true, onClick, busy, static: isStatic, inset, label, children }) {
     const Tag = isStatic || !onClick ? 'div' : 'button';
-    return html`<${Tag} type=${Tag === 'button' ? 'button' : undefined} class=${cx('row', (isStatic || !onClick) && 'static', kind && `k-${kind}`)} style=${inset != null ? { '--inset': `${inset}px` } : undefined} onClick=${onClick} aria-label=${label}>
+    return html`<${Tag} type=${Tag === 'button' ? 'button' : undefined} class=${cx('row', (isStatic || !onClick) && 'static', kind && `k-${kind}`)} style=${inset != null ? { '--inset': `${inset}px` } : undefined} onClick=${onClick} aria-label=${label} aria-busy=${busy ? 'true' : undefined}>
       ${lead ?? (icon ? html`<span class=${cx('row-ic', neutral && 'neutral')}><${Icon} name=${icon} size=${20} /></span>` : null)}
       <span class="grow">
         <span class="row-t" style="display:block">${title}</span>
@@ -183,7 +184,7 @@
     const on = (v) => (multi ? value.includes(v) : value === v);
     return html`<div class="pills" role="group" aria-label=${label}>
       ${options.map((o) => html`<button key=${o.value} type="button" class="pill" aria-pressed=${String(on(o.value))} onClick=${() => onChange(o.value)}>
-        ${o.icon ? html`<${Icon} name=${o.icon} size=${16} stroke=${2} />` : null}${o.label}${o.n ? html`<span class="n">${o.n}</span>` : null}
+        ${o.icon ? html`<${Icon} name=${o.icon} size=${16} stroke=${2} />` : null}${o.label}${o.n ? html`<span class="n"><span class="sr-only">, </span>${o.n}</span>` : null}
       </button>`)}
     </div>`;
   };
@@ -196,7 +197,7 @@
     return html`<label class="search">
       <${Icon} name="search" size=${18} stroke=${2} />
       <input id=${id} type="search" value=${value} placeholder=${placeholder} aria-label=${label ?? placeholder} onInput=${(e) => onInput(e.currentTarget.value)} />
-      ${value ? html`<button type="button" class="ibtn ibtn-plain" style="width:28px;height:28px;margin-right:-8px" aria-label="Șterge căutarea" onClick=${() => onInput('')}><${Icon} name="close" size=${16} stroke=${2.2} /></button>` : null}
+      ${value ? html`<button type="button" class="ibtn ibtn-plain" style="width:28px;height:28px;margin-right:-8px;--hit:8px" aria-label="Șterge căutarea" onClick=${() => onInput('')}><${Icon} name="close" size=${16} stroke=${2.2} /></button>` : null}
     </label>`;
   };
 

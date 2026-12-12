@@ -1,0 +1,192 @@
+/* Chat tab (js/screens/chat.js): channel list, thread, announcement cards, composer, and the "Mesaj nou" sheet.
+   Every rule is scoped under .scr-chat (the screen) or .sh-newdm (the sheet). Colours only through tokens.css. */
+
+.scr-chat { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.scr-chat > .scroll { z-index: 1; }
+.scr-chat > .bar { z-index: 3; }
+/* The compact bar is aria-hidden until the title scrolls away: keep its button out of the tab order too. */
+.scr-chat > .bar:not(.on) { visibility: hidden; transition: opacity .18s ease, visibility 0s linear .18s; }
+.scr-chat > .bar.on { visibility: visible; transition: opacity .18s ease, visibility 0s; }
+
+/* The compose button in the compact bar is drawn at 34 px; its touch area is 44. */
+.scr-chat > .bar .ibtn::before { inset: -5px; }
+
+/* ------------------------------------------------------------------ list: search and filters */
+.scr-chat .ch-tools { display: flex; flex-direction: column; gap: 10px; }
+.scr-chat .search, .sh-newdm .search { height: 44px; transition: box-shadow .15s; }
+.scr-chat .search input::-webkit-search-cancel-button, .sh-newdm .search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+/* app.css takes the outline off the search input; the field shows its focus as a ring, like the composer. */
+.scr-chat .search:focus-within, .sh-newdm .search:focus-within { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 42%, transparent); }
+.scr-chat .search .ibtn::before, .sh-newdm .search .ibtn::before { inset: -8px; }
+.scr-chat .pills { padding-top: 4px; padding-bottom: 6px; }
+.scr-chat .pill { position: relative; }
+.scr-chat .pill::after { content: ""; position: absolute; inset: -4px 0; }
+
+.scr-chat .sec { margin: 28px 4px 10px; }
+.scr-chat .ch-pinned, .scr-chat .ch-solo { margin-top: 16px; }
+
+/* ------------------------------------------------------------------ list: rows */
+.scr-chat .ch-row { --inset: 78px; min-height: 76px; padding: 14px 16px; gap: 14px; }
+.scr-chat .ch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.scr-chat .ch-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.scr-chat .ch-title { flex: 1; min-width: 0; font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.scr-chat .ch-time { flex: none; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.scr-chat .ch-prev { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 400; color: var(--text-2); }
+.scr-chat .ch-row.unread .ch-title { font-weight: 650; }
+.scr-chat .ch-row.unread .ch-prev { color: var(--text); font-weight: 500; }
+.scr-chat .ch-row.unread .ch-time { color: var(--text); font-weight: 600; }
+.scr-chat .ch-row.closed .ch-title { color: var(--text-2); font-weight: 500; }
+.scr-chat .ch-count { flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--ink); color: var(--on-ink); font-size: 13px; line-height: 22px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
+/* Rows sit in a card that clips its corners: the keyboard ring is drawn inside the row, so it is never cut off. */
+.scr-chat .ch-row:focus-visible, .scr-chat .ch-pin-main:focus-visible, .sh-newdm .row:focus-visible { outline-offset: -4px; border-radius: 20px; }
+
+/* The announcement waiting for "Am citit", pinned on top. */
+.scr-chat .ch-pin { margin-top: 16px; padding: 0; overflow: hidden; }
+.scr-chat .ch-pin-main { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 16px 16px 12px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background-color .12s; }
+.scr-chat .ch-pin-main:active { background: var(--fill-press); }
+.scr-chat .ch-pin-k { display: block; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--k-ink); }
+.scr-chat .ch-pin-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.scr-chat .ch-pin-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px 14px 68px; }
+.scr-chat .ch-pin-more { min-width: 0; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.scr-chat .ch-ack::after { content: ""; position: absolute; inset: -4px 0; }
+
+/* Closed incidents, folded away. */
+.scr-chat .ch-closed { margin-top: 18px; }
+.scr-chat .ch-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 4px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.scr-chat .ch-fold[disabled] { cursor: default; }
+.scr-chat .ch-fold-t { font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -0.015em; }
+.scr-chat .ch-fold-n { font-size: 15px; font-weight: 600; color: var(--text-2); }
+.scr-chat .ch-fold svg { margin-left: auto; color: var(--text-2); transition: transform .22s var(--ease-out); }
+.scr-chat .ch-fold[aria-expanded=true] svg { transform: rotate(180deg); }
+.scr-chat .ch-closed .list { margin-top: 6px; }
+.scr-chat .ch-more { min-height: 44px; margin: 4px 4px 0; padding: 0; }
+
+/* ------------------------------------------------------------------ thread */
+.scr-chat .th { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); outline: none; animation: chat-th-in .26s var(--ease-out); }
+@keyframes chat-th-in { from { opacity: 0; transform: translateX(16px); } }
+
+.scr-chat .th-head { position: absolute; z-index: 3; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; min-height: calc(var(--safe-top) + 58px); padding: var(--safe-top) 14px 8px 6px; background: var(--glass-strong); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border-bottom: 1px solid var(--line); }
+.scr-chat .th-head .ibtn-plain { margin-right: -4px; }
+.scr-chat .th-id { flex: 1; min-width: 0; }
+.scr-chat .th-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 16.5px; line-height: 21px; font-weight: 600; letter-spacing: -0.01em; }
+.scr-chat .th-sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-chat .th-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.scr-chat .th-st { flex: none; }
+.scr-chat .th-act { flex: none; }
+.scr-chat .th-act::after { content: ""; position: absolute; inset: -5px -2px; }
+
+.scr-chat .th-body { position: relative; flex: 1; min-height: 0; }
+.scr-chat .th-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; padding: calc(var(--th-head, calc(var(--safe-top) + 58px)) + 8px) 14px 14px; }
+.scr-chat .th-scroll::-webkit-scrollbar { display: none; }
+.scr-chat .th-list { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; }
+.scr-chat .th-empty { flex: 1; display: flex; align-items: center; justify-content: center; }
+
+.scr-chat .day-div { display: flex; justify-content: center; margin: 18px 0 2px; }
+.scr-chat .day-div span { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+
+/* System lines: centred, small, grey, with a quiet glyph. */
+.scr-chat .msg-sys { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 16px 0; }
+.scr-chat .sys-t { max-width: 312px; text-align: center; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); text-wrap: pretty; }
+.scr-chat .sys-ic { display: inline-block; vertical-align: -2px; margin-right: 5px; color: var(--text-3); }
+.scr-chat .sys-time { white-space: nowrap; }
+.scr-chat .sys-more { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin-top: -2px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text-2); font: inherit; font-size: 13px; line-height: 18px; font-weight: 600; cursor: pointer; }
+.scr-chat .sys-more::after { content: ""; position: absolute; inset: -8px -4px; }
+.scr-chat .sys-more svg { transition: transform .2s var(--ease-out); }
+.scr-chat .sys-more[aria-expanded=true] svg { transform: rotate(180deg); }
+
+/* A zone-wide alert (lost child): a tinted card in its kind's colour, the one accent in the thread. */
+.scr-chat .msg-alert { display: flex; align-items: flex-start; gap: 12px; margin: 16px 0 2px; padding: 12px 14px 13px 12px; border-radius: var(--r-tile); background: var(--k-tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 26%, transparent); }
+.scr-chat .al-body { flex: 1; min-width: 0; }
+.scr-chat .al-head { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.scr-chat .al-t { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--k-ink); }
+.scr-chat .al-time { flex: none; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.scr-chat .al-d { margin: 3px 0 0; font-size: 15px; line-height: 21px; color: var(--text); text-wrap: pretty; }
+
+/* Bubbles: mine on the right in ink, theirs on the left on the bubble colour. */
+.scr-chat .msg { display: flex; align-items: flex-start; gap: 8px; margin-top: 3px; }
+.scr-chat .msg.start { margin-top: 14px; }
+.scr-chat .msg.mine { justify-content: flex-end; }
+.scr-chat .msg-av { flex: none; width: 32px; }
+.scr-chat .msg.start .msg-av { padding-top: 22px; }
+.scr-chat .msg-col { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 80%; }
+.scr-chat .msg.mine .msg-col { align-items: flex-end; max-width: 82%; }
+.scr-chat .msg.dm .msg-col { max-width: 82%; }
+.scr-chat .msg-who { display: flex; align-items: baseline; gap: 6px; max-width: 100%; margin: 0 0 4px 4px; font-size: 13px; line-height: 18px; white-space: nowrap; }
+.scr-chat .msg-who .who { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.scr-chat .msg-who .role, .scr-chat .msg-who .when { flex: none; font-weight: 500; color: var(--text-2); }
+.scr-chat .msg-who .role::before, .scr-chat .msg-who .when::before { content: "·"; margin-right: 6px; }
+.scr-chat .bubble { max-width: 100%; padding: 9px 14px 10px; border-radius: 20px; font-size: 16px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.scr-chat .msg.theirs .bubble { background: var(--bubble-theirs); color: var(--text); border-bottom-left-radius: 6px; }
+.scr-chat .msg.theirs .bubble.join { border-top-left-radius: 6px; }
+.scr-chat .msg.mine .bubble { background: var(--ink); color: var(--on-ink); border-bottom-right-radius: 6px; }
+.scr-chat .msg.mine .bubble.join { border-top-right-radius: 6px; }
+/* A message that did not leave the phone stays, dimmed, until it is sent again. */
+.scr-chat .msg.mine .bubble.trouble { opacity: .6; }
+.scr-chat .msg-meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 5px 6px 0; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.scr-chat .msg-meta.trouble { color: var(--k-ink); }
+.scr-chat .meta-btn { position: relative; border: 0; background: none; padding: 0; color: var(--text); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.scr-chat .meta-btn::after { content: ""; position: absolute; inset: -13px -8px; }
+.scr-chat .mini-spin { width: 12px; height: 12px; border-radius: 50%; border: 1.6px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+
+.scr-chat .msg-in { animation: chat-msg-in .26s var(--ease-out) both; }
+@keyframes chat-msg-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Announcement cards (broadcast thread). */
+.scr-chat .ann { margin-top: 12px; padding: 16px 18px 12px; border-radius: var(--r-card); background: var(--card); }
+.scr-chat .ann:focus { outline: none; }
+.scr-chat .ann:focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
+.scr-chat .ann-head { display: flex; align-items: center; gap: 10px; }
+.scr-chat .ann-name { font-size: 15.5px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.scr-chat .ann-you { font-weight: 500; color: var(--text-2); }
+.scr-chat .ann-role { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.scr-chat .ann-time { align-self: flex-start; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-2); }
+.scr-chat .ann-text { margin-top: 12px; font-size: 16px; line-height: 23px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.scr-chat .ann-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.scr-chat .ann-rc { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.scr-chat .ann-ok { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-2); }
+.scr-chat .ann-foot .msg-meta { margin: 0; }
+
+/* "Back to the newest message", floating over the thread. */
+.scr-chat .th-jump { position: absolute; z-index: 4; right: 14px; bottom: 12px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--glass-line); background: var(--glass-strong); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--shadow-float); color: var(--text); cursor: pointer; animation: chat-msg-in .2s var(--ease-out); }
+.scr-chat .th-jump-n { position: absolute; top: -6px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--ink); color: var(--on-ink); font-size: 13px; line-height: 22px; font-weight: 650; text-align: center; }
+
+/* ------------------------------------------------------------------ composer */
+.scr-chat .th-foot { position: relative; z-index: 2; flex: none; padding: 6px 12px calc(var(--safe-bottom) + 6px); background: var(--bg); }
+.scr-chat .th-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 18px; background: linear-gradient(to top, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
+.scr-chat .cmp-field { display: flex; align-items: flex-end; gap: 6px; min-height: 48px; padding: 0 6px 0 18px; border-radius: 24px; background: var(--card); transition: box-shadow .15s; }
+.scr-chat .cmp-input { flex: 1; min-width: 0; display: block; height: 48px; max-height: 114px; padding: 13px 0; border: 0; outline: 0; background: none; resize: none; font: 400 16px/22px var(--font); color: var(--text); overflow-y: auto; scrollbar-width: none; }
+.scr-chat .cmp-input:focus-visible { outline: none; }
+.scr-chat .cmp-input::placeholder { color: var(--text-2); }
+.scr-chat .cmp-send { position: relative; flex: none; width: 36px; height: 36px; margin-bottom: 6px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--on-ink); cursor: pointer; transition: transform .12s var(--ease-out), background-color .15s, color .15s; }
+.scr-chat .cmp-send::before { content: ""; position: absolute; inset: -4px; }
+.scr-chat .cmp-send:active:not([disabled]) { transform: scale(.92); }
+.scr-chat .cmp-send[disabled] { background: var(--fill); color: var(--text-3); cursor: default; }
+.scr-chat .cmp-note { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 18px; border-radius: 24px; background: var(--fill); color: var(--text-2); font-size: 14px; line-height: 19px; font-weight: 500; text-align: left; }
+.scr-chat .cmp-note svg { flex: none; }
+
+/* ------------------------------------------------------------------ sheet: Mesaj nou */
+/* The dialog itself takes focus when it opens; the ring belongs on its controls, not around the whole sheet. */
+.sheet:has(.sh-newdm):focus-visible { outline: none; }
+.sheet:has(.sh-newdm) .sheet-head .ibtn::before { inset: -5px; }
+/* The last row clears the home indicator. */
+.sh-newdm { padding-bottom: var(--safe-bottom); }
+.sh-newdm .nd-search { position: sticky; top: -6px; z-index: 2; margin: -6px -20px 0; padding: 6px 20px 8px; background: var(--bg); }
+.sh-newdm .sec { margin: 20px 4px 10px; }
+.sh-newdm .nd-gap { height: 12px; }
+.sh-newdm .row { --inset: 72px; }
+.sh-newdm .nd-dist { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+
+/* ------------------------------------------------------------------ depth
+   Every raised surface in this screen takes the one depth cue of its theme: a soft shadow in light mode, a hairline
+   in dark mode (the same values as --shadow-card and --card-ring in tokens.css). */
+.theme-light .scr-chat .list, .theme-light .scr-chat .card, .theme-light .scr-chat .ibtn-card,
+.theme-light .scr-chat .pill:not([aria-pressed=true]), .theme-light .scr-chat .ann, .theme-light .scr-chat .msg.theirs .bubble,
+.theme-light .scr-chat .cmp-field, .theme-light .sh-newdm .list { box-shadow: var(--shadow-card); }
+.theme-dark .scr-chat .list, .theme-dark .scr-chat .card, .theme-dark .scr-chat .ibtn-card,
+.theme-dark .scr-chat .pill:not([aria-pressed=true]), .theme-dark .scr-chat .ann, .theme-dark .scr-chat .msg.theirs .bubble,
+.theme-dark .scr-chat .cmp-field, .theme-dark .sh-newdm .list { box-shadow: var(--card-ring); }
+/* The announcement still waiting for "Am citit" carries a thin brand ring. */
+.theme-light .scr-chat .ch-pin, .theme-light .scr-chat .ann.todo { box-shadow: var(--shadow-card), 0 0 0 1.5px color-mix(in srgb, var(--k) 36%, transparent); }
+.theme-dark .scr-chat .ch-pin, .theme-dark .scr-chat .ann.todo { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--k) 44%, transparent); }
+.theme-light .scr-chat .cmp-field:focus-within { box-shadow: var(--shadow-card), 0 0 0 1.5px color-mix(in srgb, var(--ink) 42%, transparent); }
+.theme-dark .scr-chat .cmp-field:focus-within { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 42%, transparent); }
