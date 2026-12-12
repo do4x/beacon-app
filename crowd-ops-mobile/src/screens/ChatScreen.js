@@ -1,144 +1,281 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, SectionList, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BROADCAST_ID, clockTime, staffApi, useChannelMessages } from '../api/staff';
-import { CHANNEL_KIND, KIND_ORDER, deptMeta, firstName, taskMeta } from '../labels';
+import { BROADCAST_ID, COORD_GROUP_ID, clockTime, staffApi, useChannelMessages } from '../api/staff';
+import { CHANNEL_KIND, deptMeta, firstName, taskMeta } from '../labels';
 import { useSession } from '../session';
 import { F, RADIUS, useStyles, useTheme } from '../theme';
-import { Avatar, Badge, Button, Icon, IconButton, Notice, Press, StatusShade, T, buzz } from '../ui';
+import { Avatar, Button, Icon, IconButton, Notice, Press, T, buzz } from '../ui';
 import Sheet from '../ui/Sheet';
 import { TAB_BAR_HEIGHT } from '../ui/TabBar';
 
-// Staff chat from the server (apps/server staff channels): announcements, one channel per incident, zones,
-// departments and direct messages. Same rules as main's apps/mobile ChatTab.
+const startsWithWord = (s) => /^[\p{L}\p{N}]/u.test(s);
+const stripEmoji = (name = '') => (startsWithWord(name) ? name : name.replace(/^\S+\s+/, ''));
+const searchKey = (s = '') => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+const tabular = { fontVariant: ['tabular-nums'] };
+const localeDay = new Intl.DateTimeFormat('ro-RO', { timeZone: 'Europe/Bucharest', weekday: 'long', month: 'long', day: 'numeric' });
+const calendarDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit' });
+const WEB_ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : null;
+const CHAT_HEADER = {
+  background: '#25192C',
+  accent: '#FFA0D1',
+  text: '#FFF8FC',
+  muted: '#DCCDE2',
+  control: '#403049',
+};
 
 export default function ChatScreen() {
-  const { openChannel } = useSession();
-  return openChannel ? <Thread key={openChannel} id={openChannel} /> : <ChannelList />;
+  const { openChannel, meId } = useSession();
+  return <Chat key={meId} openChannel={openChannel} />;
 }
 
-// ------------------------------------------------------------------ helpers
+function Chat({ openChannel }) {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('all');
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  return openChannel ? <Thread key={openChannel} id={openChannel} /> : <ChannelList {...{ query, setQuery, category, setCategory, onlyUnread, setOnlyUnread }} />;
+}
 
-const startsWithWord = (s) => /^[A-Za-zĂÂÎȘŞȚŢăâîșşțţ0-9]/.test(s);
-const stripEmoji = (name = '') => (startsWithWord(name) ? name : name.replace(/^\S+\s+/, ''));
-
-export function channelTitle(c, { people, ops, meId }) {
-  if (c.kind === 'dm' && c.member_ids.length === 2) {
-    const other = c.member_ids.find((id) => id !== meId);
-    return people.get(other)?.name ?? other;
-  }
-  if (c.kind === 'incident') {
-    const t = ops?.tasks?.find((x) => x.id === c.task_id);
-    if (t) return `${taskMeta(t.type).label} · ${t.zone_name}`;
-    // the channel can arrive a poll before its task: its name is "🚨 tsk-004 · medical · Food Corner"
-    const [, type, zone] = stripEmoji(c.name).split(' · ');
+export function channelTitle(channel, { people, ops, meId }) {
+  const otherId = dmPartnerId(channel, meId);
+  if (otherId) return people.get(otherId)?.name ?? otherId;
+  if (channel.kind === 'incident') {
+    const task = ops?.tasks?.find((item) => item.id === channel.task_id);
+    if (task) return `${taskMeta(task.type).label} · ${task.zone_name}`;
+    // The channel may arrive a poll before its task.
+    const [, type, zone] = stripEmoji(channel.name).split(' · ');
     if (type && zone) return `${taskMeta(type).label} · ${zone}`;
   }
-  if (c.id === BROADCAST_ID) return 'Anunțuri';
-  return stripEmoji(c.name);
+  if (channel.id === BROADCAST_ID) return 'Anunțuri';
+  return stripEmoji(channel.name);
 }
 
-const authorName = (id, people) => (id === 'system' ? 'Sistem' : id.startsWith('fan:') ? 'Raport public' : (people.get(id)?.name ?? id));
+function dmPartnerId(channel, meId) {
+  if (channel.kind === 'dm' && channel.id !== COORD_GROUP_ID && channel.member_ids.length === 2 && channel.member_ids.includes(meId)) {
+    return channel.member_ids.find((id) => id !== meId);
+  }
+}
 
-// ------------------------------------------------------------------ list
+function authorName(id, people) {
+  if (id === 'system') return 'Sistem';
+  if (id.startsWith('fan:')) return 'Raport public';
+  return people.get(id)?.name ?? id;
+}
 
-function ChannelList() {
+function channelPreview(channel, { meId, people }) {
+  const message = channel.last_message;
+  if (!message) return 'Niciun mesaj încă';
+  if (message.kind === 'system' || (message.author_id !== meId && dmPartnerId(channel, meId))) return message.text;
+  const author = message.author_id === meId ? 'Tu' : firstName(authorName(message.author_id, people));
+  return `${author} · ${message.text}`;
+}
+
+function ChannelList({ query, setQuery, category, setCategory, onlyUnread, setOnlyUnread }) {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   const insets = useSafeAreaInsets();
-  const s = useSession();
+  const session = useSession();
   const [newDm, setNewDm] = useState(false);
-
-  const sections = useMemo(() => {
-    const live = s.channels.filter((c) => !c.archived);
-    const out = KIND_ORDER.map((k) => ({ key: k, title: CHANNEL_KIND[k].label, data: live.filter((c) => c.kind === k) })).filter((sec) => sec.data.length);
-    const closed = s.channels.filter((c) => c.archived).slice(0, 5);
-    if (closed.length) out.push({ key: 'archived', title: 'Incidente închise', data: closed });
-    return out;
-  }, [s.channels]);
+  const needle = searchKey(query);
+  const matching = session.channels.filter((channel) => {
+    if (onlyUnread && (channel.archived || !channel.unread)) return false;
+    const kind = dmPartnerId(channel, session.meId) ? 'direct' : 'channels';
+    if (category !== 'all' && category !== kind) return false;
+    const label = channel.archived ? 'Incidente închise' : CHANNEL_KIND[channel.kind]?.label ?? '';
+    return !needle || searchKey(`${channelTitle(channel, session)} ${label}`).includes(needle);
+  });
+  const pinned = matching.find((channel) => channel.id === BROADCAST_ID);
+  const active = matching.filter((channel) => !channel.archived && channel !== pinned);
+  const closed = matching.filter((channel) => channel.archived);
+  const conversations = [...(pinned ? [pinned] : []), ...active, ...(needle ? closed : closed.slice(0, 5))];
+  const loading = session.channels.length === 0 && session.online === null;
+  const offline = session.online === false;
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SectionList
-        sections={sections}
-        keyExtractor={(c) => c.id}
-        stickySectionHeadersEnabled={false}
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 10) + 28 }}
-        ListHeaderComponent={
-          <View style={styles.listHeader}>
-            <T v="display" accessibilityRole="header">
-              Chat
-            </T>
-            <IconButton name="plus" label="Mesaj nou" onPress={() => setNewDm(true)} />
+    <KeyboardAvoidingView style={styles.inboxScreen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[styles.inboxHero, { paddingTop: insets.top + 13 }]}>
+        <View pointerEvents="none" style={styles.heroPink} />
+        <View pointerEvents="none" style={styles.heroSky} />
+        <View style={styles.listHeader}>
+          {session.me && <ChatPersonAvatar person={session.me} size={44} inHeader />}
+          <View style={styles.headerText}>
+            <T v="display" color={CHAT_HEADER.text} style={styles.inboxTitle} accessibilityRole="header">Mesaje</T>
+            <T v="caption" color={CHAT_HEADER.muted}>Date simulate</T>
           </View>
-        }
-        ListEmptyComponent={
-          <View style={{ paddingVertical: 60, alignItems: 'center', gap: 12 }}>
-            {s.online === false ? <Icon name="server" size={26} color={C.text3} /> : <ActivityIndicator color={C.text3} />}
-            <T v="label" color={C.text3}>
-              {s.online === false ? 'Serverul nu răspunde' : 'Se încarcă canalele…'}
-            </T>
-          </View>
-        }
-        renderSectionHeader={({ section }) => (
-          <T v="eyebrow" color={C.text3} style={styles.sectionTitle}>
-            {section.title}
-          </T>
+          <IconButton name="compose" label="Mesaj nou" color={C.onAccent} size={47} style={styles.newMessage} onPress={() => setNewDm(true)} />
+        </View>
+
+        <View style={styles.searchRow}>
+          <SearchField value={query} onChangeText={setQuery} placeholder="Caută în conversații" label="Caută conversații" inHeader />
+          <Press
+            onPress={() => setOnlyUnread(!onlyUnread)}
+            accessibilityRole="button"
+            accessibilityLabel={session.unread ? `Necitite, ${session.unread} mesaje` : 'Necitite'}
+            accessibilityState={{ selected: onlyUnread }}
+            aria-pressed={Platform.OS === 'web' ? onlyUnread : undefined}
+            style={[styles.unreadFilter, onlyUnread && styles.unreadFilterOn]}
+          >
+            <Icon name="filter" size={19} color={onlyUnread ? C.onAccent : CHAT_HEADER.text} />
+            {!!session.unread && <View style={[styles.unreadSignal, onlyUnread && styles.unreadSignalOn]} />}
+          </Press>
+        </View>
+
+        <View style={styles.filters}>
+          {INBOX_CATEGORIES.map(({ value, title }) => (
+            <Filter key={value} title={title} selected={category === value} onPress={() => setCategory(value)} />
+          ))}
+        </View>
+      </View>
+
+      <FlatList
+        data={conversations}
+        keyExtractor={(channel) => channel.id}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.inbox, { paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 10) + 24 }]}
+        ListHeaderComponent={offline ? <Notice icon="server" tone="warn" text="Conexiune întreruptă. Încercăm să ne reconectăm." style={styles.inboxNotice} /> : null}
+        ListEmptyComponent={(
+          <ChatEmpty
+            icon={needle ? 'search' : onlyUnread ? 'checks' : 'chat'}
+            loading={loading}
+            title={loading ? 'Se încarcă conversațiile…' : needle ? 'Niciun rezultat' : onlyUnread ? 'Niciun mesaj necitit' : category === 'direct' ? 'Niciun mesaj direct' : 'Nicio conversație'}
+            detail={!loading && needle ? 'Încearcă alt nume sau alt canal.' : null}
+          />
         )}
-        renderItem={({ item, index, section }) => <ChannelRow c={item} first={index === 0} last={index === section.data.length - 1} />}
-        SectionSeparatorComponent={() => <View style={{ height: 4 }} />}
+        renderItem={({ item }) => <ChannelRow channel={item} />}
       />
-      <StatusShade />
       <NewDmSheet visible={newDm} onClose={() => setNewDm(false)} />
+    </KeyboardAvoidingView>
+  );
+}
+
+const INBOX_CATEGORIES = [
+  { value: 'all', title: 'Toate' },
+  { value: 'direct', title: 'Directe' },
+  { value: 'channels', title: 'Canale' },
+];
+
+function Filter({ title, selected, onPress }) {
+  const styles = useStyles(makeStyles);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      aria-pressed={Platform.OS === 'web' ? selected : undefined}
+      style={({ pressed }) => [styles.filter, selected && styles.selectedFilter, pressed && styles.filterPressed]}
+    >
+      <T v="label" color={selected ? CHAT_HEADER.text : CHAT_HEADER.muted} style={selected && styles.selectedFilterText}>{title}</T>
+    </Pressable>
+  );
+}
+
+function SearchField({ value, onChangeText, label, placeholder, inHeader = false }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
+  const [focused, setFocused] = useState(false);
+  const muted = inHeader ? CHAT_HEADER.muted : C.text3;
+  return (
+    <View style={[styles.search, inHeader && styles.heroSearch, focused && (inHeader ? styles.heroSearchFocused : styles.searchFocused)]}>
+      <Icon name="search" size={19} color={muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder={placeholder}
+        placeholderTextColor={inHeader ? CHAT_HEADER.muted : C.placeholder}
+        style={[styles.searchInput, inHeader && styles.heroSearchInput]}
+        autoCorrect={false}
+        autoCapitalize="none"
+        returnKeyType="search"
+        maxFontSizeMultiplier={1.6}
+        accessibilityLabel={label}
+      />
+      {!!value && <IconButton name="close" label="Șterge căutarea" tone="clear" color={muted} onPress={() => onChangeText('')} style={styles.clearSearch} />}
     </View>
   );
 }
 
-function ChannelRow({ c, first, last }) {
+function ChatPersonAvatar({ person, size, inHeader = false }) {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
-  const s = useSession();
-  const title = channelTitle(c, s);
-  const m = c.last_message;
-  const isDm = c.kind === 'dm' && c.member_ids.length === 2;
-  const other = isDm ? s.people.get(c.member_ids.find((id) => id !== s.meId)) : null;
-  const pendingAck = c.id === BROADCAST_ID && c.unread > 0;
-  const preview = m ? (m.kind === 'system' ? m.text : `${m.author_id === s.meId ? 'Tu' : firstName(authorName(m.author_id, s.people))}: ${m.text}`) : 'Niciun mesaj încă';
+  const initials = person?.name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase() || '?';
+  const tint = deptMeta(person?.department).color;
+  return (
+    <View style={[styles.kindIcon, inHeader && styles.heroAvatar, { width: size, height: size, backgroundColor: `${tint}${inHeader || C.scheme === 'dark' ? '38' : '24'}` }]}>
+      <T v="label" color={inHeader ? CHAT_HEADER.text : C.text2} style={[styles.avatarInitials, { fontSize: Math.round(size * 0.34) }]}>{initials}</T>
+    </View>
+  );
+}
+
+function ChannelAvatar({ channel, size = 48, inHeader = false }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
+  const { people, meId } = useSession();
+  const otherId = dmPartnerId(channel, meId);
+  if (otherId) return <ChatPersonAvatar person={people.get(otherId)} size={size} inHeader={inHeader} />;
+
+  const incident = channel.kind === 'incident' && !channel.archived;
+  const broadcast = channel.kind === 'broadcast';
+  let icon = CHANNEL_KIND[channel.kind]?.icon ?? 'hash';
+  if (channel.archived) icon = 'lock';
+  else if (channel.kind === 'dm') icon = 'users';
+  return (
+    <View style={[styles.kindIcon, { width: size, height: size }, incident && styles.incidentIcon, broadcast && styles.announcementIcon]}>
+      <Icon name={icon} size={20} color={incident ? C.criticalText : broadcast ? C.skyText : C.text2} />
+    </View>
+  );
+}
+
+function ChannelRow({ channel }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
+  const session = useSession();
+  const title = channelTitle(channel, session);
+  const message = channel.last_message;
+  const unread = channel.archived ? 0 : channel.unread || 0;
+  const announcement = channel.id === BROADCAST_ID;
+  const pending = announcement && unread > 0;
+  const preview = pending ? (unread === 1 ? '1 anunț de confirmat' : `${unread} anunțuri de confirmat`) : channelPreview(channel, session);
 
   return (
     <Pressable
-      onPress={() => s.setOpenChannel(c.id)}
-      style={({ pressed }) => [styles.row, first && styles.rowFirst, last && styles.rowLast, !first && styles.line, pendingAck && { backgroundColor: C.skySoft }, pressed && { backgroundColor: C.surfaceSunk }]}
+      onPress={() => session.setOpenChannel(channel.id)}
+      style={({ pressed }) => [styles.row, pending && styles.pendingAnnouncementRow, pressed && styles.rowPressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}${c.archived ? ', închis' : c.unread ? `, ${c.unread} necitite` : ''}`}
+      accessibilityLabel={`${title}, ${preview}${channel.archived ? ', închis' : unread && !announcement ? `, ${unread} necitite` : ''}`}
     >
-      {isDm ? (
-        <Avatar name={other?.name ?? '?'} color={deptMeta(other?.department).color} size={42} />
-      ) : (
-        <View style={[styles.kindIcon, c.kind === 'incident' && !c.archived && { backgroundColor: C.criticalSoft }, pendingAck && { backgroundColor: C.sky }]}>
-          <Icon name={CHANNEL_KIND[c.kind]?.icon ?? 'hash'} size={19} color={c.kind === 'incident' && !c.archived ? C.criticalText : pendingAck ? '#0B0B12' : C.text2} />
-        </View>
-      )}
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <T v="bodyStrong" numberOfLines={1} style={{ flex: 1 }} color={c.archived ? C.text3 : C.text}>
-            {title}
-          </T>
-          {!!m && (
-            <T v="caption" color={c.unread ? C.accent : C.text3} style={{ fontVariant: ['tabular-nums'] }}>
-              {clockTime(m.created_at)}
-            </T>
+      <ChannelAvatar channel={channel} />
+      <View style={styles.rowContent}>
+        <T v="heading" numberOfLines={1} color={channel.archived ? C.text3 : C.text}>{title}</T>
+        <T v={pending ? 'label' : 'caption'} color={pending ? C.skyText : unread ? C.text2 : C.text3} numberOfLines={1} style={styles.rowPreview}>{preview}</T>
+      </View>
+      {(message || unread > 0) && (
+        <View style={styles.rowMeta}>
+          {!!message && <T v="caption" color={C.text3} style={[tabular, styles.rowTime]}>{clockTime(message.created_at)}</T>}
+          {unread > 0 && (
+            <View style={[styles.unreadDot, announcement && styles.announcementUnread]}>
+              <T v="caption" color={C.onAccent} style={[tabular, styles.unreadCount]}>{unread > 99 ? '99+' : unread}</T>
+            </View>
           )}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <T v="caption" color={c.unread ? C.text2 : C.text3} numberOfLines={1} style={{ flex: 1 }}>
-            {pendingAck ? 'Anunț nou: confirmă că l-ai citit' : preview}
-          </T>
-          <Badge n={c.archived ? 0 : c.unread} />
-        </View>
-      </View>
+      )}
     </Pressable>
+  );
+}
+
+function ChatEmpty({ title, detail, loading, icon, style, onLayout }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
+  return (
+    <View style={[styles.empty, style]} onLayout={onLayout} aria-live="polite">
+      <View style={styles.emptyIcon}>
+        {loading ? <ActivityIndicator color={C.text3} /> : <Icon name={icon} size={24} color={C.text2} />}
+      </View>
+      <T v="heading" style={styles.centerText}>{title}</T>
+      {!!detail && <T v="caption" color={C.text3} style={styles.centerText}>{detail}</T>}
+    </View>
   );
 }
 
@@ -146,330 +283,511 @@ function NewDmSheet({ visible, onClose }) {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   const { ops, meId, setOpenChannel, reloadChannels } = useSession();
-  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(null);
-  const [error, setError] = useState(null);
-  useEffect(() => {
-    if (visible) {
-      setQ('');
-      setError(null);
-    }
-  }, [visible]);
+  const [error, setError] = useState(false);
+  const request = useRef(null);
+  useEffect(() => () => { request.current = null; }, []);
 
   const people = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = searchKey(query);
     return (ops?.people ?? [])
-      .filter((p) => p.id !== meId && (!needle || p.name.toLowerCase().includes(needle) || deptMeta(p.department).name.toLowerCase().includes(needle) || p.zone_name?.toLowerCase().includes(needle)))
-      .sort((a, b) => Number(b.on_shift) - Number(a.on_shift) || a.name.localeCompare(b.name));
-  }, [ops?.people, q, meId]);
+      .filter((person) => person.id !== meId && searchKey(`${person.name} ${deptMeta(person.department).name} ${person.zone_name ?? ''}`).includes(needle))
+      .sort((a, b) => Number(b.on_shift) - Number(a.on_shift) || a.name.localeCompare(b.name, 'ro'));
+  }, [ops?.people, query, meId]);
 
-  const open = async (p) => {
-    setBusy(p.id);
-    setError(null);
+  const close = () => {
+    request.current = null;
+    setQuery('');
+    setBusy(null);
+    setError(false);
+    onClose();
+  };
+
+  const open = async (person) => {
+    if (request.current) return;
+    const token = Symbol();
+    request.current = token;
+    setBusy(person.id);
+    setError(false);
     try {
-      const ch = await staffApi.dm(meId, p.id);
-      buzz('select');
+      const channel = await staffApi.dm(meId, person.id);
       reloadChannels();
-      onClose();
-      setOpenChannel(ch.id);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(null);
+      if (request.current !== token) return;
+      buzz('select');
+      close();
+      setOpenChannel(channel.id);
+    } catch {
+      if (request.current === token) {
+        request.current = null;
+        setBusy(null);
+        setError(true);
+      }
     }
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Mesaj nou">
-      <View style={styles.search}>
-        <Icon name="person" size={18} color={C.text3} />
-        <TextInput value={q} onChangeText={setQ} placeholder="Nume, departament sau zonă" placeholderTextColor={C.placeholder} style={styles.searchInput} autoCorrect={false} maxFontSizeMultiplier={1.6} />
-      </View>
-      {!!error && (
-        <T v="caption" color={C.criticalText} style={{ marginTop: 8 }}>
-          {error}
-        </T>
-      )}
-      <ScrollView style={{ flexGrow: 0, flexShrink: 1, marginTop: 10 }} keyboardShouldPersistTaps="handled">
-        {people.map((p) => (
-          <Pressable key={p.id} onPress={() => open(p)} style={({ pressed }) => [styles.person, pressed && { backgroundColor: C.surfaceSunk }]} accessibilityRole="button" accessibilityLabel={`Scrie-i lui ${p.name}`}>
-            <Avatar name={p.name} color={deptMeta(p.department).color} size={36} />
-            <View style={{ flex: 1 }}>
-              <T v="label">{p.name}</T>
-              <T v="caption" color={C.text3} numberOfLines={1}>
-                {p.role === 'coordinator' ? 'Coordonator' : deptMeta(p.department).name} · {p.zone_name}
-                {p.on_shift ? '' : ' · în afara turei'}
-              </T>
-            </View>
-            {busy === p.id && <ActivityIndicator color={C.text3} />}
-          </Pressable>
-        ))}
+    <Sheet visible={visible} onClose={close} title="Mesaj nou">
+      <SearchField value={query} onChangeText={setQuery} placeholder="Nume, departament sau zonă" label="Caută un coleg" />
+      {error && <Notice tone="critical" text="Conversația nu s-a putut deschide. Încearcă din nou." style={styles.sheetNotice} />}
+      <ScrollView style={styles.people} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        {people.length === 0 && <ChatEmpty loading={!ops} icon="person" title={ops ? 'Niciun coleg găsit' : 'Se încarcă echipa…'} />}
+        {people.map((person) => {
+          const detail = [person.role === 'coordinator' ? 'Coordonator' : deptMeta(person.department).name, person.zone_name, !person.on_shift && 'În afara turei'].filter(Boolean).join(' · ');
+          return (
+            <Pressable
+              key={person.id}
+              onPress={() => open(person)}
+              disabled={busy !== null}
+              style={({ pressed }) => [styles.person, pressed && styles.rowPressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`${person.name}, ${detail}`}
+              aria-busy={busy === person.id}
+            >
+              <ChatPersonAvatar person={person} size={42} />
+              <View style={styles.expand}>
+                <T v="heading" numberOfLines={1}>{person.name}</T>
+                <T v="caption" color={C.text3} numberOfLines={2}>{detail}</T>
+              </View>
+              {busy === person.id ? <ActivityIndicator color={C.text3} /> : <Icon name="right" size={16} color={C.text3} />}
+            </Pressable>
+          );
+        })}
       </ScrollView>
     </Sheet>
   );
 }
 
-// ------------------------------------------------------------------ thread
+function threadSubtitle(channel, session) {
+  if (!channel) return 'Date simulate';
+  if (channel.archived) return 'Incident închis · Date simulate';
+  const other = session.people.get(dmPartnerId(channel, session.meId));
+  if (other) return `${other.role === 'coordinator' ? 'Coordonator' : deptMeta(other.department).name} · Date simulate`;
+  if (channel.kind === 'broadcast') return 'Pentru toată echipa · Date simulate';
+  const count = channel.member_ids.length;
+  return `${count} ${count === 1 ? 'membru' : 'membri'} · Date simulate`;
+}
+
+function sameGroup(message, other) {
+  if (!other || message.kind === 'system' || other.kind === 'system' || message.delivery || other.delivery) return false;
+  return message.author_id === other.author_id && Math.abs(Date.parse(message.created_at) - Date.parse(other.created_at)) < 5 * 60_000 && sameDay(message, other);
+}
+
+function sameDay(message, other) {
+  return !!other && calendarDay.format(new Date(message.created_at)) === calendarDay.format(new Date(other.created_at));
+}
 
 function Thread({ id }) {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   const insets = useSafeAreaInsets();
-  const s = useSession();
-  const { messages, channel, reload, error } = useChannelMessages(id, s.meId, true);
-  const [pending, setPending] = useState([]);
+  const session = useSession();
+  const { meId, reloadChannels, setOpenChannel, tab } = session;
+  const { messages, channel, reload, error } = useChannelMessages(id, meId, tab === 'chat');
+  const [outbox, setOutbox] = useState([]);
   const [text, setText] = useState('');
-  const [sendError, setSendError] = useState(null);
   const [focused, setFocused] = useState(false);
+  const sending = useRef(false);
+  const localSequence = useRef(0);
+  const listRef = useRef(null);
 
-  const listed = s.channels.find((c) => c.id === id);
-  const ch = channel ?? listed;
-  const title = ch ? channelTitle(ch, s) : '…';
-  const member = ch?.member_ids?.includes(s.meId);
-  const isBroadcast = id === BROADCAST_ID || ch?.kind === 'broadcast';
-  const coordinator = s.me?.role === 'coordinator';
-  const canWrite = !!ch && member && !ch.archived && (!isBroadcast || coordinator);
+  const listed = session.channels.find((item) => item.id === id);
+  const current = channel ?? listed;
+  const title = current ? channelTitle(current, session) : 'Conversație';
+  const isBroadcast = id === BROADCAST_ID || current?.kind === 'broadcast';
+  const direct = !!current && !!dmPartnerId(current, meId);
+  const canWrite = current?.member_ids.includes(meId) && !current.archived && (!isBroadcast || session.me?.role === 'coordinator');
 
-  // Leaving a conversation refreshes the list at once: opening it marked messages read on the server.
-  useEffect(() => () => s.reloadChannels(), []); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // Opening a conversation marks it read. Refresh the inbox as soon as the user returns to it.
+  useEffect(() => () => { reloadChannels(); }, [reloadChannels]);
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      s.setOpenChannel(null);
+    if (tab !== 'chat' || Platform.OS !== 'android') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      setOpenChannel(null);
       return true;
     });
-    return () => sub.remove();
-  }, [s.setOpenChannel]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => listener.remove();
+  }, [tab, setOpenChannel]);
 
-  // Newest first for the inverted list; my unsent messages sit at the bottom until the server has them.
-  const data = useMemo(() => [...pending.map((p) => ({ ...p, pending: true })), ...[...messages].reverse()], [messages, pending]);
+  const serverIds = useMemo(() => new Set(messages.map((message) => message.id)), [messages]);
+  if (outbox.some((item) => serverIds.has(item.id))) {
+    setOutbox(outbox.filter((item) => !serverIds.has(item.id)));
+  }
+  const data = useMemo(() => {
+    const history = [...messages].reverse();
+    if (!outbox.length) return history;
+    const local = outbox.filter((item) => !serverIds.has(item.id));
+    return [...local, ...history].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }, [messages, outbox, serverIds]);
+  const busy = outbox[0]?.delivery === 'pending';
+  const dismiss = (localId) => setOutbox((items) => items.filter((item) => item.id !== localId));
 
-  const send = async () => {
-    const body = text.trim();
-    if (!body) return;
-    const local = { id: `local-${Date.now()}`, author_id: s.meId, text: body, created_at: new Date().toISOString(), kind: 'text', read_by: {} };
-    setPending((p) => [local, ...p]);
-    setText('');
-    setSendError(null);
+  const send = async (retry) => {
+    const body = retry?.text ?? text.trim();
+    if (!body || !canWrite || sending.current) return;
+    sending.current = true;
+    const local = {
+      id: retry?.id ?? `local-${++localSequence.current}`,
+      author_id: meId,
+      text: body,
+      created_at: session.ops?.now ?? new Date().toISOString(),
+      kind: 'text',
+      delivery: 'pending',
+    };
+    setOutbox((items) => [local, ...items.filter((item) => item.id !== local.id)]);
+    if (!retry) setText('');
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
     buzz('tap');
     try {
-      await staffApi.post(id, s.meId, body);
-      await reload();
-      s.reloadChannels();
-    } catch (e) {
-      setSendError(e.message);
-      setText(body);
+      const posted = await staffApi.post(id, meId, body);
+      setOutbox((items) => items.map((item) => item.id === local.id ? posted : item));
+      reload();
+      reloadChannels();
+    } catch (error) {
+      // A transport failure can happen after the server has already saved the message.
+      const rejected = error.status >= 400 && error.status < 500 && error.status !== 408;
+      setOutbox((items) => items.map((item) => item.id === local.id ? { ...item, delivery: rejected ? 'failed' : 'uncertain' } : item));
+      if (!rejected) reload();
     } finally {
-      setPending((p) => p.filter((m) => m.id !== local.id));
+      sending.current = false;
     }
   };
 
-  const subtitle = !ch
-    ? ''
-    : ch.archived
-      ? 'Arhivat · incident închis'
-      : isBroadcast
-        ? 'De la coordonatori, pentru toată echipa'
-        : `${ch.member_ids.length} ${ch.member_ids.length === 1 ? 'membru' : 'membri'}`;
-
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.threadHeader, { paddingTop: insets.top + 6 }]}>
-        <IconButton name="left" label="Înapoi la canale" tone="clear" onPress={() => s.setOpenChannel(null)} />
-        <View style={{ flex: 1 }}>
-          <T v="heading" numberOfLines={1} accessibilityRole="header">
-            {title}
-          </T>
-          <T v="caption" color={C.text3} numberOfLines={1}>
-            {subtitle}
-          </T>
+    <KeyboardAvoidingView style={styles.thread} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[styles.threadHeader, { paddingTop: insets.top + 10 }]}>
+        <IconButton name="left" label="Înapoi la conversații" tone="clear" color={CHAT_HEADER.text} style={styles.threadBack} onPress={() => setOpenChannel(null)} />
+        {current && <ChannelAvatar channel={current} size={46} inHeader />}
+        <View style={styles.expand}>
+          <T v="heading" color={CHAT_HEADER.text} style={styles.threadTitle} numberOfLines={2} accessibilityRole="header">{title}</T>
+          <T v="caption" color={CHAT_HEADER.muted} numberOfLines={2}>{threadSubtitle(current, session)}</T>
         </View>
       </View>
+      {error && !!data.length && <Notice icon="server" tone="warn" text="Mesajele nu se pot actualiza momentan." style={styles.threadNotice} />}
 
       <FlatList
+        ref={listRef}
         inverted
         data={data}
-        keyExtractor={(m) => m.id}
-        contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 12 }}
-        keyboardDismissMode="interactive"
+        keyExtractor={(message) => message.id}
+        contentContainerStyle={styles.messageList}
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item, index }) => <Message m={item} prev={data[index + 1]} broadcast={isBroadcast} onAck={() => Promise.all([reload(), s.reloadChannels()])} />}
-        ListEmptyComponent={
-          <View style={{ transform: [{ scaleY: -1 }], paddingVertical: 60, alignItems: 'center' }}>
-            {error ? (
-              <T v="caption" color={C.criticalText}>
-                {error.message}
-              </T>
-            ) : channel ? (
-              <T v="label" color={C.text3}>
-                Niciun mesaj încă. Scrie primul.
-              </T>
-            ) : (
-              <ActivityIndicator color={C.text3} />
-            )}
-          </View>
-        }
+        renderItem={({ item, index }) => {
+          const older = data[index + 1];
+          const newer = data[index - 1];
+          return (
+            <View>
+              {!sameDay(item, older) && <DayDivider date={item.created_at} />}
+              <Message
+                message={item}
+                groupStart={!sameGroup(item, older)}
+                groupEnd={!sameGroup(item, newer)}
+                broadcast={isBroadcast}
+                direct={direct}
+                retry={item.delivery === 'failed' && canWrite && !busy ? () => send(item) : null}
+                dismiss={item.delivery === 'uncertain' ? () => dismiss(item.id) : null}
+                onAck={() => Promise.all([reload(), reloadChannels()])}
+              />
+            </View>
+          );
+        }}
+        ListEmptyComponent={(
+          <ChatEmpty
+            icon={error ? 'server' : isBroadcast ? 'megaphone' : 'chat'}
+            loading={!error && !channel}
+            title={error ? 'Mesajele nu s-au încărcat' : channel ? 'Încă nu sunt mesaje' : 'Se încarcă mesajele…'}
+            detail={error ? 'Încercăm din nou automat.' : channel && canWrite ? 'Scrie primul mesaj.' : null}
+          />
+        )}
       />
 
-      <View style={[styles.composerWrap, { paddingBottom: focused ? 8 : Math.max(insets.bottom, 10) }]}>
-        {!!sendError && <Notice tone="critical" text={sendError} style={{ marginBottom: 8 }} />}
-        {canWrite ? (
-          <View style={styles.composer}>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder={isBroadcast ? 'Anunț pentru toată echipa…' : 'Mesaj…'}
-              placeholderTextColor={C.placeholder}
-              style={styles.input}
-              multiline
-              maxLength={2000}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              maxFontSizeMultiplier={1.6}
-              accessibilityLabel="Mesaj"
-              {...WEB_ONE_ROW}
+      {current && (
+        <View style={[styles.composerWrap, { paddingBottom: focused ? 9 : Math.max(insets.bottom, 12) }]}>
+          {canWrite ? (
+            <View style={styles.composerRow}>
+              <View style={[styles.composer, focused && styles.composerFocused]}>
+                <TextInput
+                  value={text}
+                  onChangeText={setText}
+                  placeholder={isBroadcast ? 'Scrie un anunț…' : 'Scrie un mesaj…'}
+                  placeholderTextColor={C.placeholder}
+                  style={styles.input}
+                  multiline
+                  maxLength={2000}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => setFocused(false)}
+                  maxFontSizeMultiplier={1.6}
+                  accessibilityLabel={isBroadcast ? 'Anunț' : 'Mesaj'}
+                  {...WEB_ONE_ROW}
+                />
+              </View>
+              <SendButton disabled={!text.trim() || busy} onPress={() => send()} />
+            </View>
+          ) : (
+            <Notice
+              icon={current.archived || !isBroadcast ? 'lock' : 'megaphone'}
+              text={current.archived ? 'Incident închis. Canalul a fost arhivat.' : isBroadcast ? 'Confirmă fiecare anunț cu „Am citit”.' : 'Doar membrii canalului pot trimite mesaje.'}
             />
-            <SendButton disabled={!text.trim()} onPress={send} />
-          </View>
-        ) : ch ? (
-          <Notice
-            icon={ch.archived ? 'lock' : isBroadcast ? 'megaphone' : 'lock'}
-            text={ch.archived ? 'Incident închis. Canalul a fost arhivat.' : isBroadcast ? 'Doar coordonatorii scriu aici. Confirmă fiecare anunț cu „Am citit”.' : 'Nu ești membru al acestui canal. Poți doar citi.'}
-          />
-        ) : null}
-      </View>
+          )}
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
 
+function DayDivider({ date }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
+  const day = localeDay.format(new Date(date));
+  return (
+    <View style={styles.dayDivider}>
+      <T v="caption" color={C.text2} style={styles.dayLabel}>{day.charAt(0).toUpperCase() + day.slice(1)}</T>
+    </View>
+  );
+}
+
 function SendButton({ disabled, onPress }) {
+  const styles = useStyles(makeStyles);
   const { C } = useTheme();
   return (
     <Press
       onPress={onPress}
       disabled={disabled}
+      aria-disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel="Trimite"
-      style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: disabled ? C.surfaceSunk : C.accentFill }}
+      style={[styles.send, disabled && styles.sendDisabled]}
     >
-      <Icon name="send" size={18} color={disabled ? C.text3 : C.onAccent} strokeWidth={2.4} />
+      <Icon name="send" size={21} color={disabled ? C.text3 : C.onAccent} strokeWidth={2.25} />
     </Press>
   );
 }
 
-function Message({ m, prev, broadcast, onAck }) {
+function Delivery({ message, mine, read, direct, retry, dismiss }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
+  if (message.delivery === 'failed' || message.delivery === 'uncertain') {
+    const uncertain = message.delivery === 'uncertain';
+    const action = uncertain ? dismiss : retry;
+    return (
+      <View style={styles.delivery} aria-live="polite">
+        <T v="caption" color={uncertain ? C.warnText : C.criticalText}>{uncertain ? 'Trimitere neconfirmată' : 'Trimiterea a eșuat'}</T>
+        {action && (
+          <Press accessibilityRole="button" onPress={action} style={styles.retry}>
+            <T v="label" color={C.accent}>{uncertain ? 'Ascunde' : 'Reîncearcă'}</T>
+          </Press>
+        )}
+      </View>
+    );
+  }
+  const label = message.delivery === 'pending' ? 'Se trimite…' : clockTime(message.created_at);
+  const readLabel = direct ? 'Citit' : 'Citit de cel puțin un membru';
+  return (
+    <View style={styles.delivery} aria-live={message.delivery ? 'polite' : undefined}>
+      <T v="caption" color={C.text3} style={tabular}>{label}</T>
+      {mine && !message.delivery && (
+        <View accessible accessibilityLabel={read ? readLabel : 'Trimis'}>
+          <Icon name={read ? 'checks' : 'check'} size={15} color={read ? C.accent : C.text3} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Message({ message, groupStart, groupEnd, broadcast, direct, retry, dismiss, onAck }) {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   const { meId, people } = useSession();
-  const mine = m.author_id === meId;
-  const [acking, setAcking] = useState(false);
+  const mine = message.author_id === meId;
+  const name = authorName(message.author_id, people);
+  const color = deptMeta(people.get(message.author_id)?.department).color;
 
-  if (m.kind === 'system') {
+  if (message.kind === 'system') {
     return (
-      <Animated.View entering={FadeIn.duration(180)} style={styles.system}>
-        <T v="caption" color={C.text3} style={{ textAlign: 'center' }}>
-          {m.text}
-        </T>
-        <T v="caption" color={C.text3} style={{ fontVariant: ['tabular-nums'], opacity: 0.7 }}>
-          {clockTime(m.created_at)}
-        </T>
-      </Animated.View>
+      <View style={styles.system}>
+        <Icon name="clock" size={14} color={C.text3} />
+        <T v="caption" color={C.text3} style={styles.expand}>{message.text}</T>
+        <T v="caption" color={C.text3} style={tabular}>{clockTime(message.created_at)}</T>
+      </View>
     );
   }
 
-  const author = people.get(m.author_id);
-  const color = deptMeta(author?.department).color;
+  if (broadcast) return <Announcement {...{ message, mine, name, color, retry, dismiss, onAck }} />;
 
-  if (broadcast) {
-    const acked = mine || !!m.read_by?.[meId];
-    const ack = async () => {
-      setAcking(true);
-      try {
-        await staffApi.ack(m.id, meId);
-        buzz('success');
-        await onAck();
-      } finally {
-        setAcking(false);
-      }
-    };
-    return (
-      <Animated.View entering={FadeInDown.duration(220)} style={[styles.announce, !acked && { borderColor: C.sky, borderWidth: 1.5 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Avatar name={authorName(m.author_id, people)} color={color} size={24} />
-          <T v="label" style={{ flex: 1 }} numberOfLines={1}>
-            {authorName(m.author_id, people)}
-          </T>
-          <T v="caption" color={C.text3}>
-            {clockTime(m.created_at)}
-          </T>
-        </View>
-        <T v="body">{m.text}</T>
-        {mine ? (
-          <T v="caption" color={C.text3}>
-            Trimis de tine · {Object.keys(m.read_by ?? {}).length - 1} confirmări
-          </T>
-        ) : acked ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name="checks" size={16} color={C.okText} />
-            <T v="caption" color={C.okText}>
-              Ai confirmat
-            </T>
-          </View>
-        ) : (
-          <Button small title="Am citit" icon="check" variant="ink" onPress={ack} loading={acking} style={{ alignSelf: 'flex-start' }} />
-        )}
-      </Animated.View>
-    );
-  }
-
-  const grouped = prev && prev.kind !== 'system' && prev.author_id === m.author_id;
+  const read = mine && Object.keys(message.read_by ?? {}).some((id) => id !== meId);
   return (
-    <View style={[styles.msgRow, mine && { justifyContent: 'flex-end' }, !grouped && { marginTop: 10 }]}>
-      {!mine && <View style={{ width: 28 }}>{!grouped && <Avatar name={authorName(m.author_id, people)} color={color} size={28} />}</View>}
-      <View style={[styles.bubble, mine ? styles.mine : styles.theirs, m.pending && { opacity: 0.6 }]}>
-        {!mine && !grouped && (
-          <T v="caption" color={C.scheme === 'dark' ? color : C.text2} style={{ fontFamily: F.bodySemi, marginBottom: 2 }}>
-            {authorName(m.author_id, people)}
-          </T>
-        )}
-        <T v="body" color={mine ? C.onAccent : C.text}>
-          {m.text}
-        </T>
-        <T v="caption" color={mine ? 'rgba(31,6,19,0.6)' : C.text3} style={styles.time}>
-          {m.pending ? 'se trimite…' : clockTime(m.created_at)}
-        </T>
+    <View style={[styles.msgRow, mine && styles.ownRow, groupStart && styles.groupStart]}>
+      {!mine && !direct && <View style={styles.messageAvatar}>{groupEnd && <Avatar name={name} color={color} size={30} />}</View>}
+      <View style={[styles.messageBody, mine && styles.ownMessageBody]}>
+        {groupStart && !mine && !direct && <T v="label" color={C.text2} numberOfLines={1} style={styles.sender}>{name}</T>}
+        <View style={[styles.bubble, mine ? styles.mine : styles.theirs, !groupStart && (mine ? styles.ownJoinTop : styles.otherJoinTop), (mine ? styles.ownTail : styles.otherTail)]}>
+          <T selectable style={styles.messageText}>{message.text}</T>
+        </View>
+        {(groupEnd || message.delivery) && <Delivery message={message} mine={mine} read={read} direct={direct} retry={retry} dismiss={dismiss} />}
       </View>
     </View>
   );
 }
 
-// react-native-web makes a multiline input two rows tall by default; start at one like on phones.
-const WEB_ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : null;
+function Announcement({ message, mine, name, color, retry, dismiss, onAck }) {
+  const styles = useStyles(makeStyles);
+  const { C } = useTheme();
+  const { meId } = useSession();
+  const [ackState, setAckState] = useState(null);
+  const acked = mine || ackState === 'done' || !!message.read_by?.[meId];
+  const count = Object.keys(message.read_by ?? {}).filter((id) => id !== message.author_id).length;
 
-const makeStyles = (C) =>
-  StyleSheet.create({
-    listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, minHeight: 48 },
-    sectionTitle: { marginTop: 18, marginBottom: 8, marginLeft: 4 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: C.surface, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-    rowFirst: { borderTopLeftRadius: RADIUS.card, borderTopRightRadius: RADIUS.card, borderCurve: 'continuous', borderTopWidth: StyleSheet.hairlineWidth },
-    rowLast: { borderBottomLeftRadius: RADIUS.card, borderBottomRightRadius: RADIUS.card, borderCurve: 'continuous', borderBottomWidth: StyleSheet.hairlineWidth },
-    line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-    kindIcon: { width: 42, height: 42, borderRadius: 14, borderCurve: 'continuous', backgroundColor: C.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
+  const ack = async () => {
+    setAckState('pending');
+    try {
+      await staffApi.ack(message.id, meId);
+      setAckState('done');
+      buzz('success');
+      onAck();
+    } catch {
+      setAckState('failed');
+    }
+  };
 
-    search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, paddingHorizontal: 14, borderRadius: RADIUS.pill, backgroundColor: C.surfaceSunk },
-    searchInput: { flex: 1, fontFamily: F.body, fontSize: 15, color: C.text, height: 46 },
-    person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 4, borderRadius: RADIUS.md },
+  return (
+    <View style={[styles.announce, !acked && styles.unconfirmed]}>
+      <View style={styles.announceHeader}>
+        <Avatar name={name} color={color} size={30} />
+        <T v="label" style={styles.expand} numberOfLines={1}>{name}</T>
+        {!message.delivery && <T v="caption" color={C.text3} style={tabular}>{clockTime(message.created_at)}</T>}
+      </View>
+      <T selectable style={styles.messageText}>{message.text}</T>
+      {mine ? (
+        message.delivery ? <Delivery message={message} retry={retry} dismiss={dismiss} /> : <T v="caption" color={C.text3}>{count} {count === 1 ? 'confirmare' : 'confirmări'}</T>
+      ) : acked ? (
+        <View style={styles.acknowledged} aria-live="polite">
+          <Icon name="checks" size={16} color={C.okText} />
+          <T v="caption" color={C.okText}>Ai confirmat</T>
+        </View>
+      ) : (
+        <>
+          {ackState === 'failed' && <Notice tone="critical" text="Confirmarea nu s-a trimis. Încearcă din nou." />}
+          <Button title="Am citit" icon="check" variant="ink" onPress={ack} loading={ackState === 'pending'} style={styles.ackButton} />
+        </>
+      )}
+    </View>
+  );
+}
 
-    threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingBottom: 10, backgroundColor: C.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
-    system: { alignSelf: 'center', maxWidth: '88%', alignItems: 'center', gap: 2, paddingHorizontal: 12, paddingVertical: 8, marginTop: 10, borderRadius: RADIUS.md, backgroundColor: C.surfaceSunk },
-    announce: { gap: 10, padding: 14, marginTop: 12, borderRadius: RADIUS.card, borderCurve: 'continuous', backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-    msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 3 },
-    bubble: { maxWidth: '78%', paddingHorizontal: 13, paddingTop: 8, paddingBottom: 6, borderRadius: 20, borderCurve: 'continuous' },
-    mine: { backgroundColor: C.accentFill, borderBottomRightRadius: 6 },
-    theirs: { backgroundColor: C.surface, borderBottomLeftRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-    time: { alignSelf: 'flex-end', marginTop: 2, fontSize: 11, fontVariant: ['tabular-nums'] },
-
-    composerWrap: { paddingHorizontal: 12, paddingTop: 8, backgroundColor: C.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-    composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 4, paddingLeft: 16, borderRadius: 24, backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.borderStrong },
-    input: { flex: 1, minHeight: 40, maxHeight: 120, paddingTop: 10, paddingBottom: 10, fontFamily: F.body, fontSize: 15, color: C.text },
-  });
+const makeStyles = (C) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: C.bg },
+  expand: { flex: 1, minWidth: 0 },
+  inboxScreen: { flex: 1, backgroundColor: C.scheme === 'dark' ? '#101016' : C.bg },
+  inboxHero: {
+    backgroundColor: CHAT_HEADER.background,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    paddingHorizontal: 20,
+    paddingBottom: 15,
+  },
+  heroPink: { position: 'absolute', top: -103, right: -52, width: 254, height: 254, borderRadius: 127, backgroundColor: 'rgba(255, 160, 209, 0.13)' },
+  heroSky: { position: 'absolute', bottom: -155, left: -123, width: 292, height: 292, borderRadius: 146, backgroundColor: 'rgba(173, 226, 255, 0.11)' },
+  inbox: { paddingTop: 16, paddingHorizontal: 18 },
+  listHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 19 },
+  headerText: { flex: 1, minWidth: 0, gap: 3 },
+  inboxTitle: { textTransform: 'none', fontSize: 33, lineHeight: 36, letterSpacing: -0.75 },
+  newMessage: { borderWidth: 0, backgroundColor: CHAT_HEADER.accent },
+  heroAvatar: { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.22)' },
+  avatarInitials: { fontFamily: F.title, letterSpacing: 0.2 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 15, paddingRight: 10, borderRadius: RADIUS.pill, backgroundColor: C.surfaceSoft, borderWidth: 1, borderColor: C.border },
+  heroSearch: { flex: 1, minWidth: 0, backgroundColor: CHAT_HEADER.control, borderColor: 'rgba(255, 255, 255, 0.16)' },
+  heroSearchFocused: { borderColor: CHAT_HEADER.accent },
+  heroSearchInput: { color: CHAT_HEADER.text },
+  searchFocused: { borderColor: C.accent },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 46, paddingVertical: 9, fontFamily: F.body, fontSize: 16, color: C.text },
+  clearSearch: { marginRight: -8 },
+  unreadFilter: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: CHAT_HEADER.control, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.17)' },
+  unreadFilterOn: { backgroundColor: CHAT_HEADER.accent, borderColor: CHAT_HEADER.accent },
+  unreadSignal: { position: 'absolute', top: 9, right: 8, width: 6, height: 6, borderRadius: 3, backgroundColor: CHAT_HEADER.accent },
+  unreadSignalOn: { backgroundColor: C.onAccent },
+  filters: { flexDirection: 'row', gap: 4, padding: 3, marginTop: 12, borderRadius: RADIUS.pill, backgroundColor: 'rgba(11, 6, 18, 0.25)' },
+  filter: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3, minHeight: 44, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: 'transparent' },
+  selectedFilter: { backgroundColor: 'rgba(255, 160, 209, 0.15)', borderColor: 'rgba(255, 160, 209, 0.24)' },
+  selectedFilterText: { color: CHAT_HEADER.accent, fontFamily: F.bodyBold },
+  filterPressed: { opacity: 0.75 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 72,
+    marginBottom: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: C.scheme === 'dark' ? C.surfaceSoft : C.surface,
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: C.border,
+    shadowColor: C.shadow,
+    shadowOpacity: C.scheme === 'dark' ? 0 : 0.055,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: C.scheme === 'dark' ? 0 : 1,
+  },
+  rowContent: { flex: 1, minWidth: 0, gap: 4 },
+  rowPreview: { fontSize: 13 },
+  rowMeta: { alignItems: 'flex-end', alignSelf: 'stretch', justifyContent: 'center', gap: 4 },
+  rowTime: { fontSize: 11.5 },
+  rowPressed: { backgroundColor: C.surfaceSunk },
+  pendingAnnouncementRow: { borderColor: C.scheme === 'dark' ? '#355362' : '#BBDBEF' },
+  kindIcon: { borderRadius: RADIUS.pill, backgroundColor: C.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
+  incidentIcon: { backgroundColor: C.criticalSoft },
+  announcementIcon: { backgroundColor: C.skySoft },
+  unreadDot: { alignItems: 'center', justifyContent: 'center', minWidth: 20, minHeight: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: C.accentFill },
+  announcementUnread: { backgroundColor: C.sky },
+  unreadCount: { fontSize: 11, fontFamily: F.bodyBold },
+  inboxNotice: { marginBottom: 12 },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 42, paddingHorizontal: 12 },
+  emptyIcon: { width: 51, height: 51, marginBottom: 6, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, backgroundColor: C.surfaceSunk },
+  centerText: { textAlign: 'center' },
+  people: { flexGrow: 0, flexShrink: 1, marginTop: 12 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 6, borderRadius: RADIUS.md },
+  sheetNotice: { marginTop: 8 },
+  thread: { flex: 1, backgroundColor: C.scheme === 'dark' ? '#13121B' : '#F4F2F7' },
+  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 17, backgroundColor: CHAT_HEADER.background },
+  threadBack: { backgroundColor: CHAT_HEADER.control },
+  threadTitle: { marginBottom: 1, fontFamily: F.title, fontSize: 24, lineHeight: 28 },
+  threadNotice: { marginTop: 10, marginHorizontal: 16 },
+  messageList: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 18, paddingVertical: 14 },
+  dayDivider: { alignItems: 'center', marginTop: 6, marginBottom: 5 },
+  dayLabel: { overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, borderRadius: RADIUS.pill, backgroundColor: C.surfaceSunk },
+  system: { flexDirection: 'row', alignSelf: 'center', maxWidth: '94%', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 7, marginVertical: 9, borderRadius: RADIUS.md, backgroundColor: C.surfaceSunk },
+  announce: { gap: 12, padding: 16, marginTop: 12, borderRadius: 22, borderCurve: 'continuous', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  unconfirmed: { backgroundColor: C.skySoft, borderColor: C.scheme === 'dark' ? '#29516C' : C.sky },
+  announceHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  acknowledged: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ackButton: { alignSelf: 'flex-start', minHeight: 44 },
+  msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 4 },
+  ownRow: { justifyContent: 'flex-end' },
+  groupStart: { marginTop: 17 },
+  messageAvatar: { width: 30, paddingBottom: 22 },
+  messageBody: { alignItems: 'flex-start', maxWidth: '83%', minWidth: 0 },
+  ownMessageBody: { alignItems: 'flex-end' },
+  sender: { marginBottom: 4, marginLeft: 5 },
+  bubble: { maxWidth: '100%', paddingHorizontal: 15, paddingVertical: 11, borderRadius: 21, borderCurve: 'continuous' },
+  mine: { backgroundColor: C.scheme === 'dark' ? '#223A51' : '#D9EEFC' },
+  theirs: { backgroundColor: C.scheme === 'dark' ? '#232232' : '#FFFFFF' },
+  ownTail: { borderBottomRightRadius: 7 },
+  otherTail: { borderBottomLeftRadius: 7 },
+  ownJoinTop: { borderTopRightRadius: 7 },
+  otherJoinTop: { borderTopLeftRadius: 7 },
+  messageText: { ...(Platform.OS === 'web' ? { overflowWrap: 'anywhere' } : null), lineHeight: 22 },
+  delivery: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 4, paddingHorizontal: 5 },
+  retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
+  composerWrap: { paddingHorizontal: 16, paddingTop: 11, backgroundColor: C.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  composer: { flex: 1, minWidth: 0, paddingHorizontal: 16, borderRadius: 24, borderCurve: 'continuous', backgroundColor: C.surfaceSoft, borderWidth: 1, borderColor: C.border },
+  composerFocused: { borderColor: C.accent },
+  input: { minHeight: 46, maxHeight: 116, paddingTop: 11, paddingBottom: 11, fontFamily: F.body, fontSize: 16, lineHeight: 22, color: C.text, textAlignVertical: 'top' },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accentFill },
+  sendDisabled: { backgroundColor: C.surfaceSunk },
+});
