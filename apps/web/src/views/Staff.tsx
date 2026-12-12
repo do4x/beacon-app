@@ -1,64 +1,46 @@
-import { useEffect, useMemo, useState } from "react";
-import L from "leaflet";
-import { Marker, Polygon, Tooltip } from "react-leaflet";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { INCIDENT_TYPES, type Alert, type Incident, type IncidentType, type Zone } from "../../../../packages/shared/types.ts";
-import { centroid, pointInPolygon } from "../../../../packages/shared/geo.ts";
-import { pressureColor, zonePressure } from "../../../../packages/shared/pressure.ts";
-import { MapView } from "../components/MapView.tsx";
-import { toLatLng } from "../lib/map.ts";
+import { pointInPolygon } from "../../../../packages/shared/geo.ts";
+import { zonePressure } from "../../../../packages/shared/pressure.ts";
+import { INTENT_LABEL, OpsMap, SEV_COLOR, TEAMS, TYPE_META, WINDOW_MIN, ago } from "../components/OpsMap.tsx";
 import { useOpsData } from "../lib/useOpsData.ts";
 import { DemoPanel } from "../components/DemoPanel.tsx";
 import { HomeButton } from "../components/HomeButton.tsx";
+import { ChatPanel, IdentityPicker, TasksPanel } from "../components/StaffChat.tsx";
+import { useMyChannels, useStaffIdentity, useStaffOps, type StaffTask } from "../lib/staffChat.ts";
+import { CamerasLayers2D, CamerasLegend, CamerasPanel, CamerasToolbar, useCameras } from "../components/CamerasLayer.tsx";
 
-const WINDOW_MIN = 5;
-const TYPE_META: Record<IncidentType, { icon: string; label: string }> = {
-  medical: { icon: "🚑", label: "Medical" },
-  security: { icon: "🛡️", label: "Securitate" },
-  crowd: { icon: "👥", label: "Aglomerație" },
-  lost_person: { icon: "🧒", label: "Persoană pierdută" },
-  technical: { icon: "🔧", label: "Tehnic" },
-  cleanliness: { icon: "🧹", label: "Curățenie" },
-  other: { icon: "❗", label: "Altele" },
-};
-const SEV_COLOR = { 1: "#facc15", 2: "#fb923c", 3: "#ef4444" } as const;
-const TEAMS = ["Echipa Medicală", "Securitate A", "Securitate B", "Staff Arena", "Staff Food Corner", "Staff Transport", "Curățenie", "Help Desk"];
-const INTENT_LABEL: Record<string, string> = {
-  water: "apă", toilet: "toalete", queue: "cozi", crowd: "aglomerație", safety: "siguranță", medical: "medical", transport: "transport",
-  schedule: "program", directions: "direcții", food: "mâncare", drink: "băuturi", lost_found: "pierdute", tickets_payment: "bilete/plată",
-  info: "info", complaint: "plângeri", smalltalk: "small talk", other: "altele",
-};
-
-const ago = (iso: string) => {
-  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-  return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
-};
-
-function incidentIcon(i: Incident, isNew: boolean) {
-  const c = SEV_COLOR[i.severity] ?? "#fb923c";
-  return L.divIcon({
-    className: "",
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-    html: `<div style="position:relative;width:34px;height:34px">${isNew || i.severity === 3 ? `<div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;background:${c}"></div>` : ""}<div style="position:absolute;inset:2px;border-radius:9999px;background:#14051f;border:3px solid ${c};display:flex;align-items:center;justify-content:center;font-size:15px;opacity:${i.status === "assigned" ? 0.75 : 1}">${TYPE_META[i.type].icon}</div></div>`,
-  });
-}
-
-function alertIcon() {
-  return L.divIcon({
-    className: "",
-    iconSize: [70, 70],
-    iconAnchor: [35, 35],
-    html: `<div style="position:relative;width:70px;height:70px;pointer-events:none"><div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;border:4px solid #ec1c8c"></div><div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;border:4px solid #ec1c8c;animation-delay:.8s"></div></div>`,
-  });
-}
+const Map3D = lazy(() => import("../components/Map3D.tsx"));
+const NO_FILTERS = new Set<string>();
+type Tab = "alerts" | "incidents" | "tasks" | "chat" | "cameras" | "signals";
 
 export function Staff() {
   const ops = useOpsData();
   const demo = new URLSearchParams(window.location.search).has("demo");
-  const [tab, setTab] = useState<"alerts" | "incidents" | "signals">("alerts");
+  const [tab, setTabState] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") as Tab | null) ?? "alerts");
+  // CCTV layer (simulated plan: coverage, blind zones, crowd heatmap) and the 2D / 3D view of the ops map.
+  const [camsOn, setCamsOn] = useState(() => new URLSearchParams(window.location.search).get("tab") === "cameras");
+  const [mode, setMode] = useState<"2d" | "3d">("2d");
+  const cams = useCameras(camsOn || mode === "3d");
+  const setTab = (t: Tab) => { setTabState(t); if (t === "cameras") setCamsOn(true); };
+  const [opsFocusAt, setOpsFocusAt] = useState(0);
+  const staff = useStaffOps();
+  const [me, setMe] = useStaffIdentity();
+  const myChannels = useMyChannels(me);
+  const [openChannel, setOpenChannel] = useState<string | null>(null);
+  const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(null);
+  const [showStaff, setShowStaff] = useState(true);
+  const unread = myChannels.channels.reduce((n, c) => n + (c.archived ? 0 : c.unread ?? 0), 0);
+  const taskByIncident = useMemo(() => new Map((staff.ops?.tasks ?? []).filter((t) => t.incident_id).map((t) => [t.incident_id!, t])), [staff.ops]);
+  const activeTasks = (staff.ops?.tasks ?? []).filter((t) => t.status !== "rezolvat").length;
+  const goChannel = (id: string) => { setOpenChannel(id); setTab("chat"); };
+  const focusOn = (p: { x: number; y: number }) => { setFocusZone(null); setFocusPoint(p); };
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [filter, setFilter] = useState<{ status: "active" | "all"; type: IncidentType | "all" }>({ status: "active", type: "all" });
   const [focusZone, setFocusZone] = useState<string | null>(null);
+  useEffect(() => { setOpsFocusAt(Date.now()); }, [focusZone, focusPoint]);
+  // The camera panel moves the map too (camera, blind zone, suggestion): the most recent request wins.
+  const camFocus = camsOn && cams.focus && cams.focusPts && cams.focus.key > opsFocusAt ? cams.focusPts : null;
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
 
@@ -112,47 +94,69 @@ export function Staff() {
       <div className="flex min-h-0 flex-1">
         {/* Map */}
         <main className="relative min-w-0 flex-1">
-          <MapView onMapClick={(p) => setDraft(p)} focus={focusZone ? ops.zones.find((z) => z.id === focusZone)?.polygon.map(([x, y]) => ({ x, y })) : undefined} focusMaxZoom={0}>
-            {ops.zones.filter((z) => z.polygon.length >= 3).map((z) => {
-              const p = pressure[z.id];
-              return (
-                <Polygon key={z.id} positions={z.polygon.map(([x, y]) => toLatLng(x, y))}
-                  pathOptions={{ color: pressureColor(p?.score ?? 0), weight: focusZone === z.id ? 4 : 2, fillColor: pressureColor(p?.score ?? 0), fillOpacity: 0.12 + 0.45 * (p?.score ?? 0) }}>
-                  <Tooltip sticky>
-                    <b>{z.name}</b><br />
-                    Presiune: {Math.round((p?.score ?? 0) * 100)}% · {p?.messages ?? 0} mesaje / {WINDOW_MIN} min · {p?.openIncidents ?? 0} incidente
-                    {p && Object.keys(p.byIntent).length > 0 && <><br />{Object.entries(p.byIntent).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${INTENT_LABEL[k] ?? k} ${v}`).join(", ")}</>}
-                  </Tooltip>
-                </Polygon>
-              );
-            })}
-            {activeAlerts.map((a) => {
-              const z = ops.zones.find((zz) => zz.id === a.zone_id);
-              if (!z || z.polygon.length < 3) return null;
-              const c = a.evidence?.anchor ?? centroid(z.polygon);
-              return <Marker key={a.id} position={toLatLng(c.x, c.y)} icon={alertIcon()} interactive={false} />;
-            })}
-            {openIncidents.filter((i) => i.x != null && i.y != null).map((i) => (
-              <Marker key={i.id} position={toLatLng(i.x!, i.y!)} icon={incidentIcon(i, ops.isNew(i.id))} zIndexOffset={i.severity * 100}>
-                <Tooltip direction="top" offset={[0, -14]}>
-                  <b>{TYPE_META[i.type].label}</b> · sev {i.severity} · {i.status}<br />{i.description}
-                </Tooltip>
-              </Marker>
-            ))}
-            {draft && <Marker position={toLatLng(draft.x, draft.y)} icon={L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div style="width:18px;height:18px;border-radius:9999px;background:#fff;border:4px solid #ec1c8c"></div>` })} />}
-          </MapView>
-          <div className="pointer-events-none absolute bottom-3 left-3 z-[1000] rounded-xl bg-night/85 px-3 py-2 text-xs text-white/80">
-            Click pe hartă = incident nou · culoarea zonei = presiune live ({WINDOW_MIN} min)
+          {mode === "2d" ? (
+            <OpsMap zones={ops.zones} pressure={pressure} activeAlerts={activeAlerts} openIncidents={openIncidents} isNew={ops.isNew}
+              staffOps={staff.ops} showStaff={showStaff} draft={draft} focusZone={focusZone} focusPoint={focusPoint} focusOverride={camFocus}
+              onMapClick={(p) => { if (camsOn && cams.cellClick(p)) { setTabState("cameras"); return; } setDraft(p); }}>
+              {camsOn && <CamerasLayers2D cams={cams} />}
+            </OpsMap>
+          ) : (
+            <Suspense fallback={<div className="grid h-full place-items-center text-white/60">Se încarcă 3D…</div>}>
+              {cams.plan ? <Map3D active={NO_FILTERS} overlay={cams.overlay} procedural={false} official={false} /> : <div className="grid h-full place-items-center text-white/60">Se încarcă planul de camere…</div>}
+            </Suspense>
+          )}
+
+          {/* Map toolbar: 2D / 3D, CCTV layer and its layer chips */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex flex-wrap items-start gap-2 p-3 pl-14">
+            <div className="pointer-events-auto flex overflow-hidden rounded-full border border-white/15 bg-night-2/95 text-xs font-semibold shadow-xl">
+              {(["2d", "3d"] as const).map((m) => (
+                <button key={m} onClick={() => setMode(m)} className={`px-3 py-1.5 ${mode === m ? "bg-pink text-white" : "text-white/70 hover:text-white"}`}>{m.toUpperCase()}</button>
+              ))}
+            </div>
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl bg-night-2/95 p-1.5 text-xs shadow-xl">
+              <button onClick={() => setCamsOn(!camsOn)} aria-pressed={camsOn}
+                className={`rounded-full border px-2.5 py-1 font-semibold ${camsOn ? "border-pink bg-pink/25 text-white" : "border-white/15 text-white/70 hover:text-white"}`}>
+                📹 Camere CCTV <span className="ml-1 rounded bg-pink px-1 text-[9px] uppercase">simulat</span>
+              </button>
+              {(camsOn || mode === "3d") && <CamerasToolbar cams={cams} mode={mode} />}
+            </div>
           </div>
+
+          {(camsOn || mode === "3d") && cams.outage && (
+            <div className="pointer-events-none absolute bottom-14 left-3 z-[1000] max-w-[min(92%,36rem)] rounded-xl bg-night-2/90 px-3 py-2 text-[11px] text-white/80 shadow-xl">
+              <CamerasLegend cams={cams} mode={mode} />
+            </div>
+          )}
+          {mode === "2d" && (
+            <>
+              <div className="pointer-events-none absolute bottom-3 left-3 z-[1000] rounded-xl bg-night/85 px-3 py-2 text-xs text-white/80">
+                Click pe hartă = incident nou{camsOn && cams.layers.grid !== "off" ? " (cu grid-ul afișat: detaliile celulei)" : ""} · culoarea zonei = presiune live ({WINDOW_MIN} min)
+              </div>
+              <label className="absolute bottom-3 right-3 z-[1000] flex cursor-pointer items-center gap-2 rounded-xl bg-night/85 px-3 py-2 text-xs text-white/80">
+                <input type="checkbox" checked={showStaff} onChange={(e) => setShowStaff(e.target.checked)} />
+                Personal pe hartă{staff.ops ? ` (${staff.ops.people.filter((p) => p.on_shift).length} în tură)` : ""}
+              </label>
+            </>
+          )}
           {draft && <IncidentForm draft={draft} zoneName={zoneName} zones={ops.zones} onCancel={() => setDraft(null)} onCreate={async (b) => { await ops.createIncident({ ...b, ...draft }); setDraft(null); setTab("incidents"); }} />}
           {demo && <DemoPanel onChanged={ops.reload} />}
         </main>
 
         {/* Right panel */}
-        <aside className="flex w-[400px] shrink-0 flex-col border-l border-white/10 bg-night-2">
+        <aside className="flex w-[460px] shrink-0 flex-col border-l border-white/10 bg-night-2">
           <div className="flex gap-1 border-b border-white/10 p-2">
-            {([["alerts", `Alerte AI (${activeAlerts.length})`], ["incidents", `Incidente (${openIncidents.length})`], ["signals", "Semnale fani"]] as const).map(([k, label]) => (
-              <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-lg px-2 py-1.5 font-medium ${tab === k ? "bg-pink" : "text-white/70 hover:bg-white/5"}`}>{label}</button>
+            {([
+              ["alerts", `Alerte (${activeAlerts.length})`],
+              ["incidents", `Incidente (${openIncidents.length})`],
+              ["tasks", `Sarcini (${activeTasks})`],
+              ["chat", "Chat"],
+              ["cameras", `Camere${cams.hot.length ? ` ⚠${cams.hot.length}` : ""}`],
+              ["signals", "Semnale"],
+            ] as const).map(([k, label]) => (
+              <button key={k} onClick={() => setTab(k)} className={`relative flex-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-medium ${tab === k ? "bg-pink" : "text-white/70 hover:bg-white/5"}`}>
+                {label}
+                {k === "chat" && unread > 0 && <span className="ml-1 rounded-full bg-white px-1.5 text-[10px] font-bold text-night">{unread}</span>}
+              </button>
             ))}
           </div>
 
@@ -160,7 +164,7 @@ export function Staff() {
             <div className="flex-1 space-y-2 overflow-y-auto p-3">
               {ops.alerts.length === 0 && <Empty text="Nicio alertă. Motorul de semnale verifică zonele la fiecare 30 s." />}
               {ops.alerts.map((a) => (
-                <AlertCard key={a.id} a={a} zoneName={zoneName(a.zone_id)} isNew={ops.isNew(a.id)} onFocus={() => setFocusZone(focusZone === a.zone_id ? null : a.zone_id)}
+                <AlertCard key={a.id} a={a} zoneName={zoneName(a.zone_id)} isNew={ops.isNew(a.id)} onFocus={() => { setFocusPoint(null); setFocusZone(focusZone === a.zone_id ? null : a.zone_id); }}
                   onAssign={(team) => ops.patchAlert(a.id, { status: "assigned", assigned_to: team })} onResolve={() => ops.patchAlert(a.id, { status: "resolved" })} />
               ))}
             </div>
@@ -181,12 +185,21 @@ export function Staff() {
               <div className="flex-1 space-y-2 overflow-y-auto p-3">
                 {incidentsShown.length === 0 && <Empty text="Niciun incident. Click pe hartă pentru a adăuga unul." />}
                 {incidentsShown.map((i) => (
-                  <IncidentCard key={i.id} i={i} zoneName={zoneName(i.zone_id)} isNew={ops.isNew(i.id)}
+                  <IncidentCard key={i.id} i={i} zoneName={zoneName(i.zone_id)} isNew={ops.isNew(i.id)} task={taskByIncident.get(i.id)} onOpenChannel={goChannel}
                     onAssign={(team) => ops.patchIncident(i.id, { status: "assigned", assigned_to: team })} onResolve={() => ops.patchIncident(i.id, { status: "resolved" })} />
                 ))}
               </div>
             </>
           )}
+
+          {(tab === "tasks" || tab === "chat") && <IdentityPicker ops={staff.ops} me={me} setMe={(id) => { setMe(id); setOpenChannel(null); }} />}
+          {tab === "tasks" && <TasksPanel ops={staff.ops} me={me} onOpenChannel={goChannel} onFocus={focusOn} />}
+          {tab === "chat" && (
+            <ChatPanel ops={staff.ops} me={me} channels={myChannels.channels} open={openChannel} setOpen={setOpenChannel} reloadChannels={myChannels.reload} />
+          )}
+          {tab === "chat" && staff.error && <p className="px-3 pb-2 text-xs text-red-400">Serverul de staff nu răspunde: {staff.error}</p>}
+
+          {tab === "cameras" && <CamerasPanel cams={cams} mode={mode} />}
 
           {tab === "signals" && (
             <div className="flex-1 overflow-y-auto p-3">
@@ -261,7 +274,9 @@ function AlertCard({ a, zoneName, isNew, onFocus, onAssign, onResolve }: { a: Al
   );
 }
 
-function IncidentCard({ i, zoneName, isNew, onAssign, onResolve }: { i: Incident; zoneName: string; isNew: boolean; onAssign: (t: string) => void; onResolve: () => void }) {
+function IncidentCard({ i, zoneName, isNew, task, onOpenChannel, onAssign, onResolve }: {
+  i: Incident; zoneName: string; isNew: boolean; task?: StaffTask; onOpenChannel: (id: string) => void; onAssign: (t: string) => void; onResolve: () => void;
+}) {
   const defaultTeam = i.type === "medical" ? "Echipa Medicală" : i.type === "security" || i.type === "lost_person" ? "Securitate A" : i.type === "cleanliness" ? "Curățenie" : "Help Desk";
   return (
     <div className={`rounded-xl border p-3 ${isNew ? "border-pink bg-pink/15" : "border-white/10 bg-night-3"} ${i.status === "resolved" ? "opacity-60" : ""}`}>
@@ -274,6 +289,12 @@ function IncidentCard({ i, zoneName, isNew, onAssign, onResolve }: { i: Incident
       </div>
       <p className="leading-snug">{i.description}</p>
       <p className="mt-1 text-xs text-white/50">📍 {zoneName}{i.assigned_to && i.status !== "resolved" ? ` · → ${i.assigned_to}` : ""}</p>
+      {task && (
+        <p className="mt-1 flex items-center gap-2 text-xs">
+          <span className="text-white/50">{task.status === "in_coada" ? "⏳ în coadă: nimeni liber" : `🤖 asignat automat (${task.id})`}</span>
+          {task.channel_id && <button onClick={() => onOpenChannel(task.channel_id!)} className="ml-auto rounded-lg bg-white/10 px-2 py-0.5 font-semibold">💬 Chat incident</button>}
+        </p>
+      )}
       <div className="mt-2"><AssignResolve status={i.status} assignedTo={i.assigned_to} defaultTeam={defaultTeam} onAssign={onAssign} onResolve={onResolve} /></div>
     </div>
   );

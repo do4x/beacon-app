@@ -1,5 +1,9 @@
 # Architecture
 
+> **12 Dec:** the fan app (`/app`) and its visitor chat (`POST /api/chat`, `agent/chat.ts`) were removed. The staff
+> dashboard is the product; its AI assistant is `staff/assistant.ts`. The tool set in `agent/tools.ts` stays (MCP endpoint +
+> staff assistant). Fan messages now come from the simulator (`recordFanMessage`). The diagram below still shows the old fan side.
+
 ```
  Fan (mobile web /app)                      Staff (desktop /staff)
    |        apps/web: Next.js 16, client-rendered views (Leaflet / three.js)
@@ -106,7 +110,11 @@ or > 1500 units away hidden).
 
 ## Staff chat & dispatch
 
-Backend only (JSON API under `/api/staff/*`, `apps/server/src/routes/staffchat.ts`); the chat UI comes later.
+JSON API under `/api/staff/*` (`apps/server/src/routes/staffchat.ts`). UI on `/staff` (`apps/web/src/components/StaffChat.tsx`,
+`apps/web/src/lib/staffChat.ts`, polling every 2–4 s): **Sarcini** tab (auto-assigned tasks, assignees with walking distance,
+concurrency / escalation / queue badges, resolve), **Chat** tab (pick who you write as; channels with unread counts, DMs,
+broadcast "Am citit" receipts; non-members can read any channel), staff dots on the map (colour = department) with dashed
+lines from each worker to their task, and a "Chat incident" link on every incident card.
 Runtime state lives in server memory (`apps/server/src/staff/`), seeded from MOCK files in `data/staff/`
 (`coordinators.json`, `employees.json` from `python scripts/gen-staff.py`, plus `departments.json`, `routing-rules.json`,
 `zone-aliases.json`). No Supabase tables; a debounced debug snapshot goes to `data/staff/runtime-state.json` (gitignored,
@@ -171,6 +179,26 @@ against capacity). A worker becomes `ocupat` when active tasks reach capacity.
 - The 15 s ticker escalates tasks not resolved within `STAFF_ESCALATE_MIN` (10 min; urgent 5): `escalated = true`, the
   zone coordinator is added (the head coordinator if the zone coordinator is already on it); one more period → head
   coordinator. Each escalation is a system message in the incident channel and in the `coordonatori` group.
+
+### Staff chatbot ("Asistent staff")
+`POST /api/staff/assistant {staff_id, session_id, message}` → `{reply, actions[]}` (`apps/server/src/staff/assistant.ts`;
+UI pinned at the top of the **Chat** tab on `/staff`). claude-sonnet-5-5 with tool use, acting as the person picked in
+"Scrii ca": `my_status`, `list_tasks`, `get_task`, `create_task` (place/zone name → position, then the normal
+dispatcher), `resolve_task` (assignees or coordinators only), `set_my_status`, `find_staff` (walking distance, like the
+dispatcher), `read_messages`, `send_message` (membership and broadcast rules enforced by `postMessage`),
+`queue_and_report`, `search_procedures` (the KB). Writes go through the same functions as the JSON API, so they take
+the dispatch lock. History is in memory per `staff_id:session_id` (4 h idle TTL); the browser keeps its copy in
+sessionStorage.
+
+## MCP endpoint for external agents
+
+`POST /api/mcp` (also `/mcp` on the Express port; apps/server/src/mcp.ts) is a stateless Streamable HTTP MCP server so other people's agents
+(Claude Managed Agents, the Agent SDK, Claude apps) can use NIBIRU data. It exposes the visitor chat's tools
+from `src/agent/tools.ts` (same schemas and implementations): `search_events`, `whats_on_now`, `get_poi`,
+`find_nearest`, `search_pois`, `search_kb`, `report_incident`. `show_on_map` is left out (it drives our own map UI).
+MCP callers have no user position, so location-based tools take image-pixel `x, y`.
+If `MCP_TOKEN` is set, clients must send `Authorization: Bearer <MCP_TOKEN>`; otherwise the endpoint is open,
+and `report_incident` from it creates real (fan_report) incidents.
 
 ## Planned: camera sensor
 AI crowd analytics from camera feeds (density, speed, bottleneck alerts into this signal engine) is planned in

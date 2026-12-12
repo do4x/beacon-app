@@ -10,6 +10,7 @@ import type { MapCard, Poi, PoiCategory } from "../../../../packages/shared/type
 import { FILTERS, MAP_IMAGE, filterFor } from "../lib/map.ts";
 import { api } from "../lib/api.ts";
 import { useLang } from "../lib/i18n.ts";
+import { buildOfficialBuildings, loadOfficialScene } from "./officialBuildings3D.ts";
 
 type Pt = { x: number; y: number };
 const W = MAP_IMAGE.width;
@@ -228,6 +229,34 @@ type Props = {
   focusUserKey?: number;
   /** Bump to fly back to the whole map ("Înapoi pe hartă"). */
   homeKey?: number;
+  /**
+   * Extra 3D content from another feature (e.g. the CCTV planner on /staff/cameras). Called when the scene is ready
+   * and again when the function changes; return a cleanup that removes what was added.
+   */
+  overlay?: (ctx: Overlay3D) => void | (() => void);
+  /** false = hide the cubes and trees guessed from the map image (the overlay brings the official buildings). */
+  procedural?: boolean;
+  /**
+   * The official buildings, planets and trees (data/cameras/scene.json) instead of the cubes guessed from the image.
+   * Default true; the cubes are only the fallback when the geometry can't be loaded. false = neither (an overlay
+   * draws its own, e.g. the CCTV planner).
+   */
+  official?: boolean;
+};
+
+/** What an overlay gets to draw with. Positions are image pixels, like everywhere else in the app. */
+export type Overlay3D = {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  /** The WebGL canvas (for picking). */
+  dom: HTMLElement;
+  /** Image pixel (+ height in world units) -> world position. */
+  toWorld: (x: number, y: number, h?: number) => THREE.Vector3;
+  /** World units per image pixel. */
+  unitsPerPx: number;
+  flyTo: (to: Partial<{ target: THREE.Vector3; dist: number; theta: number; phi: number }>) => void;
+  /** Darken (multiply) the map image so coloured layers read well on it; null = back to normal. */
+  tintMap: (color: THREE.ColorRepresentation | null) => void;
 };
 
 type Scene3D = {
@@ -242,9 +271,15 @@ type Scene3D = {
   pulses: Set<{ obj: THREE.Object3D; amp: number; speed: number }>;
   setSelectedWorld: (p: THREE.Vector3 | null) => void;
   fitDist: (sx: number, sz: number) => number;
+  camera: THREE.PerspectiveCamera;
+  dom: HTMLElement;
+  /** Cubes + trees generated from the map image. */
+  procedural: THREE.Group;
+  tintMap: (color: THREE.ColorRepresentation | null) => void;
 };
 
-export default function Map3D({ card, user, className, active: activeProp, selected, onSelect, hour, onAnchor, focusUserKey, homeKey }: Props) {
+export default function Map3D({ card, user, className, active: activeProp, selected, onSelect, hour, onAnchor, focusUserKey, homeKey, overlay, procedural: showProcedural, official = true }: Props) {
+  const officialRef = useRef(official); // read once, when the scene is built
   const host = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const { lang } = useLang();
@@ -362,6 +397,13 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     const grid = new THREE.GridHelper(16000, 160, "#6d3fc0", "#4a2295");
     grid.position.y = -0.5;
     scene.add(grid);
+    // Ground, grid and map lie within one unit of each other: seen from far away the depth buffer cannot tell them
+    // apart, and the grid lines bleed through the map and flicker when the camera moves. Nothing is ever below the
+    // ground, so draw the three in a fixed order instead of relying on depth.
+    (ground.material as THREE.Material).depthWrite = false;
+    ground.renderOrder = -3;
+    Object.assign(grid.material as THREE.Material, { depthTest: false, depthWrite: false });
+    grid.renderOrder = -2;
 
     // The official 2D map as the resort ground
     const tex = track(new THREE.TextureLoader().load(MAP_IMAGE.url));
@@ -370,6 +412,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     const mapPlane = new THREE.Mesh(track(new THREE.PlaneGeometry(W * K, H * K)), track(new THREE.MeshLambertMaterial({ map: tex })));
     mapPlane.rotation.x = -Math.PI / 2;
     mapPlane.receiveShadow = true;
+    mapPlane.renderOrder = -1;
     scene.add(mapPlane);
 
     // NIBIRU planet floating over the resort
@@ -472,8 +515,11 @@ export default function Map3D({ card, user, className, active: activeProp, selec
       }
     };
 
-    // Procedural buildings (cubes) + trees from the map image
-    voxelize(MAP_IMAGE.url).then(({ buildings, trees }) => {
+    // Buildings: the official geometry (real footprints and heights); the cubes guessed from the map image are the
+    // fallback. Both live in `procedural` so the `procedural` prop hides either.
+    const procedural = new THREE.Group();
+    scene.add(procedural);
+    const buildCubes = () => voxelize(MAP_IMAGE.url).then(({ buildings, trees }) => {
       if (disposed) return;
       // Stages are taller: NIBIRU Arena, Central Stage, Berăria
       const venueSpots = [toWorld(2584, 1623), toWorld(3209, 683), toWorld(1773, 731)];
@@ -493,7 +539,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
       });
       bMesh.castShadow = true;
       bMesh.receiveShadow = true;
-      scene.add(bMesh);
+      procedural.add(bMesh);
 
       const crown = track(new THREE.IcosahedronGeometry(5.5, 0));
       crown.translate(0, 13, 0);
@@ -510,8 +556,15 @@ export default function Map3D({ card, user, className, active: activeProp, selec
         crowns.setColorAt(i, greens[i % greens.length]);
       });
       crowns.castShadow = trunks.castShadow = true;
-      scene.add(crowns, trunks);
+      procedural.add(crowns, trunks);
     });
+    if (officialRef.current) {
+      loadOfficialScene()
+        .then((sc) => { if (!disposed) procedural.add(buildOfficialBuildings(sc, toWorld, K, track)); })
+        .catch((err) => { console.warn("[map3d] official geometry unavailable, using cubes:", (err as Error).message); if (!disposed) void buildCubes(); });
+    } else if (showProcedural !== false) {
+      void buildCubes();
+    }
 
     // Pulsing objects (selection ring, user ring): scale = 1 + amp * sin(speed * t)
     const pulses = new Set<{ obj: THREE.Object3D; amp: number; speed: number }>();
@@ -603,7 +656,8 @@ export default function Map3D({ card, user, className, active: activeProp, selec
     };
 
     s3d.current = {
-      scene, track, makePin, pinLabel, view, flyTo, home, setLight, pulses, fitDist,
+      scene, track, makePin, pinLabel, view, flyTo, home, setLight, pulses, fitDist, camera, dom: renderer.domElement, procedural,
+      tintMap: (color) => { (mapPlane.material as THREE.MeshLambertMaterial).color.set(color ?? "#ffffff"); },
       setSelectedWorld: (p) => { selectedWorld = p; },
     };
     setReady((n) => n + 1);
@@ -630,6 +684,16 @@ export default function Map3D({ card, user, className, active: activeProp, selec
   useEffect(() => {
     s3d.current?.setLight(hour ?? new Date().getHours() + new Date().getMinutes() / 60);
   }, [hour, ready]);
+
+  // ---------- overlay from another feature (CCTV planner) ----------
+  useEffect(() => {
+    if (s3d.current) s3d.current.procedural.visible = showProcedural !== false;
+  }, [showProcedural, ready]);
+  useEffect(() => {
+    const a = s3d.current;
+    if (!a || !overlay) return;
+    return overlay({ scene: a.scene, camera: a.camera, dom: a.dom, toWorld, unitsPerPx: K, flyTo: a.flyTo, tintMap: a.tintMap }) ?? undefined;
+  }, [overlay, ready]);
 
   // ---------- route / chat card: pink band + start/end rings; the camera frames the whole route ----------
   useEffect(() => {

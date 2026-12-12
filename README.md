@@ -1,10 +1,13 @@
 # NIBIRU Live Copilot
 
-AI layer for the NIBIRU resort app (HACKSTAGE 2026 · Live & Festivals). **One brain, two faces:**
+AI ops layer for the NIBIRU resort (HACKSTAGE 2026 · Live & Festivals), for the **staff**:
 
-- **Fan app** (`/app`, mobile web): chat assistant (RO/EN) that answers schedule, directions, food and transport questions, shows the walking route on the map (2D, or an experimental 3D view), and takes problem reports.
-- **Staff dashboard** (`/staff`, desktop): live map with incidents, crowd pressure per zone and AI alerts.
-- **The pitch:** every fan message is a sensor. Messages are classified (intent, zone, urgency); spikes per zone raise alerts for the ops team.
+- **Staff dashboard** (`/staff`, desktop + the Expo app in `apps/mobile`): live map (2D / 3D with the official buildings) with
+  incidents, crowd pressure per zone, AI alerts, auto-assigned tasks, staff chat + AI assistant, and the **CCTV layer**
+  (simulated camera plan: coverage, blind zones, camera-down simulation, crowd density heatmap).
+- **Signals:** fan messages (from the simulator, or external agents through the MCP endpoint's tools) are classified
+  (intent, zone, urgency); spikes per zone raise alerts for the ops team.
+- The fan app (`/app`, visitor chat + fan map) was removed on 12 Dec: the staff side has its own AI assistant.
 
 ```
 apps/web             Next.js 16 (App Router) + TS + Tailwind v4 + react-leaflet + three.js (3D test)   (Netlify)
@@ -26,7 +29,7 @@ docs/                ARCHITECTURE.md (design decisions), DEMO.md (golden path), 
 - Staff dashboard, signal engine and the full 3-minute simulator (verified with the in-memory store and polling).
 
 **Not yet verified / open items**
-1. ~~Supabase migration not run~~ **Done (2 Dec):** migration run, `npm run seed` loaded 12 zones / 182 POIs / 48 events / 36 KB chunks.
+1. ~~Supabase migration not run~~ **Done (12 Dec):** migration run, `npm run seed` loaded 12 zones / 182 POIs / 48 events / 36 KB chunks.
    Verified against the real project: `search_kb()` full-text ranking, anon read allowed / anon write refused (RLS), Realtime
    (fan_messages, incidents, alerts) on the anon key, and the full simulator (76/76 messages, 3 alerts with Haiku-written copy).
 2. **POI positions** are estimates from the screenshots. To fix one, edit its `x`/`y` (image pixels) in `data/pois.json`, then run `npm run seed`.
@@ -52,11 +55,11 @@ Pages at <http://localhost:5173>:
 
 | path | what |
 |---|---|
-| `/app` | fan chat (mobile); full-screen map with **3D / 2D** toggle |
-| `/staff` | ops dashboard · `/staff?demo=1` adds the hidden simulator panel |
+| `/staff` | ops dashboard · `/staff?demo=1` adds the hidden simulator panel · `/staff?tab=cameras` opens the CCTV layer |
+| `/embed/ops` | the ops map (with the CCTV layer) for the mobile app's WebView |
 | `/map3d` | standalone 3D map test with a route picker |
 
-Without Supabase the fan chat still works from `data/*.json` (writes go to server memory). Without an Anthropic key the chat runs on the offline keyword router and classification on keyword rules.
+Without Supabase the dashboard works from `data/*.json` (writes go to server memory). Without an Anthropic key classification runs on keyword rules and the staff assistant is off.
 
 ## Scripts
 
@@ -70,6 +73,16 @@ Without Supabase the fan chat still works from `data/*.json` (writes go to serve
 | `python scripts/gen-events.py` | regenerate the mock schedule `data/events.json` |
 | `python scripts/gen-staff.py` | regenerate the mock staff `data/staff/{coordinators,employees}.json` |
 | `npm run staff:demo` | staff chat + task dispatch scenarios (in memory, demo clock, assertions); API in `docs/ARCHITECTURE.md` → "Staff chat & dispatch" |
+
+## CCTV planner and the official 3D buildings
+`/staff/cameras` (link **📹 Camere** on `/staff` and in the mobile app): a SIMULATED camera plan on the official map:
+coverage, blind zones, camera-down simulation and the crowd density heatmap. Data in `data/cameras/`, code in
+`packages/shared/cameras/`; `npm run cameras:build` rebuilds the plan, `npm run cameras:snapshot` the heatmap (with checks).
+The official map geometry (`data/cameras/scene.json`) also gives every 3D map its buildings, planets and trees at their
+real size (`apps/web/src/components/officialBuildings3D.ts`); the cubes guessed from the map image are only the fallback.
+
+## Mobile app (Expo)
+`apps/mobile`: the whole site as a phone app (fan + staff), Expo SDK 58. `cd apps/mobile && npm install && npx expo start`, then scan the QR code with Expo Go. Details in `apps/mobile/README.md`.
 
 ## Deploy
 
