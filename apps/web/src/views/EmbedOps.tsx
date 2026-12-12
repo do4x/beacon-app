@@ -6,9 +6,11 @@ import { OpsMap, WINDOW_MIN } from "../components/OpsMap.tsx";
 import { CamerasLayers2D, CamerasPanel, CamerasToolbar, useCameras } from "../components/CamerasLayer.tsx";
 import { useOpsData } from "../lib/useOpsData.ts";
 import { useStaffOps } from "../lib/staffChat.ts";
+import { useTheme } from "../lib/theme.ts";
 import { postToApp, query, useAppCommands } from "../lib/bridge.ts";
 
 export function EmbedOps() {
+  const { scheme } = useTheme("dark"); // the phone app around it is dark
   const ops = useOpsData();
   const staff = useStaffOps();
   const [showStaff, setShowStaff] = useState(() => query().get("staff") !== "0");
@@ -34,9 +36,9 @@ export function EmbedOps() {
   const camFocus = camsOn && cams.focus && cams.focusPts && cams.focus.key > focusAt ? cams.focusPts : null;
 
   return (
-    <div className="relative flex h-[100dvh] w-full flex-col bg-night">
+    <div className="relative flex h-[100dvh] w-full flex-col bg-sunk">
       <div className="relative min-h-0 flex-1">
-        <OpsMap zones={ops.zones} pressure={pressure} isNew={ops.isNew} staffOps={staff.ops} showStaff={showStaff} draft={draft}
+        <OpsMap scheme={scheme} zones={ops.zones} pressure={pressure} isNew={ops.isNew} staffOps={staff.ops} showStaff={showStaff} draft={draft}
           activeAlerts={ops.alerts.filter((a) => a.status !== "resolved")} openIncidents={ops.incidents.filter((i) => i.status !== "resolved")}
           focusZone={focusZone} focusPoint={focusPoint} focusOverride={camFocus}
           onMapClick={(p) => {
@@ -47,25 +49,25 @@ export function EmbedOps() {
           {camsOn && <CamerasLayers2D cams={cams} />}
         </OpsMap>
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex flex-wrap items-start gap-1.5 p-2 pl-12 text-[11px]">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl bg-night-2/95 p-1 shadow-xl">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl glass p-1 shadow-xl">
             <button onClick={() => { setCamsOn(!camsOn); if (camsOn) setPanel(false); }} aria-pressed={camsOn}
-              className={`rounded-full border px-2 py-1 font-semibold ${camsOn ? "border-pink bg-pink/25 text-white" : "border-white/15 text-white/70"}`}>📹 Camere</button>
+              className={`rounded-full border px-2 py-1 font-semibold ${camsOn ? "border-ink bg-ink text-on-ink" : "border-line text-fg2"}`}>Camere</button>
             {camsOn && (
               <>
-                <button onClick={() => setPanel(!panel)} className={`rounded-full border px-2 py-1 font-semibold ${panel ? "border-pink bg-pink/25" : "border-white/15 text-white/70"}`}>📊 Panou</button>
+                <button onClick={() => setPanel(!panel)} className={`rounded-full border px-2 py-1 font-semibold ${panel ? "border-ink bg-ink text-on-ink" : "border-line text-fg2"}`}>Panou</button>
                 <CamerasToolbar cams={cams} mode="2d" />
               </>
             )}
           </div>
         </div>
         {!panel && (
-          <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded-lg bg-night/85 px-2 py-1 text-[11px] text-white/80">
+          <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded-lg glass px-2 py-1 text-[11px] text-fg2">
             Atinge harta = incident nou · culoare = presiune ({WINDOW_MIN} min)
           </div>
         )}
       </div>
       {camsOn && panel && (
-        <div className="flex h-[48%] min-h-0 flex-col border-t border-white/10 bg-night-2 text-white">
+        <div className="flex h-[48%] min-h-0 flex-col border-t border-line bg-surface text-fg">
           <CamerasPanel cams={cams} mode="2d" />
         </div>
       )}

@@ -16,6 +16,13 @@ const nextConfig: NextConfig = {
   // Keep the SSE chat stream unbuffered when it goes through the /api rewrite.
   compress: false,
   agentRules: false,
+  // The dashboard moved from /staff to /. Old links keep working; the query (?tab, ?demo) is passed on.
+  async redirects() {
+    return [
+      { source: "/staff/cameras", destination: "/?tab=cameras", permanent: false },
+      { source: "/staff", destination: "/", permanent: false },
+    ];
+  },
   // Same-origin /api in dev (and when NEXT_PUBLIC_API_URL is empty): proxy to the Express server.
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiTarget}/api/:path*` }];

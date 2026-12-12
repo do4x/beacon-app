@@ -1,6 +1,7 @@
 // Client for the staff chat + task dispatch API (/api/staff/*, apps/server/src/routes/staffchat.ts). Polling only:
 // the staff state lives in the API server's memory (MOCK people, no Supabase tables), so there is no Realtime feed.
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { IconName } from "../components/Icon.tsx";
 import { api } from "./api.ts";
 
 export type DeptId = "securitate" | "medical" | "curatenie" | "bar_logistica" | "tehnic" | "coordonare";
@@ -86,19 +87,17 @@ export const DEPT_COLOR: Record<DeptId, string> = {
   coordonare: "#ec1c8c",
 };
 
-export const TASK_META: Record<string, { icon: string; label: string }> = {
-  medical: { icon: "🚑", label: "Medical" },
-  securitate: { icon: "🛡️", label: "Securitate" },
-  copil_pierdut: { icon: "🧒", label: "Copil pierdut" },
-  toaleta: { icon: "🚻", label: "Toaletă" },
-  curatenie: { icon: "🧹", label: "Curățenie" },
-  tehnic: { icon: "🔧", label: "Tehnic" },
-  bar_logistica: { icon: "🍺", label: "Bar / logistică" },
-  aglomeratie: { icon: "👥", label: "Aglomerație" },
-  altele: { icon: "❗", label: "Altele" },
+export const TASK_META: Record<string, { icon: IconName; label: string }> = {
+  medical: { icon: "cross", label: "Medical" },
+  securitate: { icon: "shield", label: "Securitate" },
+  copil_pierdut: { icon: "child", label: "Copil pierdut" },
+  toaleta: { icon: "broom", label: "Toaletă" },
+  curatenie: { icon: "broom", label: "Curățenie" },
+  tehnic: { icon: "wrench", label: "Tehnic" },
+  bar_logistica: { icon: "cup", label: "Bar / logistică" },
+  aglomeratie: { icon: "users", label: "Aglomerație" },
+  altele: { icon: "alert", label: "Altele" },
 };
-
-export const STATUS_LABEL: Record<StaffStatus, string> = { liber: "liber", ocupat: "ocupat", pauza: "pauză", offline: "offline" };
 
 function usePoll(fn: () => Promise<void>, ms: number, deps: unknown[]) {
   const ref = useRef(fn);

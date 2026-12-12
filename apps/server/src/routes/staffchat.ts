@@ -1,4 +1,4 @@
-// Staff chat + task dispatch API (JSON; UI in apps/web/src/components/StaffChat.tsx on /staff). Runtime state is in memory (staff/state.ts).
+// Staff chat + task dispatch API (JSON; UI in apps/web/src/components/StaffChat.tsx on /). Runtime state is in memory (staff/state.ts).
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z, ZodError } from "zod";
 import { now } from "../clock.ts";

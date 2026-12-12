@@ -1,6 +1,6 @@
 // npm run simulate [-- --speed 2] [-- --reset] [-- --server http://localhost:8787]
 // Starts the scripted demo timeline on the running server and prints progress until it's done.
-// (The same run can be controlled from the hidden panel at /staff?demo=1.)
+// (The same run can be controlled from the hidden panel at /?demo=1.)
 import { parseArgs } from "node:util";
 import { env } from "../env.ts";
 
@@ -26,7 +26,7 @@ try {
     console.log("Reset: simulated rows deleted, clock back to Saturday 22:30.");
   }
   let s = await post("/api/demo/start", { speed: Number(values.speed) });
-  console.log(`Demo started at ${values.speed}x — watch /staff (or /staff?demo=1 for controls). Ctrl+C stops watching (the run continues).`);
+  console.log(`Demo started at ${values.speed}x — watch the dashboard (/, or /?demo=1 for controls). Ctrl+C stops watching (the run continues).`);
   let lastPhase = "";
   while (s.state === "running" || s.state === "paused") {
     await new Promise((r) => setTimeout(r, 1000));

@@ -20,6 +20,7 @@ Hackathon demo, 24h. Prefer fewer, working features. Keep the app runnable after
 - Coordinates are **image pixels** `{x, y}` on `apps/web/public/map/nibiru-map-2026.webp` (official map 2026, 3840×2016), origin top-left. Convert to Leaflet with `toLatLng` (`[-y, x]`). Zones are `[[x,y],...]`.
 - Secrets: `ANTHROPIC_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are server-only. The browser only gets `NEXT_PUBLIC_*` vars (anon key, read-only via RLS). All writes go through the server API.
 - Times are `timestamptz`; display in `Europe/Bucharest`. "Now" for schedule logic comes from `apps/server/src/clock.ts` (demo clock, overridable).
+- The staff dashboard is the home page `/` (`views/Staff.tsx`); `/staff` only redirects. Its design follows Beacon, the phone app in `crowd-ops-mobile`: use the tokens in `globals.css` (light + dark) and `components/ui.tsx` / `Icon.tsx`, no emoji icons.
 - UI copy is Romanian first, English via the toggle (`apps/web/src/lib/i18n.ts`).
 - Mock data must be labelled as mock (`data/kb/*.md` headers, `simulated` flag in DB rows).
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SnapshotCamera, SnapshotFile } from "../../../../packages/shared/cameras/heatmap.ts";
 import { api } from "../lib/api.ts";
+import { Chip } from "./ui.tsx";
 
 type When = { plus: number } | { ts: string };
 interface Night { noapte_id: string; data: string; nume: string; deschidere: string; inchidere: string }
@@ -62,29 +63,27 @@ export function ForecastBar({ f }: { f: ForecastCtl }) {
   const night = ts ? nights.find((n) => n.deschidere <= ts && ts <= n.inchidere) ?? null : null;
   const pick = (n: Night) => { const peak = `${n.data}T22:30`; setWhen({ ts: peak >= firstStep(n) && peak <= n.inchidere ? peak : firstStep(n) }); };
   return (
-    <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-white/10 pt-1.5">
-      <span className="px-1 text-white/55">Aglomerație</span>
+    <div className="flex w-full flex-wrap items-center gap-1 border-t border-line pt-1.5 text-[13px]">
       {[0, 10, 20, 30].map((m) => (
-        <button key={m} aria-pressed={plus === m} onClick={() => setWhen({ plus: m })}
-          className={`rounded-full border px-2.5 py-1 font-medium ${plus === m ? "border-pink bg-pink/25 text-white" : "border-white/15 text-white/60 hover:text-white"}`}>{m ? `+${m} min` : "Acum"}</button>
+        <Chip key={m} on={plus === m} onClick={() => setWhen({ plus: m })}>{m ? `+${m} min` : "Acum"}</Chip>
       ))}
       {nights.length > 0 && (
-        <select aria-label="Seara prezisă" value={night?.noapte_id ?? ""} className="max-w-52 rounded-full border border-white/15 bg-night px-2 py-1 text-white"
+        <select aria-label="Seara prezisă" value={night?.noapte_id ?? ""} className="h-8 max-w-52 rounded-full bg-sunk px-3 font-semibold text-fg"
           onChange={(e) => { const n = nights.find((x) => x.noapte_id === e.target.value); if (n) pick(n); else setWhen({ plus: 0 }); }}>
-          <option value="">altă seară / oră…</option>
+          <option value="">Altă seară…</option>
           {nights.map((n) => <option key={n.noapte_id} value={n.noapte_id}>{n.data.slice(8)}.{n.data.slice(5, 7)} · {n.nume}</option>)}
         </select>
       )}
       {night && ts && (
         <label className="flex min-w-48 flex-1 items-center gap-2">
-          <input type="range" aria-label="Ora prezisă" className="min-w-0 flex-1" min={0} max={Math.floor((ms(night.inchidere) - ms(firstStep(night))) / 60_000 / STEP_MIN)}
+          <input type="range" aria-label="Ora prezisă" className="min-w-0 flex-1 accent-accent" min={0} max={Math.floor((ms(night.inchidere) - ms(firstStep(night))) / 60_000 / STEP_MIN)}
             value={Math.max(0, Math.round((ms(ts) - ms(firstStep(night))) / 60_000 / STEP_MIN))}
             onChange={(e) => setWhen({ ts: addMin(firstStep(night), Number(e.target.value) * STEP_MIN) })} />
-          <b className="font-mono">{ts.slice(11)}</b>
+          <b className="tabular-nums">{ts.slice(11)}</b>
         </label>
       )}
-      {err ? <span className="px-1 text-red-300">{err}</span>
-        : snap?.predictie && <span className="px-1 text-white/55">{isForecast(snap) ? "predicție" : "măsurat"} {SOURCE[snap.predictie.sursa]} · simulat</span>}
+      {err ? <span className="px-1 text-critical-text">{err}</span>
+        : snap?.predictie && <span className="px-1 text-fg3">{isForecast(snap) ? "predicție" : "măsurat"} {SOURCE[snap.predictie.sursa]} · simulat</span>}
     </div>
   );
 }

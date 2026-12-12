@@ -1,23 +1,34 @@
-// Staff chat + task dispatch UI for /staff: the "Sarcini" and "Chat" tabs and the staff layer on the ops map.
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+// Staff chat + task dispatch UI of the dashboard ("Chat" and "Sarcini" tabs) and the staff layer on the ops map.
+// Look and wording follow Beacon, the phone app (crowd-ops-mobile: ChatScreen, TaskScreen, AssistantScreen).
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import L from "leaflet";
 import { CircleMarker, Polyline, Tooltip } from "react-leaflet";
 import { toLatLng } from "../lib/map.ts";
 import { RichText } from "./RichText.tsx";
+import { Icon, type IconName } from "./Icon.tsx";
+import { Avatar, Badge, Button, Empty, IconButton, IconTile, Notice, SELECT, SendButton, Tag } from "./ui.tsx";
 import {
-  DEPT_COLOR, STATUS_LABEL, TASK_META, clockTime, staffApi, useChannelMessages, useStaffAssistant,
+  DEPT_COLOR, TASK_META, clockTime, staffApi, useChannelMessages, useStaffAssistant,
   type StaffChannel, type StaffOps, type StaffPerson, type StaffTask,
 } from "../lib/staffChat.ts";
 
 const KIND_ORDER: StaffChannel["kind"][] = ["broadcast", "incident", "zone", "department", "dm"];
-const KIND_LABEL: Record<StaffChannel["kind"], string> = {
-  broadcast: "Anunțuri", incident: "Incidente", zone: "Zone", department: "Departamente", dm: "Mesaje directe",
+const KIND: Record<StaffChannel["kind"], { label: string; icon: IconName }> = {
+  broadcast: { label: "Anunțuri", icon: "megaphone" },
+  incident: { label: "Incidente", icon: "alert" },
+  zone: { label: "Zone", icon: "pin" },
+  department: { label: "Departamente", icon: "users" },
+  dm: { label: "Mesaje directe", icon: "person" },
 };
-const TASK_STATUS: Record<StaffTask["status"], { label: string; cls: string }> = {
-  in_coada: { label: "în coadă", cls: "bg-yellow-400/20 text-yellow-200" },
-  asignat: { label: "asignat", cls: "bg-pink/25 text-pink-soft" },
-  rezolvat: { label: "rezolvat", cls: "bg-emerald-500/20 text-emerald-300" },
+const STATUS: Record<StaffPerson["status"], { label: string; dot: string }> = {
+  liber: { label: "Liber", dot: "#0e9384" },
+  ocupat: { label: "Ocupat", dot: "#f5a524" },
+  pauza: { label: "Pauză", dot: "#8b8b99" },
+  offline: { label: "Offline", dot: "#8b8b99" },
 };
+const deptName = (ops: StaffOps | null, p?: StaffPerson) => ops?.departments.find((d) => d.id === p?.department)?.name ?? p?.department ?? "";
+const firstName = (n: string) => n.split(/\s+/)[0] || n;
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function authorName(id: string, byId: Map<string, StaffPerson>) {
   if (id === "system") return "Sistem";
@@ -25,30 +36,47 @@ export function authorName(id: string, byId: Map<string, StaffPerson>) {
   return byId.get(id)?.name ?? id;
 }
 
+/** Server names start with an emoji. Incident channels read "Medical · Food Corner", two-person DMs show the other person. */
+function channelTitle(c: StaffChannel, ops: StaffOps | null, byId: Map<string, StaffPerson>, me: string) {
+  if (c.kind === "dm" && c.member_ids.length === 2) {
+    const other = c.member_ids.find((id) => id !== me) ?? me;
+    return byId.get(other)?.name ?? other;
+  }
+  const t = c.kind === "incident" ? ops?.tasks.find((x) => x.id === c.task_id) : undefined;
+  if (t) return `${(TASK_META[t.type] ?? TASK_META.altele).label} · ${t.zone_name}`;
+  return /^[\p{L}\p{N}]/u.test(c.name) ? c.name : c.name.replace(/^\S+\s+/, "");
+}
+
 // ---------------------------------------------------------------- identity
+/** "Scrii ca": who the dashboard acts as, with their status (Beacon's profile pill). */
 export function IdentityPicker({ ops, me, setMe }: { ops: StaffOps | null; me: string; setMe: (id: string) => void }) {
   const people = ops?.people ?? [];
   const p = people.find((x) => x.id === me);
   return (
-    <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 text-xs">
-      <span className="text-white/50">Scrii ca</span>
-      <select value={me} onChange={(e) => setMe(e.target.value)} className="min-w-0 flex-1 rounded-lg bg-night px-2 py-1">
-        {ops?.departments.map((d) => (
-          <optgroup key={d.id} label={`${d.icon} ${d.name}`}>
-            {people.filter((x) => x.department === d.id).map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}{x.role === "coordinator" ? (x.coordinator_level === "head" ? " · coordonator șef" : " · coordonator zonă") : ""}{x.on_shift ? "" : " (în afara turei)"}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-        {!ops && <option value={me}>{me}</option>}
-      </select>
-      {p && (
-        <select value={p.status} onChange={(e) => staffApi.setStatus(p.id, e.target.value as StaffPerson["status"]).catch(() => {})}
-          title="Statusul tău" className="rounded-lg bg-night px-2 py-1">
-          {(Object.keys(STATUS_LABEL) as StaffPerson["status"][]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+    <div className="flex min-w-0 items-center gap-2">
+      <label className="flex h-10 min-w-0 items-center gap-2 rounded-full border border-line bg-surface pl-1 pr-3" title="Scrii ca această persoană">
+        <Avatar name={p?.name ?? "?"} color={p && DEPT_COLOR[p.department]} size={32} />
+        <select value={me} onChange={(e) => setMe(e.target.value)} aria-label="Scrii ca" className="w-32 min-w-0 truncate bg-transparent text-[13px] font-semibold">
+          {ops?.departments.map((d) => (
+            <optgroup key={d.id} label={d.name}>
+              {people.filter((x) => x.department === d.id).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}{x.role === "coordinator" ? (x.coordinator_level === "head" ? " · coordonator șef" : " · coordonator zonă") : ""}{x.on_shift ? "" : " (în afara turei)"}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          {!ops && <option value={me}>{me}</option>}
         </select>
+      </label>
+      {p && (
+        <label className="flex h-10 items-center gap-2 rounded-full border border-line bg-surface px-3" title="Statusul tău">
+          <span className="h-2 w-2 rounded-full" style={{ background: STATUS[p.status].dot }} />
+          <select value={p.status} aria-label="Statusul tău" onChange={(e) => staffApi.setStatus(p.id, e.target.value as StaffPerson["status"]).catch(() => {})}
+            className="bg-transparent text-[13px] font-semibold">
+            {(Object.keys(STATUS) as StaffPerson["status"][]).map((s) => <option key={s} value={s}>{STATUS[s].label}</option>)}
+          </select>
+        </label>
       )}
     </div>
   );
@@ -62,86 +90,103 @@ export function TasksPanel({ ops, me, onOpenChannel, onFocus }: {
   onFocus: (p: { x: number; y: number }) => void;
 }) {
   const [show, setShow] = useState<"active" | "all">("active");
-  const [busy, setBusy] = useState<string | null>(null);
-  if (!ops) return <p className="p-4 text-center text-white/50">Se încarcă echipa…</p>;
+  if (!ops) return <Empty icon="users">Se încarcă echipa…</Empty>;
   const tasks = ops.tasks.filter((t) => show === "all" || t.status !== "rezolvat");
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-3 gap-1.5 border-b border-white/10 p-2 text-[11px]">
-        {ops.departments.filter((d) => d.id !== "coordonare").map((d) => {
-          const m = ops.people.filter((p) => p.department === d.id && p.on_shift);
-          const free = m.filter((p) => p.available).length;
-          return (
-            <div key={d.id} className="rounded-lg bg-night-3 px-2 py-1" title={`${free} liberi din ${m.length} în tură`}>
-              <span style={{ color: DEPT_COLOR[d.id] }}>●</span> {d.name}
-              <span className={`ml-1 font-semibold ${free === 0 ? "text-red-400" : ""}`}>{free}/{m.length}</span>
-            </div>
-          );
-        })}
-        <div className="rounded-lg bg-night-3 px-2 py-1">⏳ Coadă <span className={`font-semibold ${ops.queue.length ? "text-yellow-300" : ""}`}>{ops.queue.length}</span></div>
+    <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-4">
+      <div className="rounded-card border border-line bg-surface p-4">
+        <p className="t-eyebrow mb-2.5 flex items-center justify-between text-fg3">
+          <span>Oameni liberi</span><span className={ops.queue.length ? "text-warn-text" : ""}>{ops.queue.length} în coadă</span>
+        </p>
+        <div className="grid grid-cols-5 gap-2">
+          {ops.departments.filter((d) => d.id !== "coordonare").map((d) => {
+            const m = ops.people.filter((p) => p.department === d.id && p.on_shift);
+            const free = m.filter((p) => p.available).length;
+            return (
+              <div key={d.id} className="min-w-0" title={`${d.name}: ${free} liberi din ${m.length} în tură`}>
+                <p className={`t-metric ${free === 0 ? "text-critical-text" : ""}`}>{free}<span className="text-[13px] font-semibold text-fg3">/{m.length}</span></p>
+                <p className="flex items-center gap-1 text-[11px] text-fg3">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: DEPT_COLOR[d.id] }} /><span className="truncate">{d.name.split(/\s*\/\s*/)[0]}</span>
+                </p>
+              </div>
+            );
+          })}
+        </div>
       </div>
-      <div className="flex items-center gap-2 border-b border-white/10 p-2 text-xs">
-        <select value={show} onChange={(e) => setShow(e.target.value as "active" | "all")} className="rounded-lg bg-night px-2 py-1">
+      <div className="flex items-center justify-between gap-2 px-1 text-xs text-fg3">
+        <span>Asignare automată · personal simulat</span>
+        <select value={show} onChange={(e) => setShow(e.target.value as "active" | "all")} aria-label="Ce sarcini arăt" className={SELECT}>
           <option value="active">Active</option>
-          <option value="all">Toate (inclusiv rezolvate)</option>
+          <option value="all">Toate</option>
         </select>
-        <span className="ml-auto text-white/40">Asignare automată · personal MOCK</span>
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
-        {tasks.length === 0 && (
-          <p className="rounded-xl border border-dashed border-white/15 p-4 text-center text-white/50">
-            Nicio sarcină. Fiecare incident nou (click pe hartă, raport de la fan, simulator) devine o sarcină asignată automat.
-          </p>
-        )}
-        {tasks.map((t) => {
-          const meta = TASK_META[t.type] ?? TASK_META.altele;
-          const st = TASK_STATUS[t.status];
-          return (
-            <div key={t.id} className={`rounded-xl border p-3 ${t.status === "rezolvat" ? "border-white/5 bg-night/50 opacity-60" : t.priority === "urgent" ? "border-red-500/50 bg-red-500/10" : "border-white/10 bg-night-3"}`}>
-              <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs">
-                <span>{meta.icon}</span>
-                <span className="font-semibold">{meta.label}</span>
-                {t.priority === "urgent" && <span className="rounded bg-red-500 px-1.5 font-bold">URGENT</span>}
-                <span className={`rounded px-1.5 ${st.cls}`}>{st.label}</span>
-                {t.status === "asignat" && t.staff_still_needed > 0 && <span className="rounded bg-yellow-400/20 px-1.5 text-yellow-200">⏳ oameni lipsă: {t.staff_still_needed}</span>}
-                <span className="ml-auto text-white/50">{t.id} · {clockTime(t.created_at)}</span>
-              </div>
-              <p className="leading-snug">{t.description}</p>
-              <p className="mt-1 text-xs text-white/50">📍 {t.zone_name}</p>
-              {t.assignees.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {t.assignees.map((a) => (
-                    <span key={a.staff_id} title={a.reason} className="rounded-full bg-night px-2 py-0.5 text-[11px]">
-                      <span style={{ color: a.department ? DEPT_COLOR[a.department] : undefined }}>●</span> {a.name}
-                      {a.role === "coordinator" ? " · coord." : a.distance_m != null ? ` · ${Math.round(a.distance_m)} m` : ""}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {(t.concurrency.conflicted || t.escalated || t.from_queue) && (
-                <div className="mt-1.5 flex flex-wrap gap-1 text-[11px]">
-                  {t.concurrency.conflicted && <span className="rounded bg-orange-500/20 px-1.5 text-orange-200">⚡ concurență ×{t.concurrency.moves}</span>}
-                  {t.escalated && <span className="rounded bg-red-500/20 px-1.5 text-red-200">⏫ escaladat (nivel {t.escalation_level})</span>}
-                  {t.from_queue && <span className="rounded bg-yellow-400/20 px-1.5 text-yellow-200">⏳ preluat din coadă</span>}
-                </div>
-              )}
-              <div className="mt-2 flex gap-2 text-xs">
-                {t.channel_id && <button onClick={() => onOpenChannel(t.channel_id!)} className="rounded-lg bg-white/10 px-3 py-1 font-semibold">💬 Canal</button>}
-                {t.x != null && t.y != null && <button onClick={() => onFocus({ x: t.x!, y: t.y! })} className="rounded-lg bg-white/10 px-3 py-1">📍 Hartă</button>}
-                {t.status !== "rezolvat" && (
-                  <button disabled={busy === t.id} onClick={async () => { setBusy(t.id); await staffApi.resolve(t.id, me).catch(() => {}); setBusy(null); }}
-                    className="ml-auto rounded-lg bg-emerald-600 px-3 py-1 font-semibold disabled:opacity-50">Rezolvă</button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {tasks.length === 0 && <Empty>Nicio sarcină. Fiecare incident nou devine o sarcină asignată automat celui mai apropiat om potrivit.</Empty>}
+      {tasks.map((t) => <TaskCard key={t.id} t={t} me={me} onOpenChannel={onOpenChannel} onFocus={onFocus} />)}
     </div>
   );
 }
 
+/** Urgent tasks get Beacon's black poster card, the others a plain one. */
+function TaskCard({ t, me, onOpenChannel, onFocus }: { t: StaffTask; me: string; onOpenChannel: (id: string) => void; onFocus: (p: { x: number; y: number }) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const meta = TASK_META[t.type] ?? TASK_META.altele;
+  const done = t.status === "rezolvat";
+  const hero = t.priority === "urgent" && !done;
+  const workers = t.assignees.filter((a) => a.role === "worker");
+  const dist = workers.flatMap((a) => (a.distance_m != null ? [a.distance_m] : []));
+  return (
+    <div className={`rounded-card p-4 ${hero ? "border-2 border-critical bg-hero text-white" : "border border-line bg-surface"} ${done ? "opacity-60" : ""}`}>
+      <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+        {hero && <Tag tone="critical" solid icon="flame">Urgent</Tag>}
+        <Tag tone="sky" solid={hero} icon={meta.icon}>{meta.label}</Tag>
+        {t.status === "in_coada" && <Tag tone="warn" solid={hero} icon="clock">În coadă</Tag>}
+        {done && <Tag tone="ok" icon="check">Rezolvat</Tag>}
+        {t.status === "asignat" && t.staff_still_needed > 0 && <Tag tone="warn" solid={hero} icon="users">Lipsesc {t.staff_still_needed}</Tag>}
+        {t.escalated && <Tag tone="critical" icon="alert">Escaladat · nivel {t.escalation_level}</Tag>}
+        {t.concurrency.conflicted && <Tag icon="refresh">Reasignat ×{t.concurrency.moves}</Tag>}
+        {t.from_queue && <Tag icon="clock">Din coadă</Tag>}
+        <span className={`ml-auto text-xs tabular-nums ${hero ? "text-white/60" : "text-fg3"}`}>{t.id} · {clockTime(t.created_at)}</span>
+      </div>
+      <p className={hero ? "font-display text-[26px] font-extrabold uppercase leading-[1.15] tracking-tight text-fill" : "t-heading"}>{t.zone_name}</p>
+      <p className={`mt-1 text-sm leading-snug ${hero ? "text-white/85" : "text-fg2"}`}>{t.description}</p>
+      {hero && workers.length > 0 && (
+        <div className="mt-3 flex gap-8 border-t border-white/15 pt-3">
+          {dist.length > 0 && <HeroMetric value={`${Math.round(Math.min(...dist))} m`} label="Cel mai aproape" />}
+          <HeroMetric value={String(workers.length)} label="Echipă" />
+        </div>
+      )}
+      {t.assignees.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {t.assignees.map((a) => (
+            <li key={a.staff_id} title={a.reason.replace(/_/g, " ")} className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 text-xs ${hero ? "bg-white/12" : "bg-sunk"}`}>
+              <Avatar name={a.name} color={a.department ? DEPT_COLOR[a.department] : undefined} size={20} />
+              {a.name}
+              <span className={hero ? "text-white/60" : "text-fg3"}>{a.role === "coordinator" ? "coord." : a.distance_m != null ? `${Math.round(a.distance_m)} m` : ""}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3.5 flex flex-wrap gap-2">
+        {t.channel_id && <Button variant={hero ? "glass" : "soft"} icon="chat" onClick={() => onOpenChannel(t.channel_id!)}>Chat</Button>}
+        {t.x != null && t.y != null && <Button variant={hero ? "glass" : "soft"} icon="map" onClick={() => onFocus({ x: t.x!, y: t.y! })}>Hartă</Button>}
+        {!done && (
+          <Button variant={hero ? "accent" : "ink"} icon="check" disabled={busy} className="ml-auto"
+            onClick={async () => { setBusy(true); setErr(null); await staffApi.resolve(t.id, me).catch((e: Error) => setErr(e.message)); setBusy(false); }}>Rezolvă</Button>
+        )}
+      </div>
+      {err && <p className={`mt-2 text-xs ${hero ? "text-fill" : "text-critical-text"}`}>{err}</p>}
+    </div>
+  );
+}
+
+function HeroMetric({ value, label }: { value: string; label: string }) {
+  return <div><p className="t-metric">{value}</p><p className="t-eyebrow text-white/60">{label}</p></div>;
+}
+
 // ---------------------------------------------------------------- chat
+const NEW_DM = "__new_dm__";
+
 export function ChatPanel({ ops, me, channels, open, setOpen, reloadChannels }: {
   ops: StaffOps | null;
   me: string;
@@ -151,71 +196,119 @@ export function ChatPanel({ ops, me, channels, open, setOpen, reloadChannels }: 
   reloadChannels: () => void;
 }) {
   const byId = useMemo(() => new Map((ops?.people ?? []).map((p) => [p.id, p])), [ops]);
+  if (open === NEW_DM) return <NewDm ops={ops} me={me} onBack={() => setOpen(null)} onOpen={setOpen} />;
   if (open === ASSISTANT_ID) return <AssistantView me={me} meP={byId.get(me)} onBack={() => setOpen(null)} onOpenChannel={setOpen} />;
-  if (open) return <ChannelView id={open} known={channels.find((c) => c.id === open) ?? null} me={me} byId={byId} onBack={() => { setOpen(null); reloadChannels(); }} />;
-  return <ChannelList channels={channels} me={me} ops={ops} onOpen={setOpen} />;
+  if (open) return <ChannelView key={open} id={open} known={channels.find((c) => c.id === open) ?? null} me={me} ops={ops} byId={byId} onBack={() => { setOpen(null); reloadChannels(); }} />;
+  return <ChannelList channels={channels} me={me} ops={ops} byId={byId} onOpen={setOpen} />;
 }
 
-function ChannelList({ channels, me, ops, onOpen }: { channels: StaffChannel[]; me: string; ops: StaffOps | null; onOpen: (id: string) => void }) {
-  const [dmWith, setDmWith] = useState("");
+function Row({ icon, title, sub, time, badge, dim, tint, onClick }: { icon: ReactNode; title: string; sub: string; time?: string; badge?: number; dim?: boolean; tint?: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={`flex w-full items-center gap-3 border-t border-line px-3.5 py-3 text-left first:border-t-0 active:!transform-none ${tint ? "bg-sky-soft" : "hover:bg-soft"}`}>
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${dim ? "text-fg3" : ""}`}>{title}</span>
+          {time && <span className={`text-xs tabular-nums ${badge ? "text-accent" : "text-fg3"}`}>{time}</span>}
+        </span>
+        <span className="flex items-center gap-2">
+          <span className={`min-w-0 flex-1 truncate text-[13px] ${badge ? "text-fg2" : "text-fg3"}`}>{sub}</span>
+          <Badge n={badge} />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function ChannelList({ channels, me, ops, byId, onOpen }: { channels: StaffChannel[]; me: string; ops: StaffOps | null; byId: Map<string, StaffPerson>; onOpen: (id: string) => void }) {
   const [showArchived, setShowArchived] = useState(false);
-  const byId = useMemo(() => new Map((ops?.people ?? []).map((p) => [p.id, p])), [ops]);
+  return (
+    <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
+      <div className="overflow-hidden rounded-card border border-line bg-surface">
+        <Row icon={<span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fill text-on-fill"><Icon name="spark" /></span>}
+          title="Asistent AI" sub="Sarcini, colegi liberi, mesaje, rapoarte" onClick={() => onOpen(ASSISTANT_ID)} />
+        <Row icon={<IconTile name="plus" />} title="Mesaj nou" sub="Scrie direct unui coleg" onClick={() => onOpen(NEW_DM)} />
+      </div>
+      {channels.length === 0 && <Empty icon="chat">Niciun canal pentru această persoană.</Empty>}
+      {KIND_ORDER.map((kind) => {
+        const list = channels.filter((c) => c.kind === kind && (showArchived || !c.archived));
+        const archived = channels.filter((c) => c.kind === kind && c.archived).length;
+        if (!list.length && !archived) return null;
+        return (
+          <section key={kind}>
+            <div className="t-eyebrow mb-2 flex items-center justify-between px-1 text-fg3">
+              <h3>{KIND[kind].label}</h3>
+              {kind === "incident" && archived > 0 && <button onClick={() => setShowArchived(!showArchived)} className="text-accent">{showArchived ? "Ascunde închise" : `+${archived} închise`}</button>}
+            </div>
+            {list.length > 0 && (
+              <div className="overflow-hidden rounded-card border border-line bg-surface">
+                {list.map((c) => {
+                  const m = c.last_message;
+                  const pending = c.kind === "broadcast" && !!c.unread;
+                  const other = c.kind === "dm" && c.member_ids.length === 2 ? byId.get(c.member_ids.find((id) => id !== me) ?? "") : undefined;
+                  return (
+                    <Row key={c.id} onClick={() => onOpen(c.id)} title={channelTitle(c, ops, byId, me)} dim={c.archived} tint={pending} badge={c.archived ? 0 : c.unread}
+                      icon={other ? <Avatar name={other.name} color={DEPT_COLOR[other.department]} size={40} />
+                        : <IconTile name={KIND[c.kind].icon} tone={c.kind === "incident" && !c.archived ? "critical" : "neutral"} />}
+                      time={m ? clockTime(m.created_at) : undefined}
+                      sub={pending ? "Anunț nou: confirmă că l-ai citit" : !m ? "Niciun mesaj încă" : m.kind === "system" ? m.text
+                        : `${m.author_id === me ? "Tu" : firstName(authorName(m.author_id, byId))}: ${m.text}`} />
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function NewDm({ ops, me, onBack, onOpen }: { ops: StaffOps | null; me: string; onBack: () => void; onOpen: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const people = useMemo(() => (ops?.people ?? [])
+    .filter((p) => p.id !== me && (!q.trim() || fold(`${p.name} ${deptName(ops, p)} ${p.zone_name}`).includes(fold(q.trim()))))
+    .sort((a, b) => Number(b.on_shift) - Number(a.on_shift) || a.name.localeCompare(b.name)), [ops, q, me]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex gap-2 border-b border-white/10 p-2 text-xs">
-        <select value={dmWith} onChange={(e) => setDmWith(e.target.value)} className="min-w-0 flex-1 rounded-lg bg-night px-2 py-1">
-          <option value="">Mesaj direct către…</option>
-          {(ops?.people ?? []).filter((p) => p.id !== me).map((p) => <option key={p.id} value={p.id}>{p.name} · {p.department}</option>)}
-        </select>
-        <button disabled={!dmWith} onClick={async () => { const c = await staffApi.dm(me, dmWith).catch(() => null); if (c) { setDmWith(""); onOpen(c.id); } }}
-          className="rounded-lg bg-pink px-3 py-1 font-semibold disabled:opacity-40">Deschide</button>
+      <SubHeader title="Mesaj nou" sub="Alege un coleg" onBack={onBack} />
+      <div className="p-4 pb-2">
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nume, departament sau zonă" aria-label="Caută un coleg"
+          className="h-11 w-full rounded-full bg-sunk px-4 text-sm placeholder:text-fg3" />
       </div>
-      <div className="flex-1 overflow-y-auto p-2">
-        <button onClick={() => onOpen(ASSISTANT_ID)} className="mb-2 flex w-full items-center gap-3 rounded-xl border border-pink/40 bg-pink/10 px-3 py-2 text-left hover:bg-pink/20">
-          <span className="text-xl">🤖</span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Asistent staff (AI)</span>
-            <span className="block truncate text-[11px] text-white/55">Întreabă de sarcini, colegi liberi, mesaje · raportează, rezolvă, anunță</span>
-          </span>
-        </button>
-        {channels.length === 0 && <p className="p-4 text-center text-white/50">Niciun canal pentru această persoană.</p>}
-        {KIND_ORDER.map((kind) => {
-          const list = channels.filter((c) => c.kind === kind && (showArchived || !c.archived));
-          const archived = channels.filter((c) => c.kind === kind && c.archived).length;
-          if (!list.length && !archived) return null;
-          return (
-            <div key={kind} className="mb-2">
-              <p className="flex items-center px-1 pb-1 text-[11px] uppercase tracking-widest text-white/40">
-                {KIND_LABEL[kind]}
-                {kind === "incident" && archived > 0 && (
-                  <button onClick={() => setShowArchived(!showArchived)} className="ml-auto normal-case tracking-normal text-white/50 underline decoration-dotted">
-                    {showArchived ? "ascunde arhivate" : `+${archived} arhivate`}
-                  </button>
-                )}
-              </p>
-              {list.map((c) => (
-                <button key={c.id} onClick={() => onOpen(c.id)} className={`mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white/5 ${c.archived ? "opacity-50" : ""}`}>
-                  <div className="min-w-0 flex-1">
-                    <p className={`truncate ${c.unread ? "font-semibold" : ""}`}>{c.name}</p>
-                    {c.last_message && (
-                      <p className="truncate text-[11px] text-white/45">
-                        {c.last_message.kind === "system" ? "" : `${authorName(c.last_message.author_id, byId)}: `}{c.last_message.text}
-                      </p>
-                    )}
-                  </div>
-                  {c.last_message && <span className="text-[10px] text-white/40">{clockTime(c.last_message.created_at)}</span>}
-                  {!!c.unread && <span className="rounded-full bg-pink px-1.5 text-[11px] font-bold">{c.unread}</span>}
-                </button>
-              ))}
-            </div>
-          );
-        })}
+      {err && <p className="px-5 text-xs text-critical-text">{err}</p>}
+      <div className="flex-1 overflow-y-auto px-3 pb-4">
+        {people.map((p) => (
+          <button key={p.id} onClick={() => staffApi.dm(me, p.id).then((c) => onOpen(c.id), (e: Error) => setErr(e.message))}
+            className="flex w-full items-center gap-3 rounded-[14px] px-2 py-2 text-left hover:bg-sunk">
+            <Avatar name={p.name} color={DEPT_COLOR[p.department]} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{p.name}</span>
+              <span className="block truncate text-xs text-fg3">{p.role === "coordinator" ? "Coordonator" : deptName(ops, p)} · {p.zone_name}{p.on_shift ? "" : " · în afara turei"}</span>
+            </span>
+          </button>
+        ))}
+        {people.length === 0 && <Empty icon="person">Nimeni nu se potrivește.</Empty>}
       </div>
     </div>
   );
 }
 
-function ChannelView({ id, known, me, byId, onBack }: { id: string; known: StaffChannel | null; me: string; byId: Map<string, StaffPerson>; onBack: () => void }) {
+function SubHeader({ title, sub, onBack, action }: { title: string; sub: string; onBack: () => void; action?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 border-b border-line px-3 pb-3">
+      <IconButton name="left" label="Înapoi" onClick={onBack} className="!border-transparent !bg-transparent hover:!bg-sunk" />
+      <div className="min-w-0 flex-1">
+        <p className="t-heading truncate">{title}</p>
+        <p className="truncate text-xs text-fg3" title={sub}>{sub}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function ChannelView({ id, known, me, ops, byId, onBack }: { id: string; known: StaffChannel | null; me: string; ops: StaffOps | null; byId: Map<string, StaffPerson>; onBack: () => void }) {
   const isBroadcast = id === "ch-broadcast" || known?.kind === "broadcast";
   const { messages, channel, reload } = useChannelMessages(id, me, !isBroadcast);
   const ch: StaffChannel = channel ?? known ?? { id, kind: "dm", name: "…", member_ids: [], archived: false, created_at: "" };
@@ -225,10 +318,9 @@ function ChannelView({ id, known, me, byId, onBack }: { id: string; known: Staff
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [messages.length, ch.id]);
 
-  const meP = byId.get(me);
-  const canWrite = !ch.archived && ch.member_ids.includes(me) && (!isBroadcast || meP?.role === "coordinator");
+  const canWrite = !ch.archived && ch.member_ids.includes(me) && (!isBroadcast || byId.get(me)?.role === "coordinator");
   const onShift = [...byId.values()].filter((p) => p.on_shift).length;
-  const members = ch.member_ids.map((id) => byId.get(id)?.name).filter(Boolean);
+  const members = ch.member_ids.map((m) => byId.get(m)?.name).filter(Boolean);
 
   const send = async () => {
     const t = text.trim();
@@ -247,60 +339,72 @@ function ChannelView({ id, known, me, byId, onBack }: { id: string; known: Staff
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-white/10 px-2 py-2">
-        <button onClick={onBack} className="rounded-lg px-2 py-1 hover:bg-white/10" aria-label="Înapoi">←</button>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{ch.name}</p>
-          <p className="truncate text-[11px] text-white/45" title={members.join(", ")}>
-            {ch.archived ? "arhivat · " : ""}{members.length} membri{members.length ? `: ${members.slice(0, 4).join(", ")}${members.length > 4 ? "…" : ""}` : ""}
-          </p>
-        </div>
-      </div>
-      <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
-        {messages.length === 0 && <p className="p-4 text-center text-white/40">Niciun mesaj încă.</p>}
-        {messages.map((m) => {
+      <SubHeader title={channelTitle(ch, ops, byId, me)} onBack={onBack}
+        sub={ch.archived ? "Arhivat · incident închis" : isBroadcast ? "De la coordonatori, pentru toată echipa"
+          : `${members.length} ${members.length === 1 ? "membru" : "membri"}${members.length ? `: ${members.join(", ")}` : ""}`} />
+      <div className="flex-1 overflow-y-auto px-4 py-3">
+        {messages.length === 0 && <Empty icon="chat">{channel ? "Niciun mesaj încă. Scrie primul." : "Se încarcă…"}</Empty>}
+        {messages.map((m, i) => {
           if (m.kind === "system") {
-            return <p key={m.id} className="px-2 text-center text-[11px] text-white/45">{clockTime(m.created_at)} · {m.text}</p>;
+            return (
+              <p key={m.id} className="mx-auto mt-2.5 w-fit max-w-[88%] rounded-[14px] bg-sunk px-3 py-1.5 text-center text-xs text-fg3">
+                {m.text} <span className="tabular-nums opacity-70">{clockTime(m.created_at)}</span>
+              </p>
+            );
           }
           const mine = m.author_id === me;
           const author = byId.get(m.author_id);
-          const reads = Object.keys(m.read_by).filter((id) => id !== m.author_id).length;
+          const name = authorName(m.author_id, byId);
+          if (isBroadcast) {
+            const reads = Object.keys(m.read_by).filter((r) => r !== m.author_id).length;
+            const acked = mine || !!m.read_by[me];
+            return (
+              <div key={m.id} className={`mt-3 space-y-2.5 rounded-card border bg-surface p-3.5 ${acked ? "border-line" : "border-sky"}`}>
+                <div className="flex items-center gap-2 text-[13px]">
+                  <Avatar name={name} color={author && DEPT_COLOR[author.department]} size={24} />
+                  <b className="min-w-0 flex-1 truncate font-semibold">{name}</b>
+                  <span className="text-xs tabular-nums text-fg3">{clockTime(m.created_at)}</span>
+                </div>
+                <p className="whitespace-pre-wrap break-words text-sm">{m.text}</p>
+                <div className="flex items-center justify-between gap-2 text-xs text-fg3">
+                  {!acked ? (
+                    <Button variant="ink" icon="check" onClick={async () => { await staffApi.ack(m.id, me).catch((e: Error) => setErr(e.message)); void reload(); }}>Am citit</Button>
+                  ) : mine ? <span>Trimis de tine</span> : <span className="flex items-center gap-1.5 text-ok-text"><Icon name="checks" size={16} />Ai confirmat</span>}
+                  <span>Citit de {reads} din {Math.max(0, onShift - 1)}</span>
+                </div>
+              </div>
+            );
+          }
+          const prev = messages[i - 1];
+          const grouped = !!prev && prev.kind !== "system" && prev.author_id === m.author_id;
           return (
-            <div key={m.id} className={`flex ${mine ? "justify-end" : ""}`}>
-              <div className={`max-w-[85%] rounded-2xl px-3 py-1.5 ${mine ? "rounded-br-sm bg-pink/80" : "rounded-bl-sm bg-night-3"}`}>
-                {!mine && (
-                  <p className="text-[11px] font-semibold" style={{ color: author ? DEPT_COLOR[author.department] : undefined }}>
-                    {authorName(m.author_id, byId)}{author?.role === "coordinator" ? " · coord." : ""}
-                  </p>
-                )}
-                <p className="whitespace-pre-wrap break-words">{m.text}</p>
-                <p className="mt-0.5 flex items-center gap-2 text-[10px] text-white/55">
-                  <span>{clockTime(m.created_at)}</span>
-                  {isBroadcast && <span>✓ citit de {reads}/{Math.max(0, onShift - 1)}</span>}
-                  {isBroadcast && !mine && !m.read_by[me] && (
-                    <button onClick={async () => { await staffApi.ack(m.id, me).catch(() => {}); reload(); }} className="rounded bg-white/15 px-1.5 py-0.5 font-semibold text-white">
-                      Am citit
-                    </button>
-                  )}
-                </p>
+            <div key={m.id} className={`flex items-end gap-2 ${grouped ? "mt-1" : "mt-3"} ${mine ? "justify-end" : ""}`}>
+              {!mine && <span className="w-7 shrink-0">{!grouped && <Avatar name={name} color={author && DEPT_COLOR[author.department]} size={28} />}</span>}
+              <div className={`max-w-[78%] rounded-[20px] px-3.5 pb-1.5 pt-2 ${mine ? "rounded-br-md bg-fill text-on-fill" : "rounded-bl-md border border-line bg-surface"}`}>
+                {!mine && !grouped && <p className="mb-0.5 text-xs font-semibold text-fg2">{name}{author?.role === "coordinator" ? " · coord." : ""}</p>}
+                <p className="whitespace-pre-wrap break-words text-sm leading-snug">{m.text}</p>
+                <p className={`mt-0.5 text-right text-[11px] tabular-nums ${mine ? "text-on-fill/70" : "text-fg3"}`}>{clockTime(m.created_at)}</p>
               </div>
             </div>
           );
         })}
         <div ref={bottom} />
       </div>
-      {err && <p className="px-3 text-xs text-red-400">{err}</p>}
-      {canWrite ? (
-        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2 border-t border-white/10 p-2">
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={`Mesaj în ${ch.name}`}
-            className="min-w-0 flex-1 rounded-lg bg-night px-3 py-1.5" />
-          <button disabled={sending || !text.trim()} className="rounded-lg bg-pink px-3 py-1.5 font-semibold disabled:opacity-40">Trimite</button>
-        </form>
-      ) : (
-        <p className="border-t border-white/10 p-2 text-center text-xs text-white/45">
-          {ch.archived ? "Canal arhivat: incidentul a fost rezolvat." : isBroadcast ? "Doar coordonatorii pot scrie anunțuri." : channel ? "Doar citire: nu ești membru al acestui canal." : "Se încarcă…"}
-        </p>
-      )}
+      <div className="space-y-2 border-t border-line p-3">
+        {err && <Notice tone="critical">{err}</Notice>}
+        {canWrite ? (
+          <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="flex items-center gap-2 rounded-full border border-line2 bg-surface p-1 pl-4 focus-within:border-accent">
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={isBroadcast ? "Anunț pentru toată echipa…" : "Mesaj…"} aria-label="Mesaj"
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-fg3" />
+            <SendButton disabled={sending || !text.trim()} />
+          </form>
+        ) : (
+          <Notice icon={isBroadcast ? "megaphone" : "lock"}>
+            {ch.archived ? "Incident închis. Canalul a fost arhivat." : isBroadcast ? "Doar coordonatorii scriu aici. Confirmă fiecare anunț cu „Am citit”."
+              : channel ? "Nu ești membru al acestui canal. Poți doar citi." : "Se încarcă…"}
+          </Notice>
+        )}
+      </div>
     </div>
   );
 }
@@ -316,19 +420,19 @@ export function StaffLayer({ ops }: { ops: StaffOps }) {
           {t.assignees.filter((a) => a.role === "worker").map((a) => {
             const g = pos.get(a.staff_id);
             return g ? <Polyline key={a.staff_id} positions={[toLatLng(g.x, g.y), toLatLng(t.x!, t.y!)]} interactive={false}
-              pathOptions={{ color: a.department ? DEPT_COLOR[a.department] : "#fff", weight: 2, dashArray: "6 6", opacity: 0.9 }} /> : null;
+              pathOptions={{ color: a.department ? DEPT_COLOR[a.department] : "#fff", weight: 2.5, dashArray: "2 7", lineCap: "round", opacity: 0.95 }} /> : null;
           })}
         </Fragment>
       ))}
       {ops.people.filter((p) => p.on_shift).map((p) => (
         <CircleMarker key={p.id} center={toLatLng(p.last_gps.x, p.last_gps.y)} radius={p.role === "coordinator" ? 7 : 5}
           pathOptions={{
-            color: p.status === "ocupat" ? "#14051f" : "#ffffff", weight: p.status === "ocupat" ? 3 : 2,
+            color: p.status === "ocupat" ? "#0b0b12" : "#ffffff", weight: p.status === "ocupat" ? 3 : 2,
             fillColor: DEPT_COLOR[p.department], fillOpacity: p.status === "pauza" || p.status === "offline" ? 0.3 : 0.95,
           }}>
           <Tooltip direction="top" offset={L.point(0, -6)}>
-            <b>{p.name}</b> · {p.department}{p.role === "coordinator" ? " (coordonator)" : ""}<br />
-            {STATUS_LABEL[p.status]} · {p.zone_name}{p.active_task_ids.length ? ` · ${p.active_task_ids.join(", ")}` : ""}
+            <b>{p.name}</b> · {deptName(ops, p)}{p.role === "coordinator" ? " (coordonator)" : ""}<br />
+            {STATUS[p.status].label} · {p.zone_name}{p.active_task_ids.length ? ` · ${p.active_task_ids.join(", ")}` : ""}
           </Tooltip>
         </CircleMarker>
       ))}
@@ -349,53 +453,55 @@ function AssistantView({ me, meP, onBack, onOpenChannel }: { me: string; meP?: S
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [entries.length, busy]);
   const suggestions = meP?.role === "coordinator" ? SUGGEST_COORD : SUGGEST_EMP;
   const submit = (t: string) => { setText(""); void send(t); };
+  const mark = <span className="mt-0.5 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-fill text-on-fill"><Icon name="spark" size={14} /></span>;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-white/10 px-2 py-2">
-        <button onClick={onBack} className="rounded-lg px-2 py-1 hover:bg-white/10" aria-label="Înapoi">←</button>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">🤖 Asistent staff (AI)</p>
-          <p className="truncate text-[11px] text-white/45">Acționează ca {meP?.name ?? me} · sarcinile și mesajele sunt reale în dashboard</p>
-        </div>
-        {entries.length > 0 && <button onClick={reset} className="rounded-lg px-2 py-1 text-xs text-white/60 hover:bg-white/10">Conversație nouă</button>}
-      </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
+      <SubHeader title="Asistent AI" sub={`Acționează în numele tău: ${meP?.name ?? me}`} onBack={onBack}
+        action={entries.length > 0 && <IconButton name="refresh" label="Conversație nouă" onClick={reset} />} />
+      <div className="flex flex-1 flex-col overflow-y-auto px-4 py-3">
         {entries.length === 0 && (
-          <div className="space-y-2 text-center">
-            <p className="text-white/50">Întreabă orice despre tură, sarcini și echipă, sau cere-i să facă ceva.</p>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {suggestions.map((q) => (
-                <button key={q} onClick={() => submit(q)} className="rounded-full bg-night-3 px-3 py-1 text-xs hover:bg-white/10">{q}</button>
-              ))}
+          <div className="mt-auto space-y-3.5">
+            <div className="space-y-3 rounded-card border border-line bg-surface p-4">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-fill text-on-fill"><Icon name="spark" size={22} /></span>
+              <p className="text-sm leading-relaxed text-fg2">Întreabă de sarcini, colegi liberi sau mesaje. Spune-i „Am rezolvat” sau „Raportează: …” și o face pentru tine.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((q) => <button key={q} onClick={() => submit(q)} className="rounded-full border border-line2 bg-surface px-3.5 py-2 text-left text-[13px] font-semibold hover:bg-sunk">{q}</button>)}
             </div>
           </div>
         )}
-        {entries.map((e, i) => (
-          <div key={i} className={`flex ${e.role === "user" ? "justify-end" : ""}`}>
-            <div className={`max-w-[88%] rounded-2xl px-3 py-1.5 ${e.role === "user" ? "rounded-br-sm bg-pink/80" : e.error ? "rounded-bl-sm bg-red-500/20 text-red-200" : "rounded-bl-sm bg-night-3"}`}>
-              {e.role === "assistant" ? <RichText text={e.text} /> : <p className="whitespace-pre-wrap break-words">{e.text}</p>}
-              {!!e.actions?.length && (
-                <div className="mt-1.5 space-y-1">
-                  {e.actions.map((a, j) => (
-                    <div key={j} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-[11px] ${a.ok ? "bg-emerald-500/15 text-emerald-200" : "bg-red-500/15 text-red-200"}`}>
-                      <span>{a.ok ? "✓" : "✗"}</span>
-                      <span className="min-w-0 flex-1">{a.summary}</span>
-                      {a.channel_id && <button onClick={() => onOpenChannel(a.channel_id!)} className="rounded bg-white/15 px-1.5 py-0.5 font-semibold text-white">💬</button>}
-                    </div>
-                  ))}
+        {entries.map((e, i) => e.role === "user" ? (
+          <p key={i} className="mt-3.5 max-w-[82%] self-end whitespace-pre-wrap break-words rounded-[20px] rounded-br-md bg-fill px-3.5 py-2.5 text-sm text-on-fill">{e.text}</p>
+        ) : e.error ? <div key={i} className="mt-3.5"><Notice tone="critical">{e.text}</Notice></div> : (
+          <div key={i} className="mt-4 flex gap-2.5">
+            {mark}
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="text-sm leading-relaxed"><RichText text={e.text} /></div>
+              {e.actions?.map((a, j) => (
+                <div key={j} className={`flex items-center gap-2 rounded-[14px] px-3 py-2 text-xs ${a.ok ? "bg-ok-soft text-fg2" : "bg-critical-soft text-critical-text"}`}>
+                  <Icon name={a.ok ? "check" : "close"} size={16} stroke={2.6} className={a.ok ? "text-ok-text" : ""} />
+                  <span className="min-w-0 flex-1">{a.summary}</span>
+                  {a.channel_id && <button onClick={() => onOpenChannel(a.channel_id!)} className="font-semibold text-accent">Deschide</button>}
                 </div>
-              )}
+              ))}
             </div>
           </div>
         ))}
-        {busy && <p className="text-xs text-white/50">Asistentul lucrează…</p>}
+        {busy && (
+          <div role="status" aria-label="Asistentul scrie" className="mt-4 flex items-center gap-2.5">
+            {mark}<span className="typing flex gap-1.5">{[0, 1, 2].map((i) => <i key={i} className="h-[7px] w-[7px] rounded-full bg-fg3" />)}</span>
+          </div>
+        )}
         <div ref={bottom} />
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); submit(text); }} className="flex gap-2 border-t border-white/10 p-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Ex: cine e liber la Securitate lângă Poarta 1?"
-          className="min-w-0 flex-1 rounded-lg bg-night px-3 py-1.5" />
-        <button disabled={busy || !text.trim()} className="rounded-lg bg-pink px-3 py-1.5 font-semibold disabled:opacity-40">Trimite</button>
+      <form onSubmit={(e) => { e.preventDefault(); submit(text); }} className="p-3">
+        <div className="flex items-center gap-2 rounded-full border border-line2 bg-surface p-1 pl-4 focus-within:border-accent">
+          <Icon name="spark" size={16} className="text-accent" />
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Întreabă sau cere ceva…" aria-label="Întreabă asistentul"
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-fg3" />
+          <SendButton disabled={busy || !text.trim()} />
+        </div>
       </form>
     </div>
   );

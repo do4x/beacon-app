@@ -1,5 +1,5 @@
 // Staff chatbot ("Asistent staff"): claude-sonnet-5-5 with tool use over the staff dispatch + chat backend.
-// It acts as the staff member picked in the /staff UI ("Scrii ca"): reads tasks, creates and resolves them,
+// It acts as the staff member picked in the dashboard ("Scrii ca"): reads tasks, creates and resolves them,
 // finds free colleagues, reads and sends channel messages. Every write goes through the same functions as the
 // JSON API (dispatch lock, membership and broadcast rules). Manual tool loop with streaming + server-side fallback.
 import Anthropic from "@anthropic-ai/sdk";

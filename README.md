@@ -2,7 +2,7 @@
 
 AI ops layer for the NIBIRU resort (HACKSTAGE 2026 · Live & Festivals), for the **staff**:
 
-- **Staff dashboard** (`/staff`, desktop + the Expo app in `apps/mobile`): live map (2D / 3D with the official buildings) with
+- **Staff dashboard** (`/`, desktop; phone apps: Beacon in `crowd-ops-mobile` and the Expo app in `apps/mobile`): live map (2D / 3D with the official buildings) with
   incidents, crowd pressure per zone, AI alerts, auto-assigned tasks, staff chat + AI assistant, and the **CCTV layer**
   (simulated camera plan: coverage, blind zones, camera-down simulation, crowd density heatmap).
 - **Signals:** fan messages (from the simulator, or external agents through the MCP endpoint's tools) are classified
@@ -23,7 +23,7 @@ docs/                ARCHITECTURE.md (design decisions), DEMO.md (golden path), 
 
 **Done and verified locally**
 - All 9 build phases, plus: Vite replaced by Next.js 16, walking routes along the alleys, experimental 3D map
-  (category filter bar with names, place-name labels), ← home buttons on `/app`, `/staff`, `/map3d`. The `/admin/pois` editor was removed.
+  (category filter bar with names, place-name labels), ← home button on `/map3d`. The `/admin/pois` editor was removed.
 - Live chat agent (`claude-sonnet-5-5`) with the real API key: parallel tool calls, streaming through the Next `/api` rewrite, map cards with routes.
 - Haiku classification call works; keyword fallbacks for chat, classification and alert copy.
 - Staff dashboard, signal engine and the full 3-minute simulator (verified with the in-memory store and polling).
@@ -55,9 +55,12 @@ Pages at <http://localhost:5173>:
 
 | path | what |
 |---|---|
-| `/staff` | ops dashboard · `/staff?demo=1` adds the hidden simulator panel · `/staff?tab=cameras` opens the CCTV layer |
+| `/` | ops dashboard · `/?demo=1` adds the hidden simulator panel · `/?tab=cameras` opens the CCTV layer (old `/staff` links redirect here) |
 | `/embed/ops` | the ops map (with the CCTV layer) for the mobile app's WebView |
 | `/map3d` | standalone 3D map test with a route picker |
+
+The dashboard uses the design of Beacon, the phone app: colours and type in `apps/web/src/app/globals.css` (light / dark), pieces in
+`components/ui.tsx` and `components/Icon.tsx`.
 
 Without Supabase the dashboard works from `data/*.json` (writes go to server memory). Without an Anthropic key classification runs on keyword rules and the staff assistant is off.
 
@@ -76,7 +79,7 @@ Without Supabase the dashboard works from `data/*.json` (writes go to server mem
 | `npm run staff:demo` | staff chat + task dispatch scenarios (in memory, demo clock, assertions); API in `docs/ARCHITECTURE.md` → "Staff chat & dispatch" |
 
 ## CCTV planner and the official 3D buildings
-`/staff/cameras` (link **📹 Camere** on `/staff` and in the mobile app): a SIMULATED camera plan on the official map:
+`/?tab=cameras` (the **Camere** tab; **Camere** in the mobile app's map): a SIMULATED camera plan on the official map:
 coverage, blind zones, camera-down simulation and the crowd density heatmap. Data in `data/cameras/`, code in
 `packages/shared/cameras/`; `npm run cameras:build` rebuilds the plan, `npm run cameras:snapshot` the heatmap (with checks).
 The official map geometry (`data/cameras/scene.json`) also gives every 3D map its buildings, planets and trees at their
@@ -92,7 +95,7 @@ npm run predict:setup     # once per computer (Python 3.11+): lightgbm, numpy, p
 npm run dev               # now also starts the prediction server on 127.0.0.1:8770 (or alone: npm run predict)
 ```
 
-- `/staff` → 📹 Camere → 🔥 Heatmap: Acum, +10 / +20 / +30 min, or any hour of a festival night up to 14 days ahead.
+- `/` → **Aglomerație** on the map (on by default): Acum, +10 / +20 / +30 min, or any hour of a festival night up to 14 days ahead.
 - Cameras measure ≥ 5 people/m² → incident, auto-assigned. Predicted only → alert with **Trimite echipa** (`apps/server/src/signals/crowd.ts`).
 - Without the prediction server the app works as before, with the fixed snapshot. Hosted elsewhere: `FORECAST_URL`.
 - The demo night is Saturday 15 August 2026. An older `.env` needs `DEMO_CLOCK=2026-08-15T22:30:00+03:00`, and an already
@@ -114,7 +117,7 @@ Make changes in the `beacon-model` repo, then update this copy:
 
 ## Demo
 
-`docs/DEMO.md` has the golden-path checklist. Open `/staff?demo=1` for the simulator panel (start / pause / reset / speed / clock),
+`docs/DEMO.md` has the golden-path checklist. Open `/?demo=1` for the simulator panel (start / pause / reset / speed / clock),
 or run `npm run simulate -- --speed 2 --reset` against a running server.
 
 ## Resilience and known limits

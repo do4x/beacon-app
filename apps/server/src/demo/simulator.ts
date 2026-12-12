@@ -1,4 +1,4 @@
-// Scripted demo timeline (~3 min at 1x). Runs inside the server so the hidden /staff?demo=1 panel can control it.
+// Scripted demo timeline (~3 min at 1x). Runs inside the server so the hidden /?demo=1 panel can control it.
 //   0s    calm baseline: background fan messages spread across zones (Saturday 22:30)
 //   35s   spike: "unde e apa / e foarte cald" around Food Corner        -> water alert
 //   85s   fan report: "cineva leșinat lângă Arena"                      -> medical incident (sev 3) + alert

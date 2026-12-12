@@ -1,20 +1,111 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens of Beacon, the staff phone app (crowd-ops-mobile/src/theme.js), for the web. Keep the two in step.
+ * light-dark() follows `color-scheme`: the system's, or the one picked in the dashboard (data-theme, lib/theme.ts).
+ */
+:root {
+  color-scheme: light dark;
+  --c-bg: light-dark(#f3f3f7, #000000);
+  --c-surface: light-dark(#ffffff, #111117);
+  --c-soft: light-dark(#f6f6fa, #18181f);
+  --c-sunk: light-dark(#ececf2, #1e1e27);
+  --c-line: light-dark(#e2e2ea, #272731);
+  --c-line2: light-dark(#c9c9d6, #4a4a58);
+  --c-fg: light-dark(#0b0b12, #f7f7fa);
+  --c-fg2: light-dark(#3a3a48, #cfcfda);
+  --c-fg3: light-dark(#5e5e6e, #9c9cac);
+  --c-ink: light-dark(#0b0b12, #f7f7fa);
+  --c-on-ink: light-dark(#ffffff, #000000);
+  --c-accent: light-dark(#c0127a, #ffa0d1);
+  --c-fill: #ffa0d1;
+  --c-on-fill: #1f0613;
+  --c-accent-soft: light-dark(#ffe6f3, #2a1222);
+  --c-sky: #ade2ff;
+  --c-sky-soft: light-dark(#e7f5ff, #10222f);
+  --c-sky-text: light-dark(#0b5e92, #ade2ff);
+  --c-critical: light-dark(#d92d20, #f04438);
+  --c-critical-text: light-dark(#b42318, #ff9c92);
+  --c-critical-soft: light-dark(#feecea, #2b1413);
+  --c-warn: light-dark(#f5a524, #fdb022);
+  --c-warn-text: light-dark(#8a4b00, #fec84b);
+  --c-warn-soft: light-dark(#fff4de, #2a1f0c);
+  --c-ok: light-dark(#0e9384, #15b79e);
+  --c-ok-text: light-dark(#0a6b61, #5fe9d0);
+  --c-ok-soft: light-dark(#e3f6f3, #0c2622);
+  --c-glass: light-dark(rgb(255 255 255 / 0.94), rgb(24 24 31 / 0.93));
+  --c-glass-line: light-dark(rgb(11 11 18 / 0.08), rgb(255 255 255 / 0.1));
+  --c-hero: light-dark(#0b0b12, #111117); /* the black poster card, dark by day too */
+  --c-map: light-dark(#a3ff8a, #05030f); /* the map image's own edge colour */
+}
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
 @theme inline {
-  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --color-night: #14051f;
-  --color-night-2: #1f0a30;
-  --color-night-3: #2c1145;
-  --color-plum: #7a1d8c;
-  --color-pink: #ec1c8c;
-  --color-pink-soft: #ff8cc6;
-  --color-lime: #a4f590;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, sans-serif;
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-soft: var(--c-soft);
+  --color-sunk: var(--c-sunk);
+  --color-line: var(--c-line);
+  --color-line2: var(--c-line2);
+  --color-fg: var(--c-fg);
+  --color-fg2: var(--c-fg2);
+  --color-fg3: var(--c-fg3);
+  --color-ink: var(--c-ink);
+  --color-on-ink: var(--c-on-ink);
+  --color-accent: var(--c-accent);
+  --color-fill: var(--c-fill);
+  --color-on-fill: var(--c-on-fill);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-sky: var(--c-sky);
+  --color-sky-soft: var(--c-sky-soft);
+  --color-sky-text: var(--c-sky-text);
+  --color-critical: var(--c-critical);
+  --color-critical-text: var(--c-critical-text);
+  --color-critical-soft: var(--c-critical-soft);
+  --color-warn: var(--c-warn);
+  --color-warn-text: var(--c-warn-text);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-ok: var(--c-ok);
+  --color-ok-text: var(--c-ok-text);
+  --color-ok-soft: var(--c-ok-soft);
+  --color-hero: var(--c-hero);
+  --radius-card: 20px;
+}
+
+/* Type roles and surfaces shared by every panel (Beacon's TYPE and glass()). */
+@utility t-display { font: 800 30px/1.1 var(--font-display); letter-spacing: -0.02em; text-transform: uppercase; }
+@utility t-heading { font: 700 16px/1.3 var(--font-display); letter-spacing: -0.01em; }
+@utility t-metric { font: 800 22px/1.15 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+@utility t-eyebrow { font: 700 11px/1.3 var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; }
+@utility glass {
+  background: var(--c-glass);
+  border: 1px solid var(--c-glass-line);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
 }
 
 html, body { height: 100%; }
-body { @apply bg-night text-white font-sans antialiased; }
-.leaflet-container { background: #a4f590; font-family: inherit; }
+body { @apply bg-bg text-fg font-sans antialiased; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+button, a, select { transition: background-color 0.15s, color 0.15s, transform 0.15s cubic-bezier(0.23, 1, 0.32, 1); }
+button:active:not(:disabled) { transform: scale(0.97); }
+:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+option, optgroup { background: var(--c-surface); color: var(--c-fg); }
+* { scrollbar-width: thin; scrollbar-color: var(--c-line2) transparent; }
+
+.leaflet-container { background: var(--c-map); font-family: inherit; }
 .leaflet-div-icon { background: transparent; border: none; }
+.leaflet-tooltip {
+  background: var(--c-surface); color: var(--c-fg); border: 1px solid var(--c-line); border-radius: 12px;
+  padding: 7px 11px; font: 400 12.5px/1.4 var(--font-sans); box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+}
+.leaflet-tooltip::before { display: none; }
+.leaflet-touch .leaflet-bar, .leaflet-bar { border: 0; border-radius: 999px; overflow: hidden; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); }
+.leaflet-bar a, .leaflet-bar a:hover { background: var(--c-glass); color: var(--c-fg); border-color: var(--c-glass-line); }
+.leaflet-right .leaflet-control { margin: 0 16px 16px 0; }
 
 @keyframes pulse-ring {
   0% { transform: scale(0.6); opacity: 0.9; }
@@ -22,8 +113,17 @@ body { @apply bg-night text-white font-sans antialiased; }
 }
 .pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
 
-/* Map explorer: place card / route panel slide in; selection ring pulse (official: 1 + 0.07 sin(0.004 t)) */
-@keyframes sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-.sheet-in { animation: sheet-in 0.22s ease-out; }
+/* Map explorer: selection ring pulse (official: 1 + 0.07 sin(0.004 t)) */
 @keyframes sel-pulse { 0%, 100% { transform: scale(0.93); } 50% { transform: scale(1.07); } }
 .sel-pulse { animation: sel-pulse 1.57s ease-in-out infinite; }
+
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rise { animation: rise 0.22s cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes typing { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; transform: translateY(-2px); } }
+.typing > i { animation: typing 0.9s ease-in-out infinite; }
+.typing > i:nth-child(2) { animation-delay: 0.14s; }
+.typing > i:nth-child(3) { animation-delay: 0.28s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

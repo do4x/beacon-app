@@ -34,29 +34,29 @@ export function Map3DTest() {
   return (
     <div className="relative h-full">
       {card ? (
-        <Suspense fallback={<div className="grid h-full place-items-center text-white/60">Se încarcă 3D…</div>}>
+        <Suspense fallback={<div className="grid h-full place-items-center text-fg3">Se încarcă 3D…</div>}>
           <Map3D card={card} user={card.user} />
         </Suspense>
       ) : (
-        <div className="grid h-full place-items-center text-white/60">{err ?? "Se încarcă…"}</div>
+        <div className="grid h-full place-items-center text-fg3">{err ?? "Se încarcă…"}</div>
       )}
-      <div className="absolute bottom-3 left-3 z-10 space-y-2 rounded-2xl bg-night-2/90 p-3 text-sm shadow-xl">
+      <div className="absolute bottom-3 left-3 z-10 space-y-2 rounded-2xl glass p-3 text-sm shadow-xl">
         <div className="flex items-center gap-2">
           <HomeButton />
-          <p className="font-semibold">NIBIRU 3D <span className="text-pink-soft">(test)</span></p>
+          <p className="font-semibold">NIBIRU 3D <span className="text-accent">(test)</span></p>
         </div>
         <label className="flex items-center gap-2">De la
-          <select value={from} onChange={(e) => setFrom(e.target.value)} className="rounded bg-night px-2 py-1">
+          <select value={from} onChange={(e) => setFrom(e.target.value)} className="rounded bg-sunk px-2 py-1">
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2">La
-          <select value={to} onChange={(e) => setTo(e.target.value)} className="max-w-56 rounded bg-night px-2 py-1">
+          <select value={to} onChange={(e) => setTo(e.target.value)} className="max-w-56 rounded bg-sunk px-2 py-1">
             {targets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        {card?.route && <p className="text-white/70">{card.route.distance_m} m pe jos</p>}
-        <p className="text-xs text-white/50">Drag = rotește · scroll/pinch = zoom · click dreapta = pan</p>
+        {card?.route && <p className="text-fg2">{card.route.distance_m} m pe jos</p>}
+        <p className="text-xs text-fg3">Drag = rotește · scroll/pinch = zoom · click dreapta = pan</p>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-// Ops map (zones coloured by live pressure, AI alerts, open incidents, staff layer). Used by /staff and /embed/ops.
+// Ops map (zones coloured by live pressure, AI alerts, open incidents, staff layer). Used by the dashboard (/) and /embed/ops.
 import type { ReactNode } from "react";
 import L from "leaflet";
 import { Marker, Polygon, Tooltip } from "react-leaflet";
@@ -7,20 +7,23 @@ import { centroid } from "../../../../packages/shared/geo.ts";
 import { pressureColor, type ZonePressure } from "../../../../packages/shared/pressure.ts";
 import { MapView } from "./MapView.tsx";
 import { StaffLayer } from "./StaffChat.tsx";
+import { iconHtml, type IconName } from "./Icon.tsx";
 import { toLatLng } from "../lib/map.ts";
 import type { StaffOps } from "../lib/staffChat.ts";
 
 export const WINDOW_MIN = 5;
-export const TYPE_META: Record<IncidentType, { icon: string; label: string }> = {
-  medical: { icon: "🚑", label: "Medical" },
-  security: { icon: "🛡️", label: "Securitate" },
-  crowd: { icon: "👥", label: "Aglomerație" },
-  lost_person: { icon: "🧒", label: "Persoană pierdută" },
-  technical: { icon: "🔧", label: "Tehnic" },
-  cleanliness: { icon: "🧹", label: "Curățenie" },
-  other: { icon: "❗", label: "Altele" },
+/** The festival grounds (the rest of the sheet is the legend, parking and the beach). Same frame as Beacon. */
+const GROUNDS: L.LatLngBoundsExpression = [toLatLng(1430, 2000), toLatLng(3620, 300)];
+export const TYPE_META: Record<IncidentType, { icon: IconName; label: string }> = {
+  medical: { icon: "cross", label: "Medical" },
+  security: { icon: "shield", label: "Securitate" },
+  crowd: { icon: "users", label: "Aglomerație" },
+  lost_person: { icon: "child", label: "Persoană pierdută" },
+  technical: { icon: "wrench", label: "Tehnic" },
+  cleanliness: { icon: "broom", label: "Curățenie" },
+  other: { icon: "alert", label: "Altele" },
 };
-export const SEV_COLOR = { 1: "#facc15", 2: "#fb923c", 3: "#ef4444" } as const;
+export const SEV_COLOR = { 1: "#8b8b99", 2: "#f5a524", 3: "#d92d20" } as const;
 export const TEAMS = ["Echipa Medicală", "Securitate A", "Securitate B", "Staff Arena", "Staff Food Corner", "Staff Transport", "Curățenie", "Help Desk"];
 export const INTENT_LABEL: Record<string, string> = {
   water: "apă", toilet: "toalete", queue: "cozi", crowd: "aglomerație", safety: "siguranță", medical: "medical", transport: "transport",
@@ -34,12 +37,12 @@ export const ago = (iso: string) => {
 };
 
 function incidentIcon(i: Incident, isNew: boolean) {
-  const c = SEV_COLOR[i.severity] ?? "#fb923c";
+  const c = SEV_COLOR[i.severity] ?? "#f5a524";
   return L.divIcon({
     className: "",
     iconSize: [34, 34],
     iconAnchor: [17, 17],
-    html: `<div style="position:relative;width:34px;height:34px">${isNew || i.severity === 3 ? `<div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;background:${c}"></div>` : ""}<div style="position:absolute;inset:2px;border-radius:9999px;background:#14051f;border:3px solid ${c};display:flex;align-items:center;justify-content:center;font-size:15px;opacity:${i.status === "assigned" ? 0.75 : 1}">${TYPE_META[i.type].icon}</div></div>`,
+    html: `<div style="position:relative;width:34px;height:34px">${isNew || i.severity === 3 ? `<div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;background:${c}"></div>` : ""}<div style="position:absolute;inset:2px;border-radius:9999px;background:${c};border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center">${iconHtml(TYPE_META[i.type].icon, 17, i.severity === 2 ? "#1f0613" : "#fff")}</div></div>`,
   });
 }
 
@@ -52,7 +55,7 @@ function alertIcon() {
   });
 }
 
-export function OpsMap({ zones, pressure, activeAlerts, openIncidents, isNew, staffOps, showStaff, draft, focusZone, focusPoint, focusOverride, onMapClick, children }: {
+export function OpsMap({ zones, pressure, activeAlerts, openIncidents, isNew, staffOps, showStaff, draft, focusZone, focusPoint, focusOverride, onMapClick, scheme, children }: {
   zones: Zone[];
   pressure: Record<string, ZonePressure | undefined>;
   activeAlerts: Alert[];
@@ -66,20 +69,21 @@ export function OpsMap({ zones, pressure, activeAlerts, openIncidents, isNew, st
   /** Image-pixel points to frame instead of the zone / point (e.g. a camera or a blind zone picked in the cameras panel). */
   focusOverride?: { x: number; y: number }[] | null;
   onMapClick: (p: { x: number; y: number }) => void;
+  scheme?: "light" | "dark";
   /** Extra layers drawn under the incidents and staff (the CCTV layer). */
   children?: ReactNode;
 }) {
   const ops = { zones, isNew };
   const staff = { ops: staffOps };
   return (
-        <MapView onMapClick={onMapClick} focusMaxZoom={focusOverride ? 1.25 : 0}
+        <MapView scheme={scheme} home={GROUNDS} onMapClick={onMapClick} focusMaxZoom={focusOverride ? 1.25 : 0}
           focus={focusOverride ? focusOverride : focusZone ? ops.zones.find((z) => z.id === focusZone)?.polygon.map(([x, y]) => ({ x, y }))
             : focusPoint ? [{ x: focusPoint.x - 160, y: focusPoint.y - 110 }, { x: focusPoint.x + 160, y: focusPoint.y + 110 }] : undefined}>
           {ops.zones.filter((z) => z.polygon.length >= 3).map((z) => {
             const p = pressure[z.id];
             return (
               <Polygon key={z.id} positions={z.polygon.map(([x, y]) => toLatLng(x, y))}
-                pathOptions={{ color: pressureColor(p?.score ?? 0), weight: focusZone === z.id ? 4 : 2, fillColor: pressureColor(p?.score ?? 0), fillOpacity: 0.12 + 0.45 * (p?.score ?? 0) }}>
+                pathOptions={{ color: pressureColor(p?.score ?? 0), weight: focusZone === z.id ? 4 : 1.5, fillColor: pressureColor(p?.score ?? 0), fillOpacity: 0.06 + 0.45 * (p?.score ?? 0) }}>
                 <Tooltip sticky>
                   <b>{z.name}</b><br />
                   Presiune: {Math.round((p?.score ?? 0) * 100)}% · {p?.messages ?? 0} mesaje / {WINDOW_MIN} min · {p?.openIncidents ?? 0} incidente

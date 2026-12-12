@@ -5,7 +5,7 @@
 > staff assistant). Fan messages now come from the simulator (`recordFanMessage`). The diagram below still shows the old fan side.
 
 ```
- Fan (mobile web /app)                      Staff (desktop /staff)
+ Fan (mobile web /app)                      Staff (desktop /)     
    |        apps/web: Next.js 16, client-rendered views (Leaflet / three.js)
    |  POST /api/chat (SSE stream)              ^  Supabase Realtime (incidents, alerts, fan_messages)
    |  (Next rewrites /api -> Express)          |  (polling /api/staff/state when Realtime is unavailable)
@@ -195,7 +195,7 @@ against capacity). A worker becomes `ocupat` when active tasks reach capacity.
 
 ### Staff chatbot ("Asistent staff")
 `POST /api/staff/assistant {staff_id, session_id, message}` → `{reply, actions[]}` (`apps/server/src/staff/assistant.ts`;
-UI pinned at the top of the **Chat** tab on `/staff`). claude-sonnet-5-5 with tool use, acting as the person picked in
+UI pinned at the top of the **Chat** tab on the dashboard, `/`). claude-sonnet-5-5 with tool use, acting as the person picked in
 "Scrii ca": `my_status`, `list_tasks`, `get_task`, `create_task` (place/zone name → position, then the normal
 dispatcher), `resolve_task` (assignees or coordinators only), `set_my_status`, `find_staff` (walking distance, like the
 dispatcher), `read_messages`, `send_message` (membership and broadcast rules enforced by `postMessage`),

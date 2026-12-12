@@ -230,7 +230,7 @@ type Props = {
   /** Bump to fly back to the whole map ("Înapoi pe hartă"). */
   homeKey?: number;
   /**
-   * Extra 3D content from another feature (e.g. the CCTV planner on /staff/cameras). Called when the scene is ready
+   * Extra 3D content from another feature (e.g. the CCTV planner on the dashboard). Called when the scene is ready
    * and again when the function changes; return a cleanup that removes what was added.
    */
   overlay?: (ctx: Overlay3D) => void | (() => void);

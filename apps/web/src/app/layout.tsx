@@ -1,16 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Space_Grotesk } from "next/font/google";
+import { Inter, Inter_Tight } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-space-grotesk", display: "swap" });
+const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
+const interTight = Inter_Tight({ subsets: ["latin", "latin-ext"], variable: "--font-inter-tight", display: "swap" });
 
 export const metadata: Metadata = {
   title: "NIBIRU Live Copilot",
-  description: "AI guide for NIBIRU fans and live ops dashboard for staff.",
+  description: "Live ops dashboard for NIBIRU staff: crowd map, forecasts, alerts, tasks, chat.",
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ec1c8c'/><circle cx='16' cy='16' r='6' fill='%2314051f'/></svg>",
+    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffa0d1'/><circle cx='16' cy='16' r='6' fill='%230b0b12'/></svg>",
   },
 };
 
@@ -18,12 +19,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#14051f",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f3f3f7" }, { media: "(prefers-color-scheme: dark)", color: "#000000" }],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ro" className={spaceGrotesk.variable}>
+    <html lang="ro" className={`${inter.variable} ${interTight.variable}`}>
       <body>{children}</body>
     </html>
   );
