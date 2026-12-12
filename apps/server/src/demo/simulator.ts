@@ -21,8 +21,8 @@ type Ev =
   | { t: number; kind: "signals" }
   | { t: number; kind: "phase"; label: string };
 
-const SAT_2230 = "2026-07-18T22:30:00+03:00";
-const SUN_0245 = "2026-07-19T02:45:00+03:00";
+const SAT_2230 = "2026-08-15T22:30:00+03:00";
+const SUN_0245 = "2026-08-16T02:45:00+03:00";
 export const DURATION = 180;
 
 const BASELINE: [string, Intent][] = [

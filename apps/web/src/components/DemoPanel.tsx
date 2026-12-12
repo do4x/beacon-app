@@ -68,8 +68,8 @@ export function DemoPanel({ onChanged }: { onChanged: () => void }) {
         <button onClick={() => call("/api/signals/run")} className="rounded-lg bg-night-3 px-3 py-1.5" title="Rulează motorul de semnale acum">⚡ Semnale</button>
       </div>
       <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2">
-        <button onClick={() => call("/api/demo/clock", { iso: "2026-07-18T22:30:00+03:00" })} className="rounded-lg bg-night px-2 py-1">🕥 Sâm 22:30</button>
-        <button onClick={() => call("/api/demo/clock", { iso: "2026-07-19T02:45:00+03:00" })} className="rounded-lg bg-night px-2 py-1">🕝 Dum 02:45</button>
+        <button onClick={() => call("/api/demo/clock", { iso: "2026-08-15T22:30:00+03:00" })} className="rounded-lg bg-night px-2 py-1">🕥 Sâm 22:30</button>
+        <button onClick={() => call("/api/demo/clock", { iso: "2026-08-16T02:45:00+03:00" })} className="rounded-lg bg-night px-2 py-1">🕝 Dum 02:45</button>
         <button onClick={() => { if (window.confirm("Ștergi TOATE mesajele, incidentele și alertele (inclusiv cele reale)?")) call("/api/demo/reset", { all: true }); }}
           className="ml-auto rounded-lg bg-red-900/60 px-2 py-1">Șterge tot</button>
       </div>

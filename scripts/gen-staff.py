@@ -1,7 +1,7 @@
 """Generates MOCK staff for the staff chat + task dispatch demo (all rows carry "simulated": true).
 Writes data/staff/coordinators.json (1 head + 4 zone coordinators, every zone has exactly one zone
 coordinator) and data/staff/employees.json (~46 employees spread over departments and zones, positioned
-inside their zone polygon). Deterministic (seeded). Demo night: Sat 18 July 2026, clock 22:30 (+03:00).
+inside their zone polygon). Deterministic (seeded). Demo night: Sat 15 August 2026, clock 22:30 (+03:00).
 Run: python scripts/gen-staff.py
 """
 import json
@@ -15,10 +15,10 @@ ZONE_BY_ID = {z["id"]: z for z in ZONES}
 
 rng = random.Random(20260718)
 
-SHIFT = {"start": "2026-07-18T18:00:00+03:00", "end": "2026-07-19T04:00:00+03:00"}
-LATE_SHIFT = {"start": "2026-07-18T23:00:00+03:00", "end": "2026-07-19T07:00:00+03:00"}
-NIGHT_SHIFT = {"start": "2026-07-19T00:00:00+03:00", "end": "2026-07-19T08:00:00+03:00"}
-GPS_AT = "2026-07-18T22:25:00+03:00"
+SHIFT = {"start": "2026-08-15T18:00:00+03:00", "end": "2026-08-16T04:00:00+03:00"}
+LATE_SHIFT = {"start": "2026-08-15T23:00:00+03:00", "end": "2026-08-16T07:00:00+03:00"}
+NIGHT_SHIFT = {"start": "2026-08-16T00:00:00+03:00", "end": "2026-08-16T08:00:00+03:00"}
+GPS_AT = "2026-08-15T22:25:00+03:00"
 
 FIRST = [
     "Andrei", "Mihai", "Alexandru", "Ionuț", "Cristian", "Bogdan", "Răzvan", "Vlad", "Ștefan", "Radu",

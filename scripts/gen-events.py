@@ -1,5 +1,5 @@
 """Generates data/events.json — MOCK lineup for the demo (artists are plausible, set times are fictional).
-Three nights, Fri 17 – Sun 19 July 2026, evenings 18:00–03:00 (Europe/Bucharest, +03:00).
+Three nights, Fri 14 – Sun 16 August 2026, evenings 18:00–03:00 (Europe/Bucharest, +03:00).
 Includes overlapping sets and late-night acts ending after 02:00 (for "ultimul autobuz" questions).
 Run: python scripts/gen-events.py
 """
@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "data" / "events.json"
-DAYS = {1: "2026-07-17", 2: "2026-07-18", 3: "2026-07-19"}
+DAYS = {1: "2026-08-14", 2: "2026-08-15", 3: "2026-08-16"}
 
 # (day, venue_poi_id, start "HH:MM", duration_min, artist, title, genre)
 LINEUP = [
