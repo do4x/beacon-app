@@ -2,21 +2,13 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RADIUS, SPRING, TYPE, useStyles, useTheme } from '../theme';
+import { RADIUS, SPRING, TYPE, raisedCard, useStyles, useTheme } from '../theme';
 import Icon from './Icon';
 
 export { default as Icon } from './Icon';
 
 // Building blocks shared by every screen. Shapes, press feedback and type roles come from Cleanly's ui.tsx;
 // colours and type from the NIBIRU brand (theme.js).
-
-// A band of page colour under the status bar, so scrolled content never runs into the clock.
-export function StatusShade() {
-  const { C } = useTheme();
-  const insets = useSafeAreaInsets();
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top, backgroundColor: C.bg, opacity: 0.94 }} />;
-}
 
 // Haptics: no-op on web and on devices without a motor.
 export function buzz(kind = 'tap') {
@@ -49,16 +41,16 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function Press({ style, children, disabled, scaleTo = 0.97, onPressIn, onPressOut, ...props }) {
   const reduce = useReducedMotion();
   const s = useSharedValue(1);
-  const anim = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));
   return (
     <AnimatedPressable
       disabled={disabled}
       onPressIn={(e) => {
-        if (!reduce) s.value = withSpring(scaleTo, SPRING.press);
+        if (!reduce) s.set(withSpring(scaleTo, SPRING.press));
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        s.value = withSpring(1, SPRING.release);
+        s.set(withSpring(1, SPRING.release));
         onPressOut?.(e);
       }}
       {...props}
@@ -161,9 +153,10 @@ export function Badge({ n, style }) {
 
 export function Card({ children, style, tone = 'surface', ...props }) {
   const { C } = useTheme();
+  const styles = useStyles(makeStyles);
   const bg = { surface: C.surface, soft: C.surfaceSoft, accent: C.accentSoft, sky: C.skySoft, critical: C.criticalSoft }[tone];
   return (
-    <View {...props} style={[{ backgroundColor: bg, borderRadius: RADIUS.card, borderCurve: 'continuous', padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border }, style]}>
+    <View {...props} style={[styles.card, { backgroundColor: bg }, style]}>
       {children}
     </View>
   );
@@ -220,10 +213,10 @@ export function Segmented({ options, value, onChange, style }) {
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const x = useSharedValue(index);
   useEffect(() => {
-    x.value = withSpring(index, SPRING.selection);
+    x.set(withSpring(index, SPRING.selection));
   }, [index, x]);
   const cell = w ? (w - 6) / options.length : 0;
-  const thumb = useAnimatedStyle(() => ({ width: cell, transform: [{ translateX: 3 + x.value * cell }] }));
+  const thumb = useAnimatedStyle(() => ({ width: cell, transform: [{ translateX: 3 + x.get() * cell }] }));
   return (
     <View style={[styles.seg, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist">
       {w > 0 && <Animated.View style={[styles.segThumb, thumb]} />}
@@ -254,6 +247,7 @@ export function Segmented({ options, value, onChange, style }) {
 
 const makeStyles = (C) =>
   StyleSheet.create({
+    card: { ...raisedCard(C), padding: 16 },
     button: {
       minHeight: 58,
       paddingHorizontal: 24,

@@ -4,9 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BROADCAST_ID, COORD_GROUP_ID, clockTime, staffApi, useChannelMessages } from '../api/staff';
 import { CHANNEL_KIND, deptMeta, firstName, taskMeta } from '../labels';
 import { useSession } from '../session';
-import { F, RADIUS, useStyles, useTheme } from '../theme';
+import { BEACON_HEADER, F, RADIUS, raisedCard, useStyles, useTheme } from '../theme';
 import { Avatar, Button, Icon, IconButton, Notice, Press, T, buzz } from '../ui';
 import Sheet from '../ui/Sheet';
+import ScreenHeader from '../ui/ScreenHeader';
 import { TAB_BAR_HEIGHT } from '../ui/TabBar';
 
 const startsWithWord = (s) => /^[\p{L}\p{N}]/u.test(s);
@@ -16,13 +17,6 @@ const tabular = { fontVariant: ['tabular-nums'] };
 const localeDay = new Intl.DateTimeFormat('ro-RO', { timeZone: 'Europe/Bucharest', weekday: 'long', month: 'long', day: 'numeric' });
 const calendarDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit' });
 const WEB_ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : null;
-const CHAT_HEADER = {
-  background: '#25192C',
-  accent: '#FFA0D1',
-  text: '#FFF8FC',
-  muted: '#DCCDE2',
-  control: '#403049',
-};
 
 export default function ChatScreen() {
   const { openChannel, meId } = useSession();
@@ -93,18 +87,11 @@ function ChannelList({ query, setQuery, category, setCategory, onlyUnread, setOn
 
   return (
     <KeyboardAvoidingView style={styles.inboxScreen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.inboxHero, { paddingTop: insets.top + 13 }]}>
-        <View pointerEvents="none" style={styles.heroPink} />
-        <View pointerEvents="none" style={styles.heroSky} />
-        <View style={styles.listHeader}>
-          {session.me && <ChatPersonAvatar person={session.me} size={44} inHeader />}
-          <View style={styles.headerText}>
-            <T v="display" color={CHAT_HEADER.text} style={styles.inboxTitle} accessibilityRole="header">Mesaje</T>
-            <T v="caption" color={CHAT_HEADER.muted}>Date simulate</T>
-          </View>
-          <IconButton name="compose" label="Mesaj nou" color={C.onAccent} size={47} style={styles.newMessage} onPress={() => setNewDm(true)} />
-        </View>
-
+      <ScreenHeader
+        title="Mesaje"
+        leading={session.me && <ChatPersonAvatar person={session.me} size={44} inHeader />}
+        action={<IconButton name="compose" label="Mesaj nou" color={C.onAccent} size={47} style={styles.newMessage} onPress={() => setNewDm(true)} />}
+      >
         <View style={styles.searchRow}>
           <SearchField value={query} onChangeText={setQuery} placeholder="Caută în conversații" label="Caută conversații" inHeader />
           <Press
@@ -115,7 +102,7 @@ function ChannelList({ query, setQuery, category, setCategory, onlyUnread, setOn
             aria-pressed={Platform.OS === 'web' ? onlyUnread : undefined}
             style={[styles.unreadFilter, onlyUnread && styles.unreadFilterOn]}
           >
-            <Icon name="filter" size={19} color={onlyUnread ? C.onAccent : CHAT_HEADER.text} />
+            <Icon name="filter" size={19} color={onlyUnread ? C.onAccent : BEACON_HEADER.text} />
             {!!session.unread && <View style={[styles.unreadSignal, onlyUnread && styles.unreadSignalOn]} />}
           </Press>
         </View>
@@ -125,7 +112,7 @@ function ChannelList({ query, setQuery, category, setCategory, onlyUnread, setOn
             <Filter key={value} title={title} selected={category === value} onPress={() => setCategory(value)} />
           ))}
         </View>
-      </View>
+      </ScreenHeader>
 
       <FlatList
         data={conversations}
@@ -165,7 +152,7 @@ function Filter({ title, selected, onPress }) {
       aria-pressed={Platform.OS === 'web' ? selected : undefined}
       style={({ pressed }) => [styles.filter, selected && styles.selectedFilter, pressed && styles.filterPressed]}
     >
-      <T v="label" color={selected ? CHAT_HEADER.text : CHAT_HEADER.muted} style={selected && styles.selectedFilterText}>{title}</T>
+      <T v="label" color={selected ? BEACON_HEADER.text : BEACON_HEADER.muted} style={selected && styles.selectedFilterText}>{title}</T>
     </Pressable>
   );
 }
@@ -174,7 +161,7 @@ function SearchField({ value, onChangeText, label, placeholder, inHeader = false
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   const [focused, setFocused] = useState(false);
-  const muted = inHeader ? CHAT_HEADER.muted : C.text3;
+  const muted = inHeader ? BEACON_HEADER.muted : C.text3;
   return (
     <View style={[styles.search, inHeader && styles.heroSearch, focused && (inHeader ? styles.heroSearchFocused : styles.searchFocused)]}>
       <Icon name="search" size={19} color={muted} />
@@ -184,7 +171,7 @@ function SearchField({ value, onChangeText, label, placeholder, inHeader = false
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         placeholder={placeholder}
-        placeholderTextColor={inHeader ? CHAT_HEADER.muted : C.placeholder}
+        placeholderTextColor={inHeader ? BEACON_HEADER.muted : C.placeholder}
         style={[styles.searchInput, inHeader && styles.heroSearchInput]}
         autoCorrect={false}
         autoCapitalize="none"
@@ -204,7 +191,7 @@ function ChatPersonAvatar({ person, size, inHeader = false }) {
   const tint = deptMeta(person?.department).color;
   return (
     <View style={[styles.kindIcon, inHeader && styles.heroAvatar, { width: size, height: size, backgroundColor: `${tint}${inHeader || C.scheme === 'dark' ? '38' : '24'}` }]}>
-      <T v="label" color={inHeader ? CHAT_HEADER.text : C.text2} style={[styles.avatarInitials, { fontSize: Math.round(size * 0.34) }]}>{initials}</T>
+      <T v="label" color={inHeader ? BEACON_HEADER.text : C.text2} style={[styles.avatarInitials, { fontSize: Math.round(size * 0.34) }]}>{initials}</T>
     </View>
   );
 }
@@ -456,11 +443,11 @@ function Thread({ id }) {
   return (
     <KeyboardAvoidingView style={styles.thread} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.threadHeader, { paddingTop: insets.top + 10 }]}>
-        <IconButton name="left" label="Înapoi la conversații" tone="clear" color={CHAT_HEADER.text} style={styles.threadBack} onPress={() => setOpenChannel(null)} />
+        <IconButton name="left" label="Înapoi la conversații" tone="clear" color={BEACON_HEADER.text} style={styles.threadBack} onPress={() => setOpenChannel(null)} />
         {current && <ChannelAvatar channel={current} size={46} inHeader />}
         <View style={styles.expand}>
-          <T v="heading" color={CHAT_HEADER.text} style={styles.threadTitle} numberOfLines={2} accessibilityRole="header">{title}</T>
-          <T v="caption" color={CHAT_HEADER.muted} numberOfLines={2}>{threadSubtitle(current, session)}</T>
+          <T v="heading" color={BEACON_HEADER.text} style={styles.threadTitle} numberOfLines={2} accessibilityRole="header">{title}</T>
+          <T v="caption" color={BEACON_HEADER.muted} numberOfLines={2}>{threadSubtitle(current, session)}</T>
         </View>
       </View>
       {error && !!data.length && <Notice icon="server" tone="warn" text="Mesajele nu se pot actualiza momentan." style={styles.threadNotice} />}
@@ -678,43 +665,30 @@ function Announcement({ message, mine, name, color, retry, dismiss, onAck }) {
 const makeStyles = (C) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   expand: { flex: 1, minWidth: 0 },
-  inboxScreen: { flex: 1, backgroundColor: C.scheme === 'dark' ? '#101016' : C.bg },
-  inboxHero: {
-    backgroundColor: CHAT_HEADER.background,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-  },
-  heroPink: { position: 'absolute', top: -103, right: -52, width: 254, height: 254, borderRadius: 127, backgroundColor: 'rgba(255, 160, 209, 0.13)' },
-  heroSky: { position: 'absolute', bottom: -155, left: -123, width: 292, height: 292, borderRadius: 146, backgroundColor: 'rgba(173, 226, 255, 0.11)' },
+  inboxScreen: { flex: 1, backgroundColor: C.bg },
   inbox: { paddingTop: 16, paddingHorizontal: 18 },
-  listHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 19 },
-  headerText: { flex: 1, minWidth: 0, gap: 3 },
-  inboxTitle: { textTransform: 'none', fontSize: 33, lineHeight: 36, letterSpacing: -0.75 },
-  newMessage: { borderWidth: 0, backgroundColor: CHAT_HEADER.accent },
+  newMessage: { borderWidth: 0, backgroundColor: BEACON_HEADER.accent },
   heroAvatar: { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.22)' },
   avatarInitials: { fontFamily: F.title, letterSpacing: 0.2 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 15, paddingRight: 10, borderRadius: RADIUS.pill, backgroundColor: C.surfaceSoft, borderWidth: 1, borderColor: C.border },
-  heroSearch: { flex: 1, minWidth: 0, backgroundColor: CHAT_HEADER.control, borderColor: 'rgba(255, 255, 255, 0.16)' },
-  heroSearchFocused: { borderColor: CHAT_HEADER.accent },
-  heroSearchInput: { color: CHAT_HEADER.text },
+  heroSearch: { flex: 1, minWidth: 0, backgroundColor: BEACON_HEADER.control, borderColor: 'rgba(255, 255, 255, 0.16)' },
+  heroSearchFocused: { borderColor: BEACON_HEADER.accent },
+  heroSearchInput: { color: BEACON_HEADER.text },
   searchFocused: { borderColor: C.accent },
   searchInput: { flex: 1, minWidth: 0, minHeight: 46, paddingVertical: 9, fontFamily: F.body, fontSize: 16, color: C.text },
   clearSearch: { marginRight: -8 },
-  unreadFilter: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: CHAT_HEADER.control, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.17)' },
-  unreadFilterOn: { backgroundColor: CHAT_HEADER.accent, borderColor: CHAT_HEADER.accent },
-  unreadSignal: { position: 'absolute', top: 9, right: 8, width: 6, height: 6, borderRadius: 3, backgroundColor: CHAT_HEADER.accent },
+  unreadFilter: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: BEACON_HEADER.control, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.17)' },
+  unreadFilterOn: { backgroundColor: BEACON_HEADER.accent, borderColor: BEACON_HEADER.accent },
+  unreadSignal: { position: 'absolute', top: 9, right: 8, width: 6, height: 6, borderRadius: 3, backgroundColor: BEACON_HEADER.accent },
   unreadSignalOn: { backgroundColor: C.onAccent },
   filters: { flexDirection: 'row', gap: 4, padding: 3, marginTop: 12, borderRadius: RADIUS.pill, backgroundColor: 'rgba(11, 6, 18, 0.25)' },
   filter: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3, minHeight: 44, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: 'transparent' },
   selectedFilter: { backgroundColor: 'rgba(255, 160, 209, 0.15)', borderColor: 'rgba(255, 160, 209, 0.24)' },
-  selectedFilterText: { color: CHAT_HEADER.accent, fontFamily: F.bodyBold },
+  selectedFilterText: { color: BEACON_HEADER.accent, fontFamily: F.bodyBold },
   filterPressed: { opacity: 0.75 },
   row: {
+    ...raisedCard(C),
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -722,16 +696,7 @@ const makeStyles = (C) => StyleSheet.create({
     marginBottom: 9,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: C.scheme === 'dark' ? C.surfaceSoft : C.surface,
     borderRadius: 18,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: C.border,
-    shadowColor: C.shadow,
-    shadowOpacity: C.scheme === 'dark' ? 0 : 0.055,
-    shadowRadius: 7,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: C.scheme === 'dark' ? 0 : 1,
   },
   rowContent: { flex: 1, minWidth: 0, gap: 4 },
   rowPreview: { fontSize: 13 },
@@ -752,9 +717,9 @@ const makeStyles = (C) => StyleSheet.create({
   people: { flexGrow: 0, flexShrink: 1, marginTop: 12 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 6, borderRadius: RADIUS.md },
   sheetNotice: { marginTop: 8 },
-  thread: { flex: 1, backgroundColor: C.scheme === 'dark' ? '#13121B' : '#F4F2F7' },
-  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 17, backgroundColor: CHAT_HEADER.background },
-  threadBack: { backgroundColor: CHAT_HEADER.control },
+  thread: { flex: 1, backgroundColor: C.conversation },
+  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 17, backgroundColor: BEACON_HEADER.background },
+  threadBack: { backgroundColor: BEACON_HEADER.control },
   threadTitle: { marginBottom: 1, fontFamily: F.title, fontSize: 24, lineHeight: 28 },
   threadNotice: { marginTop: 10, marginHorizontal: 16 },
   messageList: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 18, paddingVertical: 14 },
@@ -774,8 +739,8 @@ const makeStyles = (C) => StyleSheet.create({
   ownMessageBody: { alignItems: 'flex-end' },
   sender: { marginBottom: 4, marginLeft: 5 },
   bubble: { maxWidth: '100%', paddingHorizontal: 15, paddingVertical: 11, borderRadius: 21, borderCurve: 'continuous' },
-  mine: { backgroundColor: C.scheme === 'dark' ? '#223A51' : '#D9EEFC' },
-  theirs: { backgroundColor: C.scheme === 'dark' ? '#232232' : '#FFFFFF' },
+  mine: { backgroundColor: C.messageOutgoing },
+  theirs: { backgroundColor: C.messageIncoming },
   ownTail: { borderBottomRightRadius: 7 },
   otherTail: { borderBottomLeftRadius: 7 },
   ownJoinTop: { borderTopRightRadius: 7 },

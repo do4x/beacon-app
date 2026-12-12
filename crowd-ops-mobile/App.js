@@ -68,7 +68,6 @@ const SCREENS = { task: TaskScreen, map: MapScreen, chat: ChatScreen, assistant:
 // A tab stays mounted once opened, so the map keeps its zoom and the assistant its conversation.
 function Tabs() {
   const { tab, setTab, myTasks, unread, openChannel } = useSession();
-  const { scheme } = useTheme();
   const [visited, setVisited] = useState(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set(visited).add(tab));
 
@@ -96,7 +95,7 @@ function Tabs() {
       {/* an open conversation gets the whole screen for its composer; the back button returns to the list */}
       {!(tab === 'chat' && openChannel) && <TabBar tabs={tabs} active={tab} onChange={setTab} />}
       <TaskToast />
-      <StatusBar style={tab === 'chat' || scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style="light" />
     </View>
   );
 }

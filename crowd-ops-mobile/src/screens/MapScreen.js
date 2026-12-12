@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FestivalMap from '../components/FestivalMap';
 import { deptMeta, taskMeta } from '../labels';
 import { useSession } from '../session';
-import { RADIUS, useStyles, useTheme } from '../theme';
-import { Icon, IconButton, Press, T, Tag, buzz } from '../ui';
+import { BEACON_HEADER, RADIUS, raisedCard, useStyles, useTheme } from '../theme';
+import { Icon, IconButton, Press, T, buzz } from '../ui';
+import ScreenHeader from '../ui/ScreenHeader';
 import { TAB_BAR_HEIGHT } from '../ui/TabBar';
 
 const HEAT = require('../../assets/map/heat.json');
@@ -15,6 +15,9 @@ const HEAT = require('../../assets/map/heat.json');
 // Same classes and colours as the heat layer (scripts/build-map-assets.ts), people per m².
 const SCALE = HEAT.scale;
 const fmt = (n) => String(n).replace('.', ',');
+const SCALE_LABELS = ['0', ...SCALE.slice(0, -2).map((step) => fmt(step.upTo)), `${fmt(HEAT.alert)}+`];
+const ESTIMATED_PEOPLE = HEAT.people.toLocaleString('ro-RO');
+const PEAK_DENSITY = fmt(Math.max(...HEAT.hotspots.map((spot) => spot.max)));
 
 export default function MapScreen() {
   const styles = useStyles(makeStyles);
@@ -40,7 +43,7 @@ export default function MapScreen() {
   const target = task && task.x != null ? { x: task.x, y: task.y, urgent: task.priority === 'urgent', glyph: taskMeta(task.type).icon } : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={styles.screen}>
       <FestivalMap
         me={me?.last_gps}
         target={target}
@@ -49,50 +52,36 @@ export default function MapScreen() {
         hotspots={heat ? hotspots : []}
         heat={heat}
         frameKey={frame}
-        pad={{ top: insets.top + 120, bottom: bottom + (task ? 96 : 20), side: 28 }}
+        pad={{ top: insets.top + 168, bottom: bottom + (task ? 96 : 20), side: 28 }}
       />
 
-      {/* a soft fade under the status bar keeps the clock readable over any part of the map */}
-      <Svg pointerEvents="none" style={[styles.topFade, { height: insets.top + 44 }]} width="100%" height={insets.top + 44}>
-        <Defs>
-          <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={C.bg} stopOpacity={0.9} />
-            <Stop offset="1" stopColor={C.bg} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#fade)" />
-      </Svg>
-
-      <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <View style={styles.layers}>
-          <Chip label="Aglomerație" icon="flame" on={heat} onPress={() => setHeat((v) => !v)} />
-          <Chip label="Echipa" icon="users" on={team} onPress={() => setTeam((v) => !v)} />
-        </View>
+      <View style={styles.top} pointerEvents="box-none">
+        <ScreenHeader title="Hartă" compact>
+          <View style={styles.layers}>
+            <LayerToggle label="Aglomerație" icon="flame" on={heat} onPress={() => setHeat((value) => !value)} />
+            <LayerToggle label="Echipă" icon="users" on={team} onPress={() => setTeam((value) => !value)} />
+          </View>
+        </ScreenHeader>
         {heat && (
-          <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(150)} style={styles.legend}>
-            <View style={styles.legendHead}>
-              <T v="eyebrow" color={C.text2}>
-                Oameni / m²
-              </T>
-              <Tag label="Simulat" tone="warn" />
-            </View>
+          <Animated.View
+            entering={FadeIn.duration(150)}
+            exiting={FadeOut.duration(100)}
+            style={styles.legend}
+            pointerEvents="none"
+          >
+            <T v="label" color={C.text2}>Oameni / m²</T>
             <View style={styles.scale}>
-              {SCALE.map((c) => (
-                <View key={c.id} style={[styles.scaleStep, { backgroundColor: c.color }]} />
+              {SCALE.map((step) => (
+                <View key={step.id} style={[styles.scaleStep, { backgroundColor: step.color }]} />
               ))}
             </View>
             <View style={styles.scaleLabels}>
-              {['0', ...SCALE.slice(0, -2).map((c) => fmt(c.upTo))].map((l) => (
-                <T key={l} v="caption" color={C.text3} style={{ fontVariant: ['tabular-nums'] }}>
-                  {l}
-                </T>
+              {SCALE_LABELS.map((label) => (
+                <T key={label} v="caption" color={C.text3} style={styles.tabular}>{label}</T>
               ))}
-              <T v="caption" color={C.text3}>
-                {fmt(HEAT.alert)}+
-              </T>
             </View>
-            <T v="caption" color={C.text3}>
-              ~{String(HEAT.people).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} oameni · vârf {fmt(Math.max(...HEAT.hotspots.map((h) => h.max)))}/m² la scena principală
+            <T v="caption" color={C.text2}>
+              ~{ESTIMATED_PEOPLE} oameni · vârf {PEAK_DENSITY}/m² la scena principală
             </T>
           </Animated.View>
         )}
@@ -102,17 +91,17 @@ export default function MapScreen() {
         <IconButton
           name="locate"
           label="Centrează harta"
-          tone="glass"
           size={48}
+          color={C.onAccent}
           style={styles.locate}
           onPress={() => setFrame((f) => f + 1)}
         />
         {task && (
-          <Animated.View entering={FadeInDown.duration(220)} style={styles.routeCard}>
-            <View style={[styles.routeIcon, { backgroundColor: task.priority === 'urgent' ? C.critical : C.ink }]}>
-              <Icon name={taskMeta(task.type).icon} size={20} color={task.priority === 'urgent' ? '#FFFFFF' : C.onInk} />
+          <Animated.View entering={FadeIn.duration(150)} style={styles.routeCard}>
+            <View style={[styles.routeIcon, task.priority === 'urgent' && styles.urgentRouteIcon]}>
+              <Icon name={taskMeta(task.type).icon} size={20} color={task.priority === 'urgent' ? C.criticalText : C.skyText} />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={styles.routeText}>
               <T v="heading" numberOfLines={1}>
                 {route ? `${route.min} min · ${route.m} m` : task.zone_name}
               </T>
@@ -128,53 +117,43 @@ export default function MapScreen() {
   );
 }
 
-function Chip({ label, icon, on, onPress }) {
+function LayerToggle({ label, icon, on, onPress }) {
   const styles = useStyles(makeStyles);
-  const { C } = useTheme();
+  const color = on ? BEACON_HEADER.accent : BEACON_HEADER.muted;
   return (
     <Press
       onPress={() => {
         buzz('select');
         onPress();
       }}
-      style={[styles.chip, on && styles.chipOn]}
+      style={[styles.layer, on && styles.layerOn]}
       accessibilityRole="switch"
-      accessibilityState={{ checked: on }}
+      aria-checked={on}
       accessibilityLabel={label}
     >
-      <Icon name={icon} size={16} color={on ? C.onInk : C.text2} strokeWidth={2.2} />
-      <T v="label" color={on ? C.onInk : C.text2}>
-        {label}
-      </T>
+      <Icon name={icon} size={17} color={color} strokeWidth={2.2} />
+      <T v="label" color={color} style={styles.layerLabel}>{label}</T>
     </Press>
   );
 }
 
-const glass = (C) => ({
-  backgroundColor: C.glass,
-  borderWidth: StyleSheet.hairlineWidth,
-  borderColor: C.glassBorder,
-  shadowColor: C.shadow,
-  shadowOpacity: C.scheme === 'dark' ? 0.4 : 0.12,
-  shadowRadius: 16,
-  shadowOffset: { width: 0, height: 6 },
-  elevation: 6,
-});
-
 const makeStyles = (C) =>
   StyleSheet.create({
-    topFade: { position: 'absolute', left: 0, right: 0, top: 0 },
-    top: { position: 'absolute', left: 16, right: 16, gap: 8 },
-    layers: { flexDirection: 'row', gap: 8 },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: RADIUS.pill, ...glass(C) },
-    chipOn: { backgroundColor: C.ink, borderColor: C.ink },
-    legend: { alignSelf: 'flex-start', width: 236, padding: 12, borderRadius: RADIUS.md + 2, borderCurve: 'continuous', gap: 8, ...glass(C) },
-    legendHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    scale: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' },
+    screen: { flex: 1, backgroundColor: C.bg },
+    top: { position: 'absolute', top: 0, left: 0, right: 0, gap: 8 },
+    layers: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: RADIUS.pill, backgroundColor: 'rgba(11, 6, 18, 0.25)' },
+    layer: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 6, paddingVertical: 5, borderRadius: RADIUS.pill, borderWidth: 1, borderColor: 'transparent' },
+    layerOn: { backgroundColor: 'rgba(255, 160, 209, 0.15)', borderColor: 'rgba(255, 160, 209, 0.24)' },
+    layerLabel: { flexShrink: 1, textAlign: 'center' },
+    legend: { ...raisedCard(C), marginHorizontal: 16, alignSelf: 'flex-start', width: 246, maxWidth: '90%', padding: 12, gap: 4 },
+    scale: { flexDirection: 'row', height: 7, borderRadius: 4, overflow: 'hidden' },
     scaleStep: { flex: 1 },
     scaleLabels: { flexDirection: 'row', justifyContent: 'space-between' },
+    tabular: { fontVariant: ['tabular-nums'] },
     bottom: { position: 'absolute', left: 16, right: 16, gap: 12 },
-    locate: { alignSelf: 'flex-end', ...glass(C) },
-    routeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: RADIUS.card, borderCurve: 'continuous', ...glass(C) },
-    routeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    locate: { alignSelf: 'flex-end', backgroundColor: C.accentFill, borderColor: C.accentFill, shadowColor: C.shadow, shadowOpacity: 0.17, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+    routeCard: { ...raisedCard(C), flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+    routeText: { flex: 1, minWidth: 0 },
+    routeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.skySoft },
+    urgentRouteIcon: { backgroundColor: C.criticalSoft },
   });

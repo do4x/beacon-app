@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { Easing, FadeIn, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { staffApi } from '../api/staff';
 import { firstName } from '../labels';
 import { useSession } from '../session';
-import { F, RADIUS, useStyles, useTheme } from '../theme';
+import { BEACON_HEADER, F, RADIUS, raisedCard, useStyles, useTheme } from '../theme';
 import { Icon, IconButton, Notice, Press, T, buzz } from '../ui';
+import ScreenHeader from '../ui/ScreenHeader';
 import { TAB_BAR_HEIGHT } from '../ui/TabBar';
 
 // The staff assistant from main (apps/server/src/staff/assistant.ts): Claude with tools over the same staff
@@ -69,41 +70,40 @@ export default function AssistantScreen() {
     setTurns([]);
   };
 
-  const bottomGap = focused ? 8 : TAB_BAR_HEIGHT + Math.max(insets.bottom, 10) + 12;
+  const bottomGap = focused && Platform.OS !== 'web' ? 8 : TAB_BAR_HEIGHT + Math.max(insets.bottom, 10) + 12;
+  const disabled = !text.trim() || thinking;
+  const newConversation = turns.length > 0 && (
+    <IconButton
+      name="refresh"
+      label="Conversație nouă"
+      color={C.onAccent}
+      style={styles.reset}
+      onPress={reset}
+    />
+  );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <View style={{ flex: 1 }}>
-          <T v="display" accessibilityRole="header">
-            Asistent
-          </T>
-          <T v="caption" color={C.text3}>
-            {s.me ? `Știe ce știe dispeceratul și poate acționa în numele tău, ${firstName(s.me.name)}.` : ' '}
-          </T>
-        </View>
-        {turns.length > 0 && <IconButton name="refresh" label="Conversație nouă" onPress={reset} />}
-      </View>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScreenHeader title="Asistent" action={newConversation} compact />
 
       <ScrollView
         ref={scroll}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, flexGrow: 1 }}
+        style={styles.scroll}
+        contentContainerStyle={styles.messageList}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
       >
         {turns.length === 0 ? (
-          <Empty suggestions={suggestions} onPick={ask} />
+          <Empty firstName={s.me && firstName(s.me.name)} suggestions={suggestions} onPick={ask} />
         ) : (
-          turns.map((t) => <Turn key={t.id} t={t} />)
+          turns.map((turn) => <Turn key={turn.id} t={turn} />)
         )}
         {thinking && <Typing />}
       </ScrollView>
 
       <View style={[styles.composerWrap, { paddingBottom: bottomGap }]}>
-        <View style={styles.composer}>
-          <Icon name="spark" size={18} color={C.accent} style={{ marginBottom: 11 }} />
+        <View style={[styles.composer, focused && styles.composerFocused]}>
           <TextInput
             value={text}
             onChangeText={setText}
@@ -116,45 +116,50 @@ export default function AssistantScreen() {
             onBlur={() => setFocused(false)}
             maxFontSizeMultiplier={1.6}
             accessibilityLabel="Mesaj pentru asistent"
-              {...WEB_ONE_ROW}
+            {...WEB_ONE_ROW}
           />
-          <Press
-            onPress={() => ask(text)}
-            disabled={!text.trim() || thinking}
-            accessibilityRole="button"
-            accessibilityLabel="Trimite"
-            style={[styles.send, { backgroundColor: !text.trim() || thinking ? C.surfaceSunk : C.accentFill }]}
-          >
-            <Icon name="send" size={18} color={!text.trim() || thinking ? C.text3 : C.onAccent} strokeWidth={2.4} />
-          </Press>
         </View>
+        <Press
+          onPress={() => ask(text)}
+          disabled={disabled}
+          aria-disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel="Trimite"
+          style={[styles.send, disabled && styles.sendDisabled]}
+        >
+          <Icon name="send" size={21} color={disabled ? C.text3 : C.onAccent} strokeWidth={2.25} />
+        </Press>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-function Empty({ suggestions, onPick }) {
+function Empty({ firstName, suggestions, onPick }) {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   return (
-    <View style={{ flex: 1, justifyContent: 'flex-end', gap: 14 }}>
+    <View style={styles.empty}>
       <View style={styles.intro}>
-        <View style={styles.spark}>
-          <Icon name="spark" size={22} color={C.onAccent} />
+        <View style={styles.introMark}>
+          <Icon name="spark" size={22} color={C.skyText} />
         </View>
-        <T v="body" color={C.text2}>
-          Întreabă de sarcini, colegi liberi sau mesaje. Spune-i „Am rezolvat” sau „Raportează: …” și o face pentru tine.
-        </T>
+        <View style={styles.introText}>
+          <T v="heading">{firstName ? `Cu ce te pot ajuta, ${firstName}?` : 'Cu ce te pot ajuta?'}</T>
+          <T v="caption" color={C.text2}>Verifică sarcini, colegi sau mesaje și raportează un incident.</T>
+        </View>
       </View>
-      <View style={styles.chips}>
-        {suggestions.map((q, i) => (
-          <Animated.View key={q} entering={FadeInDown.delay(40 + i * 45).duration(240)}>
-            <Press onPress={() => onPick(q)} style={styles.chip} accessibilityRole="button" accessibilityLabel={q}>
-              <T v="label" color={C.text}>
-                {q}
-              </T>
-            </Press>
-          </Animated.View>
+      <View style={styles.suggestions}>
+        {suggestions.map((question) => (
+          <Press
+            key={question}
+            onPress={() => onPick(question)}
+            style={styles.suggestion}
+            accessibilityRole="button"
+            accessibilityLabel={question}
+          >
+            <T v="label" style={styles.suggestionLabel}>{question}</T>
+            <Icon name="right" size={16} color={C.text3} />
+          </Press>
         ))}
       </View>
     </View>
@@ -167,41 +172,37 @@ function Turn({ t }) {
   const { goToChannel } = useSession();
   if (t.role === 'me') {
     return (
-      <Animated.View entering={FadeInDown.duration(200)} style={styles.meBubble}>
-        <T v="body" color={C.onAccent}>
-          {t.text}
-        </T>
+      <Animated.View entering={FadeIn.duration(150)} style={[styles.bubble, styles.meBubble]}>
+        <T v="body" selectable style={styles.messageText}>{t.text}</T>
       </Animated.View>
     );
   }
   if (t.error || t.text?.startsWith(UNAVAILABLE)) {
     return (
-      <Animated.View entering={FadeIn.duration(200)} style={{ marginTop: 14 }}>
+      <Animated.View entering={FadeIn.duration(150)} style={styles.error}>
         <Notice tone={t.error ? 'critical' : 'warn'} icon={t.error ? 'alert' : 'server'} text={t.error ? t.text : 'Asistentul nu e pornit pe server: lipsește cheia ANTHROPIC_API_KEY. Restul aplicației merge normal.'} />
       </Animated.View>
     );
   }
   return (
-    <Animated.View entering={FadeIn.duration(220)} style={styles.aiRow}>
+    <Animated.View entering={FadeIn.duration(150)} style={styles.aiRow}>
       <View style={styles.aiMark}>
-        <Icon name="spark" size={14} color={C.onAccent} />
+        <Icon name="spark" size={16} color={C.skyText} />
       </View>
-      <View style={{ flex: 1, gap: 10 }}>
-        <T v="body" selectable>
-          {t.text}
-        </T>
+      <View style={styles.aiContent}>
+        <View style={[styles.bubble, styles.aiBubble]}>
+          <T v="body" selectable style={styles.messageText}>{t.text}</T>
+        </View>
         {t.actions?.map((a, i) => (
-          <View key={i} style={[styles.receipt, !a.ok && { backgroundColor: C.criticalSoft }]}>
+          <View key={i} style={[styles.receipt, !a.ok && styles.receiptFailed]}>
             <Icon name={a.ok ? 'check' : 'close'} size={16} color={a.ok ? C.okText : C.criticalText} strokeWidth={2.6} />
             <T v="caption" color={a.ok ? C.text2 : C.criticalText} style={{ flex: 1 }}>
               {a.summary}
             </T>
             {!!a.channel_id && (
-              <Pressable onPress={() => goToChannel(a.channel_id)} hitSlop={8} accessibilityRole="link">
-                <T v="label" color={C.accent}>
-                  Deschide
-                </T>
-              </Pressable>
+              <Press onPress={() => goToChannel(a.channel_id)} style={styles.actionLink} accessibilityRole="link">
+                <T v="label" color={C.accent}>Deschide</T>
+              </Press>
             )}
           </View>
         ))}
@@ -214,11 +215,11 @@ function Typing() {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   return (
-    <Animated.View entering={FadeIn.duration(150)} style={styles.aiRow} accessibilityLabel="Asistentul scrie">
+    <Animated.View entering={FadeIn.duration(150)} style={styles.aiRow} accessible accessibilityLabel="Asistentul scrie" aria-live="polite">
       <View style={styles.aiMark}>
-        <Icon name="spark" size={14} color={C.onAccent} />
+        <Icon name="spark" size={16} color={C.skyText} />
       </View>
-      <View style={styles.dots}>
+      <View style={[styles.bubble, styles.aiBubble, styles.dots]}>
         {[0, 1, 2].map((i) => (
           <Dot key={i} i={i} />
         ))}
@@ -230,13 +231,18 @@ function Typing() {
 function Dot({ i }) {
   const { C } = useTheme();
   const reduce = useReducedMotion();
-  const v = useSharedValue(0.3);
+  const progress = useSharedValue(0.3);
   useEffect(() => {
     if (reduce) return;
-    const ease = Easing.inOut(Easing.quad);
-    v.value = withDelay(i * 140, withRepeat(withSequence(withTiming(1, { duration: 380, easing: ease }), withTiming(0.3, { duration: 380, easing: ease })), -1));
-  }, [i, reduce, v]);
-  const style = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ translateY: (1 - v.value) * 2 }] }));
+    const easing = Easing.inOut(Easing.quad);
+    const timing = { duration: 380, easing };
+    progress.set(withDelay(i * 140, withRepeat(withSequence(withTiming(1, timing), withTiming(0.3, timing)), -1)));
+    return () => cancelAnimation(progress);
+  }, [i, progress, reduce]);
+  const style = useAnimatedStyle(() => {
+    const value = progress.get();
+    return { opacity: value, transform: [{ translateY: (1 - value) * 2 }] };
+  });
   return <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.text3 }, style]} />;
 }
 
@@ -245,32 +251,33 @@ const WEB_ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : null;
 
 const makeStyles = (C) =>
   StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
-    intro: { gap: 12, padding: 16, borderRadius: RADIUS.card, borderCurve: 'continuous', backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-    spark: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.accentFill, alignItems: 'center', justifyContent: 'center' },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: RADIUS.pill, backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.borderStrong },
-    meBubble: { alignSelf: 'flex-end', maxWidth: '82%', marginTop: 14, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderBottomRightRadius: 6, borderCurve: 'continuous', backgroundColor: C.accentFill },
-    aiRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-    aiMark: { width: 26, height: 26, borderRadius: 13, backgroundColor: C.accentFill, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-    receipt: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: RADIUS.md, borderCurve: 'continuous', backgroundColor: C.okSoft },
-    dots: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26 },
-    composerWrap: { paddingHorizontal: 12, paddingTop: 8 },
-    composer: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-      gap: 8,
-      padding: 4,
-      paddingLeft: 14,
-      borderRadius: 26,
-      backgroundColor: C.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: C.borderStrong,
-      shadowColor: C.shadow,
-      shadowOpacity: C.scheme === 'dark' ? 0 : 0.06,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 4 },
-    },
-    input: { flex: 1, minHeight: 44, maxHeight: 120, paddingTop: 12, paddingBottom: 12, fontFamily: F.body, fontSize: 15, color: C.text },
-    send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    screen: { flex: 1, backgroundColor: C.conversation },
+    reset: { backgroundColor: BEACON_HEADER.accent, borderWidth: 0 },
+    scroll: { flex: 1 },
+    messageList: { flexGrow: 1, gap: 12, paddingHorizontal: 18, paddingVertical: 14 },
+    empty: { gap: 12 },
+    intro: { ...raisedCard(C), flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 2 },
+    introMark: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.skySoft, alignItems: 'center', justifyContent: 'center' },
+    introText: { flex: 1, minWidth: 0, gap: 3 },
+    suggestions: { gap: 6 },
+    suggestion: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, minHeight: 44, borderRadius: 18, borderCurve: 'continuous', backgroundColor: C.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+    suggestionLabel: { flex: 1, minWidth: 0 },
+    bubble: { paddingHorizontal: 15, paddingVertical: 11, borderRadius: 21, borderCurve: 'continuous' },
+    meBubble: { alignSelf: 'flex-end', maxWidth: '83%', borderBottomRightRadius: 7, backgroundColor: C.messageOutgoing },
+    aiBubble: { alignSelf: 'flex-start', maxWidth: '100%', borderBottomLeftRadius: 7, backgroundColor: C.messageIncoming },
+    aiRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+    aiMark: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.skySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+    aiContent: { flexShrink: 1, minWidth: 0, maxWidth: '88%', gap: 8 },
+    messageText: { ...(Platform.OS === 'web' ? { overflowWrap: 'anywhere' } : null), lineHeight: 22 },
+    error: { alignSelf: 'stretch' },
+    receipt: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6, minHeight: 44, borderRadius: RADIUS.md, borderCurve: 'continuous', backgroundColor: C.okSoft },
+    receiptFailed: { backgroundColor: C.criticalSoft },
+    actionLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
+    dots: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 38 },
+    composerWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 16, paddingTop: 11, backgroundColor: C.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+    composer: { flex: 1, minWidth: 0, paddingHorizontal: 16, borderRadius: 24, borderCurve: 'continuous', backgroundColor: C.surfaceSoft, borderWidth: 1, borderColor: C.border },
+    composerFocused: { borderColor: C.accent },
+    input: { minHeight: 46, maxHeight: 116, paddingTop: 11, paddingBottom: 11, fontFamily: F.body, fontSize: 16, lineHeight: 22, color: C.text, textAlignVertical: 'top' },
+    send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.accentFill },
+    sendDisabled: { backgroundColor: C.surfaceSunk },
   });
