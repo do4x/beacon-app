@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Nibiru Staff",
+    "slug": "nibiru-staff",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.nibiru.crowdops.staff"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E9EDF1",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.nibiru.crowdops.staff"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Nibiru Staff"
+    },
+    "plugins": [
+      "expo-image",
+      "expo-font"
+    ],
+    "backgroundColor": "#E9EDF1"
+  }
+}
