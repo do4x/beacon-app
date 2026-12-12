@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { zonePressure } from "../../../../packages/shared/pressure.ts";
 import { OpsMap, WINDOW_MIN } from "../components/OpsMap.tsx";
-import { CamerasLayers2D, CamerasPanel, CamerasToolbar, useCameras } from "../components/CamerasLayer.tsx";
+import { CamerasLayers2D, CamerasPanel, CamerasTime, CamerasViews, LayersMenu, useCameras } from "../components/CamerasLayer.tsx";
+import { Chip } from "../components/ui.tsx";
 import { useOpsData } from "../lib/useOpsData.ts";
 import { useLineupData } from "../lib/useLineup.ts";
 import { StagesLayer } from "../components/StagesLayer.tsx";
@@ -55,26 +56,25 @@ export function EmbedOps() {
           {showStages && <StagesLayer data={lineup} now={ops.serverNow ? ops.serverNow.demo + (Date.now() - ops.serverNow.real) : Date.now()}
             onSelect={(id) => postToApp({ type: "stage", id })} />}
         </OpsMap>
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex flex-wrap items-start gap-1.5 p-2 pl-12 text-[11px]">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl glass p-1 shadow-xl">
-            <button onClick={() => { setCamsOn(!camsOn); if (camsOn) setPanel(false); }} aria-pressed={camsOn}
-              className={`rounded-full border px-2 py-1 font-semibold ${camsOn ? "border-ink bg-ink text-on-ink" : "border-line text-fg2"}`}>Camere</button>
-            {camsOn && (
-              <>
-                <button onClick={() => setPanel(!panel)} className={`rounded-full border px-2 py-1 font-semibold ${panel ? "border-ink bg-ink text-on-ink" : "border-line text-fg2"}`}>Panou</button>
-                <CamerasToolbar cams={cams} mode="2d" />
-              </>
-            )}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex items-start gap-2 p-2">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+            <div className="glass pointer-events-auto flex flex-wrap items-center gap-0.5 rounded-[20px] p-1">
+              <Chip on={camsOn} icon="camera" onClick={() => { setCamsOn(!camsOn); if (camsOn) setPanel(false); }}>Camere</Chip>
+              {camsOn && <Chip on={panel} onClick={() => setPanel(!panel)}>Panou</Chip>}
+              {camsOn && <CamerasViews view={cams.view} onChange={(v) => v && cams.setView(v)} />}
+            </div>
+            {camsOn && <CamerasTime cams={cams} />}
           </div>
+          {camsOn && <LayersMenu cams={cams} mode="2d" camsOn own={[]} />}
         </div>
         {!panel && (
-          <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded-lg glass px-2 py-1 text-[11px] text-fg2">
+          <div className="pointer-events-none absolute bottom-3 left-3 z-[1000] rounded-full glass px-3 py-1.5 text-xs text-fg2">
             Atinge harta = incident nou · culoare = presiune ({WINDOW_MIN} min)
           </div>
         )}
       </div>
       {camsOn && panel && (
-        <div className="flex h-[48%] min-h-0 flex-col border-t border-line bg-surface text-fg">
+        <div className="flex h-[48%] min-h-0 flex-col bg-bg pt-3 text-fg">
           <CamerasPanel cams={cams} mode="2d" />
         </div>
       )}

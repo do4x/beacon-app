@@ -1,5 +1,5 @@
 // The Beacon redesign's building blocks (design/beacon-redesign/js/ui.js) for the web. Colours and type roles: app/globals.css.
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from "react";
 import type { DeptId } from "../lib/staffChat.ts";
 import { Icon, type IconName } from "./Icon.tsx";
 
@@ -126,14 +126,48 @@ export function Ring({ value, kind, size = 56, stroke = 5, children }: { value: 
 }
 
 /** Track control for 2-3 exclusive choices. */
-export function Segmented<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+export function Segmented<T extends string>({ options, value, onChange, label, wide }: { wide?: boolean; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
     <div role="group" aria-label={label} className="flex h-9 shrink-0 rounded-full bg-sunk p-[3px]">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
-          className={`whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold ${o.value === value ? "bg-(--c-thumb) text-fg shadow-sm" : "text-fg3 hover:text-fg"}`}>{o.label}</button>
+          className={`${wide ? "flex-1" : ""} whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold ${o.value === value ? "bg-(--c-thumb) text-fg shadow-sm" : "text-fg3 hover:text-fg"}`}>{o.label}</button>
       ))}
     </div>
+  );
+}
+
+/** Filter pills, the active one in ink. Scrolls sideways when they do not fit. */
+export function Pills<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string; n?: number }[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex shrink-0 gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]">
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
+          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ${o.value === value ? "bg-ink text-on-ink" : "bg-surface shadow-(--shadow-card) hover:bg-sunk"}`}>
+          {o.label}{!!o.n && <span className="tabular-nums opacity-60">{o.n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Search({ value, onChange, placeholder, label = placeholder, autoFocus, onKeyDown }: { value: string; onChange: (v: string) => void; placeholder: string; label?: string; autoFocus?: boolean; onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void }) {
+  return (
+    <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-sunk px-3.5 text-fg3 focus-within:ring-2 focus-within:ring-me">
+      <Icon name="search" size={17} />
+      <input autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} placeholder={placeholder} aria-label={label}
+        className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-fg3" />
+      {value && <button type="button" aria-label="Șterge căutarea" onClick={() => onChange("")} className="-mr-1.5 grid h-7 w-7 place-items-center rounded-full hover:text-fg"><Icon name="close" size={14} /></button>}
+    </label>
+  );
+}
+
+export function Switch({ checked, onChange, label, kind = "ok", ...props }: { checked: boolean; onChange: () => void; label: string; kind?: Kind; title?: string; tabIndex?: number }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={onChange} {...props}
+      className={`k-${kind} relative h-6 w-10 shrink-0 rounded-full ${checked ? "bg-k" : "bg-press"}`}>
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-[left] ${checked ? "left-[18px]" : "left-0.5"}`} />
+    </button>
   );
 }
 

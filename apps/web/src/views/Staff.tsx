@@ -16,7 +16,7 @@ import { useTheme } from "../lib/theme.ts";
 import { CaseActions } from "../components/CaseActions.tsx";
 import { CaseNote, ChatPanel, IdentityPicker, TaskChips, TasksPanel } from "../components/StaffChat.tsx";
 import { clockTime, useMyChannels, useStaffIdentity, useStaffOps, staffApi, type StaffOps, type StaffTask } from "../lib/staffChat.ts";
-import { CamerasLayers2D, CamerasLegend, CamerasPanel, CamerasToolbar, CamerasViews, useCameras, type CamView } from "../components/CamerasLayer.tsx";
+import { CamerasLayers2D, CamerasLegend, CamerasPanel, CamerasTime, CamerasViews, LayersMenu, useCameras, type CamView } from "../components/CamerasLayer.tsx";
 
 const Map3D = lazy(() => import("../components/Map3D.tsx"));
 const NO_FILTERS = new Set<string>();
@@ -40,6 +40,13 @@ const ALERT_META: Record<string, { icon: IconName; label: string; kind: Kind }> 
   transport_surge: { icon: "bus", label: "Transport", kind: "me" },
   spike: { icon: "signal", label: "Val de mesaje", kind: "warn" },
   fan_reports: { icon: "megaphone", label: "Rapoarte de la fani", kind: "brand" },
+};
+
+const INTENT_META: Record<string, { kind: Kind; icon: IconName }> = {
+  water: { kind: "toaleta", icon: "drop" }, toilet: { kind: "curatenie", icon: "broom" }, queue: { kind: "aglomeratie", icon: "users" }, crowd: { kind: "aglomeratie", icon: "users" },
+  safety: { kind: "securitate", icon: "shield" }, medical: { kind: "medical", icon: "cross" }, transport: { kind: "me", icon: "bus" }, schedule: { kind: "tehnic", icon: "music" },
+  directions: { kind: "me", icon: "pin" }, food: { kind: "bar_logistica", icon: "cup" }, drink: { kind: "bar_logistica", icon: "cup" }, complaint: { kind: "warn", icon: "alert" },
+  other: { kind: "neutral", icon: "chat" },
 };
 
 export function Staff() {
@@ -153,21 +160,25 @@ export function Staff() {
             </Suspense>
           )}
 
-          {/* Map switches */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex flex-wrap items-start gap-2 p-4">
-            <div className="glass pointer-events-auto flex rounded-full p-1">
-              {(["2d", "3d"] as const).map((m) => <Chip key={m} on={mode === m} onClick={() => setMode(m)}>{m.toUpperCase()}</Chip>)}
+          {/* Map controls: what the map answers, at what time; everything else is behind the layers button */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-[1000] flex items-start gap-2 p-3.5">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+              <div className="flex flex-wrap gap-2">
+                <div role="group" aria-label="Tipul hărții" className="glass pointer-events-auto flex rounded-full p-1">
+                  {(["2d", "3d"] as const).map((m) => <Chip key={m} on={mode === m} onClick={() => setMode(m)}>{m.toUpperCase()}</Chip>)}
+                </div>
+                <div className="glass pointer-events-auto rounded-full p-1"><CamerasViews view={camView} onChange={showView} /></div>
+              </div>
+              {(camsOn || mode === "3d") && <CamerasTime cams={cams} />}
             </div>
-            <div className="glass pointer-events-auto flex max-w-[min(100%,46rem)] flex-wrap items-center gap-1 rounded-[20px] p-1">
-              <CamerasViews view={camView} onChange={showView} />
-              {mode === "2d" && <Chip on={showStages} onClick={() => setShowStages(!showStages)} icon="music" title="Scenele, fiecare în culoarea ei (program demo)">Scene</Chip>}
-              {mode === "2d" && <Chip on={showStaff} onClick={() => setShowStaff(!showStaff)} icon="users" title="Personalul pe hartă">Echipa{staff.ops ? ` (${staff.ops.people.filter((p) => p.on_shift).length})` : ""}</Chip>}
-              {(camsOn || mode === "3d") && <CamerasToolbar cams={cams} mode={mode} views={false} />}
-            </div>
+            <LayersMenu cams={cams} mode={mode} camsOn={camsOn || mode === "3d"} own={mode === "3d" ? [] : [
+              { label: "Scene", sub: "Cine cântă acum", icon: "music", kind: "tehnic", on: showStages, onToggle: () => setShowStages(!showStages) },
+              { label: "Echipa", sub: staff.ops ? `${staff.ops.people.filter((p) => p.on_shift).length} în tură` : undefined, icon: "users", kind: "me", on: showStaff, onToggle: () => setShowStaff(!showStaff) },
+            ]} />
           </div>
 
           <div className="pointer-events-none absolute bottom-4 left-4 right-20 z-[1000] hidden flex-col items-start gap-2 sm:flex">
-            {(camView || mode === "3d") && cams.outage && <div className="glass max-w-[34rem] rounded-2xl p-3 text-xs text-fg2"><CamerasLegend cams={cams} mode={mode} /></div>}
+            {(camView || mode === "3d") && cams.outage && <div className="glass max-w-[34rem] rounded-[20px] px-4 py-3 text-xs text-fg2"><CamerasLegend cams={cams} mode={mode} /></div>}
             {mode === "2d" && !draft && (
               <p className="glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-fg2">
                 <Icon name="plus" size={14} />{camsOn && cams.layers.grid !== "off" && cams.layers.grid !== "rezerva" ? "Click pe o celulă pentru detalii" : "Click pe hartă pentru un incident nou"}
@@ -253,16 +264,23 @@ export function Staff() {
               {ops.messages.length === 0 && <Empty icon="signal">Încă nu sunt mesaje de la fani.</Empty>}
               {ops.messages.length > 0 && (
                 <ul className="card overflow-hidden">
-                  {ops.messages.slice(0, 150).map((m) => (
-                    <li key={m.id} className="border-t border-line px-4 py-3 first:border-t-0">
-                      <div className="flex items-center gap-2 text-xs text-fg3">
-                        <Tag tone={m.urgency && m.urgency >= 2 ? "critical" : "neutral"}>{INTENT_LABEL[m.intent ?? "other"] ?? m.intent}</Tag>
-                        <span className="truncate">{zoneName(m.zone_id)}</span>
-                        <span className="ml-auto tabular-nums">{ago(m.created_at)}</span>
-                      </div>
-                      <p className="mt-1.5">{m.text}</p>
-                    </li>
-                  ))}
+                  {ops.messages.slice(0, 150).map((m) => {
+                    const meta = INTENT_META[m.intent ?? "other"] ?? INTENT_META.other;
+                    return (
+                      <li key={m.id} className="flex gap-3 border-t border-line px-4 py-3 first:border-t-0">
+                        <KindBadge kind={meta.kind} icon={meta.icon} size={36} />
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-2">
+                            <span className="t-heading first-letter:uppercase">{INTENT_LABEL[m.intent ?? "other"] ?? m.intent}</span>
+                            {!!m.urgency && m.urgency >= 2 && <Tag tone="critical" dot>Urgent</Tag>}
+                            <span className="t-foot ml-auto tabular-nums text-fg3">{ago(m.created_at)}</span>
+                          </p>
+                          <p className="text-[14px] leading-snug text-fg2">{m.text}</p>
+                          <p className="t-foot mt-0.5 truncate text-fg3">{zoneName(m.zone_id)}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -354,31 +372,31 @@ function IncidentForm({ draft, zones, zoneName, onCancel, onCreate }: {
   const [err, setErr] = useState<string | null>(null);
   const zone = zones.find((z) => z.polygon.length >= 3 && pointInPolygon(draft.x, draft.y, z.polygon));
   return (
-    <div className="glass rise absolute right-4 top-4 z-[1001] w-[340px] max-w-[calc(100%-2rem)] space-y-3 rounded-card p-4">
+    <div className="glass rise absolute right-3.5 top-3.5 z-[1001] max-h-[calc(100%-1.75rem)] w-[360px] max-w-[calc(100%-1.75rem)] space-y-4 overflow-y-auto !rounded-[26px] p-5">
       <div className="flex items-start justify-between gap-2">
-        <div><p className="t-foot text-fg3">Incident nou</p><p className="t-section">{zone ? zone.name : zoneName(null)}</p></div>
-        <IconButton name="close" label="Anulează" onClick={onCancel} className="!h-8 !w-8" />
+        <div className="min-w-0"><h3 className="t-title">Incident nou</h3><p className="t-foot flex items-center gap-1 text-fg3"><Icon name="pin" size={13} /><span className="truncate">{zone ? zone.name : zoneName(null)}</span></p></div>
+        <IconButton name="close" label="Anulează" onClick={onCancel} className="!h-8 !w-8 !bg-sunk !shadow-none" />
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div role="group" aria-label="Tip" className="grid grid-cols-4 gap-1.5">
         {INCIDENT_TYPES.map((t) => (
           <button key={t} onClick={() => setType(t)} aria-pressed={type === t}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold ${type === t ? "bg-ink text-on-ink" : "bg-sunk text-fg2"}`}>
-            <Icon name={TYPE_META[t].icon} size={15} stroke={2.2} />{TYPE_META[t].label}
+            className={`k-${TYPE_META[t].kind} flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 ${type === t ? "card-signal bg-k-tint" : "hover:bg-sunk"}`}>
+            <KindBadge kind={TYPE_META[t].kind} icon={TYPE_META[t].icon} size={38} solid={type === t} />
+            <span className="w-full text-center text-[11.5px] font-medium leading-tight">{TYPE_META[t].label}</span>
           </button>
         ))}
       </div>
-      <div className="flex gap-1">
-        {[1, 2, 3].map((s) => (
-          <button key={s} onClick={() => setSeverity(s)} aria-pressed={severity === s} className={`h-9 flex-1 rounded-full text-[13px] font-semibold ${severity === s ? `k-${s === 3 ? "crit" : s === 2 ? "warn" : "neutral"} card-signal bg-k-tint text-k-ink` : "bg-sunk text-fg2"}`}>{s === 1 ? "Minor" : s === 2 ? "Mediu" : "Urgent"}</button>
-        ))}
+      <Segmented label="Cât de grav" value={String(severity)} onChange={(v) => setSeverity(Number(v))} options={[{ value: "1", label: "Minor" }, { value: "2", label: "Mediu" }, { value: "3", label: "Urgent" }]} wide />
+      <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Ce s-a întâmplat? (opțional)" aria-label="Descriere" className="w-full resize-none rounded-2xl bg-sunk px-3.5 py-2.5 text-[14px] outline-none placeholder:text-fg3 focus:ring-2 focus:ring-me" />
+      {err && <p role="alert" className="text-xs text-critical-text">{err}</p>}
+      <div>
+        <Button className="w-full !h-11" disabled={saving} icon="megaphone" onClick={async () => {
+          setSaving(true);
+          try { await onCreate({ type, severity, description: description.trim() || TYPE_META[type].label }); }
+          catch (e) { setErr((e as Error).message); setSaving(false); }
+        }}>Raportează</Button>
+        <p className="t-foot mt-2 text-center text-fg3">Devine sarcină pentru cel mai apropiat coleg potrivit.</p>
       </div>
-      <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Ce s-a întâmplat? (opțional)" aria-label="Descriere" className="w-full resize-none rounded-[14px] bg-sunk px-3 py-2 text-sm placeholder:text-fg3" />
-      {err && <p className="text-xs text-critical-text">{err}</p>}
-      <Button className="w-full !h-11" disabled={saving} icon="send" onClick={async () => {
-        setSaving(true);
-        try { await onCreate({ type, severity, description: description.trim() || TYPE_META[type].label }); }
-        catch (e) { setErr((e as Error).message); setSaving(false); }
-      }}>Raportează</Button>
     </div>
   );
 }

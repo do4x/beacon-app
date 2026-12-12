@@ -4,7 +4,7 @@
 //   useCameras()          all state + logic (loads the plan only once enabled)
 //   <CamerasLayers2D/>    react-leaflet layers, rendered inside the ops MapView
 //   <CamerasViews/>       the three views: aglomerație (where is it crowded), acoperire (what is not seen), defecțiuni (failures)
-//   <CamerasToolbar/>     time control + advanced layers; <CamerasLegend/>; <CamerasPanel/> KPIs + tabs (camere, zone, sugestii, date)
+//   <CamerasTime/>        time control of the heatmap; <LayersMenu/> the layers button; <CamerasLegend/>; <CamerasPanel/> KPIs + tabs (camere, zone, sugestii, date)
 //   cams.overlay          Map3D overlay for the 3D view (official buildings + cameras + frustums + heatmap)
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import L from "leaflet";
@@ -13,9 +13,9 @@ import type { MultiPoly, Pt } from "../../../../packages/shared/cameras/types.ts
 import { loadPlan, simulateOutage, type CamerasFile, type GridFile, type Outage, type Plan, type PlanCamera, type ReportFile, type SceneFile } from "../../../../packages/shared/cameras/live.ts";
 import { differenceMP, unionAll } from "../../../../packages/shared/cameras/geometry.ts";
 import { api } from "../lib/api.ts";
-import { Icon } from "./Icon.tsx";
-import { Button, Chip, Tag } from "./ui.tsx";
-import { ForecastBar, snapLabel, useForecast } from "./ForecastBar.tsx";
+import { Icon, type IconName } from "./Icon.tsx";
+import { Button, Chip, IconButton, Fig, KindBadge, Pills, Search, Switch, Tag, type Kind } from "./ui.tsx";
+import { ForecastBar, snapSource, useForecast } from "./ForecastBar.tsx";
 import { IMAGE_BOUNDS, SATELLITE_BOUNDS, useMapStyle } from "../lib/map.ts";
 import type { Overlay3D } from "./Map3D.tsx";
 import { buildCameras3D, rasterCanvas, type Cameras3D, type Cameras3DState } from "./Cameras3D.ts";
@@ -32,7 +32,7 @@ const ZONE_LABEL: Record<string, string> = {
   toalete: "toalete", vip: "VIP", medical: "medical",
 };
 interface Layers { cams: boolean; grid: GridMode; heat: boolean; fov: boolean; blind: boolean; obstacles: boolean; mounts: boolean; suggestions: boolean; frustums: boolean }
-/** The question the map answers. Each one is a set of layers; "Avansat" changes single layers on top of it. */
+/** The question the map answers. Each one is a set of layers; The layers menu changes single layers on top of it. */
 export type CamView = "crowd" | "coverage" | "faults";
 const VIEWS: Record<CamView, { label: string; icon: "flame" | "camera" | "alert"; title: string; layers: Partial<Layers> }> = {
   crowd: { label: "Aglomerație", icon: "flame", title: "Unde e aglomerat (date simulate)", layers: { heat: true } },
@@ -233,57 +233,83 @@ export function CamerasViews({ view, onChange }: { view: CamView | null; onChang
   );
 }
 
-/** Time control of the heatmap and the advanced layers. `views` = false where the page places <CamerasViews/> itself. */
-export function CamerasToolbar({ cams, mode, views = true }: { cams: CamerasCtl; mode: "2d" | "3d"; views?: boolean }) {
-  const { layers, setLayers } = cams;
-  const [more, setMore] = useState(false);
-  const [time, setTime] = useState(false);
-  if (!cams.plan) return <span className="px-2 text-fg3">{cams.err ? `Planul de camere nu s-a încărcat: ${cams.err}` : "Se încarcă planul de camere…"}</span>;
-  const flip = (k: Exclude<keyof Layers, "grid">) => () => setLayers((l) => ({ ...l, [k]: !l[k] }));
+/** Time control of the heatmap, in its own bar. On a phone it would cover half the map: there it opens from a chip with the time. */
+export function CamerasTime({ cams }: { cams: CamerasCtl }) {
+  const [open, setOpen] = useState(false);
+  if (!cams.plan) return <p className="glass pointer-events-auto rounded-full px-3.5 py-2 text-[13px] text-fg3">{cams.err ? `Planul de camere nu s-a încărcat: ${cams.err}` : "Se încarcă planul de camere…"}</p>;
+  if (!cams.snap || !cams.layers.heat) return null;
   return (
-    <>
-      {views && <CamerasViews view={cams.view} onChange={(v) => v && cams.setView(v)} />}
-      <Chip on={more} onClick={() => setMore(!more)} icon="layers" title="Straturi separate, pentru planificarea camerelor"><span className="max-sm:sr-only">Avansat</span></Chip>
-      {cams.snap && layers.heat && (
-        <>
-          {/* On a phone the time control would cover half the map: it opens from a chip that shows the time. */}
-          <span className="sm:hidden"><Chip on={time} onClick={() => setTime(!time)} icon="clock" title="Alege ora hărții">{cams.snap.ts.slice(11, 16)}</Chip></span>
-          <div className={`w-full ${time ? "" : "max-sm:hidden"}`}><ForecastBar f={cams.forecast} /></div>
-        </>
-      )}
-      {more && (
-      <div className="flex w-full flex-wrap items-center gap-1 border-t border-line pt-1.5">
-      <Chip on={layers.cams} onClick={flip("cams")}>Toate camerele</Chip>
-      <Chip on={layers.fov} onClick={flip("fov")}>Teren acoperit</Chip>
-      <Chip on={layers.blind} onClick={flip("blind")}>Zone oarbe</Chip>
-      <label className="flex items-center gap-1 h-8 rounded-full px-2 text-[13px] font-semibold text-fg2">
-            Grid
-            <select value={layers.grid} onChange={(e) => setLayers((l) => ({ ...l, grid: e.target.value as GridMode }))} className="rounded-full bg-sunk px-2 py-1 text-fg">
-              <option value="off">ascuns</option>
-              <option value="rezerva">fără rezervă</option>
-              <option value="proprietar">proprietar</option>
-              <option value="calitate">calitate</option>
-              <option value="redundanta">nr. camere</option>
-            </select>
-      </label>
-      {mode === "2d" ? (
-        <>
-          <Chip on={layers.suggestions} onClick={flip("suggestions")}>Sugestii</Chip>
-          <Chip on={layers.obstacles} onClick={flip("obstacles")}>Obstacole</Chip>
-          <Chip on={layers.mounts} onClick={flip("mounts")}>Puncte de montare</Chip>
-        </>
-      ) : (
-        <Chip on={layers.frustums} onClick={flip("frustums")}>Toate frustumurile</Chip>
-      )}
-      </div>
-      )}
-    </>
+    <div className="glass pointer-events-auto rounded-[20px] p-1">
+      <span className="sm:hidden"><Chip on={open} onClick={() => setOpen(!open)} icon="clock" title="Alege ora hărții">{cams.snap.ts.slice(11, 16)}</Chip></span>
+      <div className={open ? "max-sm:mt-1" : "max-sm:hidden"}><ForecastBar f={cams.forecast} /></div>
+    </div>
   );
+}
+
+export interface LayerSwitch { label: string; sub?: string; icon: IconName; kind: Kind; on: boolean; onToggle: () => void }
+/** The layers button: the page's own switches on top, then (while the camera plan is on the map) its separate layers. */
+export function LayersMenu({ cams, mode, own, camsOn }: { cams: CamerasCtl; mode: "2d" | "3d"; own: LayerSwitch[]; camsOn: boolean }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    // Capture: Leaflet stops the map's own pointer events.
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", esc); };
+  }, [open]);
+  const { layers, setLayers } = cams;
+  const single: [Exclude<keyof Layers, "grid">, string][] = [["cams", "Toate camerele"], ["fov", "Teren acoperit"], ["blind", "Zone oarbe"],
+    ...(mode === "2d" ? [["suggestions", "Sugestii de camere"], ["obstacles", "Obstacole"], ["mounts", "Puncte de montare"]] as [Exclude<keyof Layers, "grid">, string][] : [["frustums", "Câmpul fiecărei camere"]] as [Exclude<keyof Layers, "grid">, string][])];
+  return (
+    <div ref={root} className="pointer-events-auto relative">
+      <IconButton name="layers" label="Straturi" aria-expanded={open} onClick={() => setOpen(!open)} className={open ? "!bg-ink !text-on-ink" : "glass"} />
+      {open && (
+        <div role="group" aria-label="Straturi" className="glass rise absolute right-0 top-12 max-h-[min(26rem,60vh)] w-72 overflow-y-auto rounded-card p-4">
+          <div className="space-y-3">
+            {own.map((x) => (
+              <div key={x.label} className="flex items-center gap-3">
+                <KindBadge kind={x.kind} icon={x.icon} size={34} />
+                <span className="min-w-0 flex-1"><span className="block text-[14px] font-semibold">{x.label}</span>{x.sub && <span className="t-foot text-fg3">{x.sub}</span>}</span>
+                <Switch checked={x.on} onChange={x.onToggle} label={x.label} />
+              </div>
+            ))}
+          </div>
+          {camsOn && cams.plan && (
+            <div className={`space-y-2.5 text-[13.5px] font-medium ${own.length ? "mt-4 border-t border-line pt-4" : ""}`}>
+              <p className="t-foot text-fg3">Planul de camere (simulat)</p>
+              {single.map(([k, label]) => (
+                <div key={k} className="flex items-center justify-between gap-3">{label}<Switch checked={layers[k]} onChange={() => setLayers((l) => ({ ...l, [k]: !l[k] }))} label={label} /></div>
+              ))}
+              <label className="flex items-center justify-between gap-3">
+                Grid
+                <select value={layers.grid} onChange={(e) => setLayers((l) => ({ ...l, grid: e.target.value as GridMode }))} className="h-8 rounded-full bg-sunk px-3 text-[13px]">
+                  <option value="off">ascuns</option>
+                  <option value="rezerva">fără rezervă</option>
+                  <option value="proprietar">proprietar</option>
+                  <option value="calitate">calitate</option>
+                  <option value="redundanta">nr. camere</option>
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Everyone the working cameras see, and the area they see them on. */
+function crowdTotals({ crowd, down }: CamerasCtl) {
+  const live = (crowd ?? []).filter((f) => !down.has(f.cam.camera_aplicatie));
+  return { people: live.reduce((n, f) => n + f.cam.persoane, 0), area: live.reduce((n, f) => n + f.cam.suprafata_detinuta_m2, 0), peak: live.reduce((m, f) => Math.max(m, f.cam.densitate_max_m2), 0) };
 }
 
 export function CamerasLegend({ cams, mode }: { cams: CamerasCtl; mode: "2d" | "3d" }) {
   if (!cams.outage) return null;
-  return <Legend layers={cams.layers} mode={mode} lost={cams.outage.lostArea > 0} anyDown={cams.down.size > 0} selected={cams.selected != null} sim={cams.sim} snap={cams.snap} scale={cams.scale} />;
+  return <Legend layers={cams.layers} mode={mode} lost={cams.outage.lostArea > 0} anyDown={cams.down.size > 0} selected={cams.selected != null} sim={cams.sim} snap={cams.snap} scale={cams.scale} totals={crowdTotals(cams)} peakAt={cams.hot[0] ? spotName(cams.hot[0]) : null} />;
 }
 
 /** KPIs of the current view, the simulation box and the tabs (cameras, blind zones, suggestions, data). Fills its parent (flex column). */
@@ -292,7 +318,7 @@ export function CamerasPanel({ cams, mode }: { cams: CamerasCtl; mode: "2d" | "3
   // A new view or tab starts from the top of its list.
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { scroller.current?.scrollTo(0, 0); }, [cams.view, tab, sim]);
-  if (cams.err) return <p className="p-4 text-accent">Nu pot încărca planul de camere: {cams.err}. Rulează <code>npm run cameras:build</code>.</p>;
+  if (cams.err) return <p className="p-4 text-critical-text">Nu pot încărca planul de camere: {cams.err}. Rulează <code>npm run cameras:build</code>.</p>;
   if (!plan || !outage) return <p className="p-4 text-center text-fg3">Se încarcă planul de camere…</p>;
   const sel = selected ? plan.byId.get(selected) ?? null : null;
   /** Closes the camera card and gives the keyboard focus back to its row. */
@@ -302,28 +328,27 @@ export function CamerasPanel({ cams, mode }: { cams: CamerasCtl; mode: "2d" | "3
       <ViewKpis cams={cams} plan={plan} outage={outage} />
       {(sim || cams.view === "faults") && <SimulationBox cams={cams} plan={plan} outage={outage} />}
 
-      <div className="flex shrink-0 gap-0.5 overflow-x-auto whitespace-nowrap px-3 pb-2 text-xs font-semibold">
-        {([["camere", "Camere"], ["zone", "Zone oarbe"], ["sugestii", "Sugestii"], ["date", "Date"]] as const).map(([id, label]) => (
-          <button key={id} aria-pressed={tab === id} onClick={() => { setTab(id); cams.setLayers((l) => ({ ...l, suggestions: id === "sugestii" })); }} className={`h-8 shrink-0 rounded-full px-3 ${tab === id ? "bg-ink text-on-ink" : "text-fg2 hover:bg-sunk"}`}>{label}</button>
-        ))}
+      <div className="px-4 pb-1">
+        <Pills label="Ce arată panoul" value={tab} onChange={(id) => { setTab(id); cams.setLayers((l) => ({ ...l, suggestions: id === "sugestii" })); }}
+          options={[{ value: "camere", label: "Camere" }, { value: "zone", label: "Zone oarbe" }, { value: "sugestii", label: "Sugestii" }, { value: "date", label: "Date" }]} />
       </div>
 
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto border-t border-line p-3 text-sm">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2 text-sm">
         {cell != null && mode === "2d" && <CellCard plan={plan} index={cell} outage={outage} down={down} onSelect={select} onClose={() => setCell(null)} />}
 
         {tab === "camere" && <CameraList cams={cams} plan={plan} />}
 
         {tab === "zone" && (
           <>
-            <p className="mb-2 text-xs text-fg3">
+            <p className="mb-3 px-1 text-[13px] leading-snug text-fg3">
               Zonă oarbă = teren liber din festival pe care nu-l vede nicio cameră: <b className="text-fg">{fmt(plan.report.suprafata_neacoperita_m2 / 10000, 2)} ha neacoperit</b> (nicio cameră îndreptată acolo) și <b className="text-fg">{fmt(plan.report.suprafata_in_spatele_obstacolelor_m2 / 10000, 2)} ha în spatele obstacolelor</b>. Sunt listate cele de peste 10 m².
             </p>
-            <ul className="space-y-1">
+            <ul className="card overflow-hidden">
               {plan.zones.map((z) => (
-                <li key={z.id}>
-                  <button onClick={() => goTo(z.centru[0], z.centru[1], Math.max(25, Math.sqrt(z.arie)))} className="flex w-full items-center gap-2 rounded-lg bg-surface px-2.5 py-1.5 text-left hover:bg-sunk">
+                <li key={z.id} className="border-t border-line first:border-t-0">
+                  <button onClick={() => goTo(z.centru[0], z.centru[1], Math.max(25, Math.sqrt(z.arie)))} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-soft">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={(REASON[z.motiv] ?? REASON.neacoperit).css} />
-                    <span className="w-12 shrink-0 font-mono text-xs text-fg3">{z.id}</span>
+                    <span className="w-12 shrink-0 tabular-nums text-xs text-fg3">{z.id}</span>
                     <span className="min-w-0 flex-1 truncate text-xs">{REASON[z.motiv]?.label ?? z.motiv}{z.obstacol ? ` (${z.obstacol})` : ""}</span>
                     <span className="shrink-0 text-xs font-semibold">{fmt(z.arie)} m²</span>
                   </button>
@@ -335,15 +360,15 @@ export function CamerasPanel({ cams, mode }: { cams: CamerasCtl; mode: "2d" | "3
 
         {tab === "sugestii" && (
           <>
-            <p className="mb-2 text-xs text-fg3">Unde ar aduce cel mai mult o cameră în plus. „Stâlp nou” = loc unde nu există azi nicio structură pe hartă și ar trebui montat un stâlp.</p>
-            <ul className="space-y-1">
+            <p className="mb-3 px-1 text-[13px] leading-snug text-fg3">Unde ar aduce cel mai mult o cameră în plus. „Stâlp nou” = loc unde nu există azi nicio structură pe hartă și ar trebui montat un stâlp.</p>
+            <ul className="card overflow-hidden">
               {plan.suggestions.map((g, i) => (
-                <li key={i}>
-                  <button onClick={() => goTo(g.x, g.y, 45)} className="flex w-full items-center gap-2 rounded-lg bg-surface px-2.5 py-2 text-left hover:bg-sunk">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded bg-[#a4f590] text-xs font-bold text-[#0b0b12]">{i + 1}</span>
+                <li key={i} className="border-t border-line first:border-t-0">
+                  <button onClick={() => goTo(g.x, g.y, 45)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-soft">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#a4f590] text-xs font-bold text-[#0b0b12]">{i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{g.json.stalp_nou ? `Stâlp nou de ${g.json.inaltime_m} m` : `${MOUNT_LABEL[g.json.tip_montaj] ?? g.json.tip_montaj}: ${g.json.loc}`}</span>
-                      <span className="block font-mono text-[11px] text-fg3">{g.json.lat.toFixed(6)}, {g.json.lon.toFixed(6)} · yaw {g.json.yaw_deg}°</span>
+                      <span className="block t-foot tabular-nums text-fg3">{g.json.lat.toFixed(6)}, {g.json.lon.toFixed(6)} · yaw {g.json.yaw_deg}°</span>
                     </span>
                     <span className="shrink-0 text-xs font-semibold text-ok-text">+{fmt(g.castig)} m²</span>
                   </button>
@@ -385,15 +410,15 @@ function festivalBox(plan: Plan) {
 
 function Kpi({ label, value, delta, bad }: { label: string; value: string; delta: string; bad: boolean }) {
   return (
-    <div className={`rounded-[14px] border px-3 py-2 ${bad ? "border-critical/40 bg-critical-soft" : "border-line bg-surface"}`}>
-      <p className="text-[11px] text-fg3">{label}</p>
-      <p className="t-metric">{value}</p>
-      <p className={`text-[11px] ${bad ? "text-critical-text" : "text-fg3"}`}>{delta}</p>
+    <div className={`card px-4 py-3 ${bad ? "k-crit card-signal" : ""}`}>
+      <p className={`t-metric ${bad ? "text-critical-text" : ""}`}>{value}</p>
+      <p className="t-foot text-fg3">{label}</p>
+      <p className={`t-foot truncate ${bad ? "text-critical-text" : "text-fg3"}`} title={delta}>{delta}</p>
     </div>
   );
 }
 
-function Legend({ layers, mode, lost, anyDown, selected, sim, snap, scale }: { layers: Layers; mode: "2d" | "3d"; lost: boolean; anyDown: boolean; selected: boolean; sim: boolean; snap: SnapshotFile | null; scale: DensityScale }) {
+function Legend({ layers, mode, lost, anyDown, selected, sim, snap, scale, totals, peakAt }: { layers: Layers; mode: "2d" | "3d"; lost: boolean; anyDown: boolean; selected: boolean; sim: boolean; snap: SnapshotFile | null; scale: DensityScale; totals: ReturnType<typeof crowdTotals>; peakAt: string | null }) {
   const [open, setOpen] = useState(true);
   const Sw = ({ c, css, children }: { c?: string; css?: React.CSSProperties; children: React.ReactNode }) => <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={css ?? { background: c }} />{children}</span>;
   const heat = layers.heat && !!snap;
@@ -414,21 +439,24 @@ function Legend({ layers, mode, lost, anyDown, selected, sim, snap, scale }: { l
   ].filter(Boolean);
   return (
     <>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="pointer-events-auto flex w-full items-center gap-2 text-left">
-        <span className="t-foot text-fg2">{heat ? `Oameni / m² · ${snapLabel(snap)}` : "Legendă"}</span>
-        {heat && <Tag tone="warn">Simulat</Tag>}
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="pointer-events-auto flex w-full items-center gap-2 text-left active:!transform-none">
+        {heat ? <span className="t-section text-fg"><Fig v={`~${fmt(totals.people)}`} /> <span className="t-foot text-fg3">oameni</span></span> : <span className="t-heading text-fg">Legendă</span>}
         {sim && <Tag tone="critical">Simulare defecțiuni</Tag>}
-        <span className={`ml-auto transition ${open ? "" : "rotate-180"}`}><Icon name="down" size={14} /></span>
+        <span className={`ml-auto text-fg3 transition ${open ? "" : "rotate-180"}`}><Icon name="down" size={15} /></span>
       </button>
       {open && heat && (
-        <div className="mt-2">
-          <div className="flex w-72 overflow-hidden rounded-full">
-            {scale.classes.map((c) => <span key={c.id} className="h-2 flex-1" style={{ background: c.color }} />)}
-          </div>
-          <div className="mt-1 flex w-72 text-[11px] tabular-nums text-fg3">
-            {scale.classes.map((c, i) => <span key={c.id} className="flex-1 text-center">{i === 0 ? `< ${fmt(c.sub, 1)}` : c.sub === Infinity ? `≥ ${fmt(scale.classes[i - 1].sub, 1)}` : `${fmt(scale.classes[i - 1].sub, 1)}–${fmt(c.sub, 1)}`}</span>)}
-          </div>
-          <p className="mt-1 w-72 text-[11px] leading-snug text-fg3">Peste {fmt(scale.alert, 1)} = risc de aglomerare</p>
+        <div className="w-80 max-w-full">
+          <p className="t-foot text-fg3">vârf <b className="font-semibold text-fg">{fmt(totals.peak, 1)}</b> pers/m²{peakAt ? ` la ${peakAt}` : ""}</p>
+          <ul className="mt-2.5 flex gap-1">
+            {scale.classes.map((c, i) => (
+              <li key={c.id} className="min-w-0 flex-auto">
+                <span className="block h-1.5 rounded-full" style={{ background: c.color }} />
+                <span className="mt-1 block whitespace-nowrap text-[11.5px] font-medium text-fg2">{c.sub === Infinity ? "risc" : c.label}</span>
+                <span className="block whitespace-nowrap text-[11.5px] tabular-nums text-fg3">{c.sub === Infinity ? `${fmt(scale.classes[i - 1].sub, 1)}+` : `${i === 0 ? 0 : fmt(scale.classes[i - 1].sub, 1)}–${fmt(c.sub, 1)}`}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="t-foot mt-2 text-fg3">Ora {snap.ts.slice(11, 16)} · {snapSource(snap)} · simulat</p>
         </div>
       )}
       {open && items.length > 0 && <div className={`mt-2 flex max-w-[22rem] flex-wrap gap-x-3 gap-y-1 ${heat ? "border-t border-line pt-2" : ""}`}>{items}</div>}
@@ -648,10 +676,9 @@ function ViewKpis({ cams, plan, outage }: { cams: CamerasCtl; plan: Plan; outage
   const total = plan.cameras.length, base = plan.report.procent_acoperit;
   const active = <Kpi label="Camere active" value={`${total - down.size} / ${total}`} delta={down.size ? `${down.size} ${down.size === 1 ? "căzută" : "căzute"}` : "toate funcționează"} bad={down.size > 0} />;
   if (view === "crowd" && crowd && snap) {
-    const live = crowd.filter((f) => !down.has(f.cam.camera_aplicatie));
-    const people = live.reduce((n, f) => n + f.cam.persoane, 0), area = live.reduce((n, f) => n + f.cam.suprafata_detinuta_m2, 0);
+    const { people, area } = crowdTotals(cams);
     return (
-      <div className="grid shrink-0 grid-cols-2 gap-2 p-3">
+      <div className="grid shrink-0 grid-cols-2 gap-2.5 px-4 pb-3 pt-1">
         <Kpi label={`Zone peste ${fmt(scale.alert, 1)} pers/m²`} value={fmt(hot.length)} delta={hot.length ? hot.slice(0, 2).map(spotName).join(", ") : "nicio zonă cu risc"} bad={hot.length > 0} />
         <Kpi label="Persoane văzute" value={fmt(people)} delta={`în medie ${fmt(area ? people / area : 0, 2)} pers/m²`} bad={false} />
       </div>
@@ -660,7 +687,7 @@ function ViewKpis({ cams, plan, outage }: { cams: CamerasCtl; plan: Plan; outage
   if (view === "faults") {
     const single = outage.count.reduce((n, k) => n + (k === 1 ? 1 : 0), 0);
     return (
-      <div className="grid shrink-0 grid-cols-2 gap-2 p-3">
+      <div className="grid shrink-0 grid-cols-2 gap-2.5 px-4 pb-3 pt-1">
         {active}
         {down.size
           ? <Kpi label="Teren pierdut" value={`${fmt(outage.lostArea)} m²`} delta={`${fmt(outage.reassigned)} celule preluate de rezerve`} bad={outage.lostArea > 0} />
@@ -669,7 +696,7 @@ function ViewKpis({ cams, plan, outage }: { cams: CamerasCtl; plan: Plan; outage
     );
   }
   return (
-    <div className="grid shrink-0 grid-cols-2 gap-2 p-3">
+    <div className="grid shrink-0 grid-cols-2 gap-2.5 px-4 pb-3 pt-1">
       <Kpi label="Suprafață acoperită" value={pct(outage.procent)} delta={down.size ? `${fmt((outage.procent - base) * 100, 1)} pp` : `${fmt(plan.coveredArea / 10000, 2)} ha din ${fmt(plan.freeArea / 10000, 2)}`} bad={outage.procent < base - 1e-6} />
       {active}
     </div>
@@ -681,16 +708,16 @@ function SimulationBox({ cams, plan, outage }: { cams: CamerasCtl; plan: Plan; o
   const { sim, setSim, down, setDown, toggle, select } = cams;
   if (!sim) {
     return (
-      <div className="mx-3 mb-2 flex shrink-0 items-center gap-3 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-fg2">
+      <div className="card mx-4 mb-3 flex shrink-0 items-center gap-3 p-4 text-[13px] leading-snug text-fg2">
         <span className="min-w-0 flex-1">Vezi ce se pierde dacă o cameră cade. Nu oprește nicio cameră reală.</span>
         <Button variant="soft" onClick={() => setSim(true)} className="shrink-0">Simulează</Button>
       </div>
     );
   }
   return (
-    <div className="mx-3 mb-2 shrink-0 rounded-xl border border-dashed border-critical/60 bg-critical-soft px-3 py-2 text-xs">
+    <div className="card k-crit card-signal mx-4 mb-3 shrink-0 p-4 text-[13px] leading-snug">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-bold text-critical-text">Simulare defecțiuni</p>
+        <p className="t-heading text-critical-text">Simulare defecțiuni</p>
         <button onClick={() => setSim(false)} className="rounded-full px-2 py-1 font-semibold text-fg2 hover:bg-sunk hover:text-fg">Închide simularea</button>
       </div>
       <p role="status" className="mt-0.5">{down.size ? <><b>{[...down].sort().slice(0, 4).join(", ")}{down.size > 4 ? ` +${down.size - 4}` : ""}</b> {down.size === 1 ? "căzută" : "căzute"}: {fmt(outage.lostArea)} m² nu se mai văd.</> : "Oprește camere din comutatoarele listei. Nicio cameră reală nu e afectată."}</p>
@@ -728,12 +755,13 @@ function CameraList({ cams, plan }: { cams: CamerasCtl; plan: Plan }) {
   const chips: [ListFilter, string][] = [["all", `Toate ${plan.cameras.length}`], ...(snap ? [["crowded", `Aglomerate ${crowded}`] as [ListFilter, string]] : []), ["down", `Căzute ${down.size}`]];
   return (
     <>
-      <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Caută o cameră" placeholder="Caută (cam_007, bar, scenă…)" onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); focusRow(ul.current?.firstElementChild); } else if (e.key === "Escape" && query) setQuery(""); }} className="mb-2 w-full rounded-lg bg-sunk px-2.5 py-1.5 text-sm outline-none placeholder:text-fg3 focus-visible:ring-1 focus-visible:ring-fg" />
-      <div role="group" aria-label="Filtrează camerele" className="mb-2 flex gap-1 text-xs font-semibold">
-        {chips.map(([id, label]) => <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)} className={`h-7 rounded-full px-2.5 ${filter === id ? "bg-ink text-on-ink" : "bg-sunk text-fg2 hover:text-fg"}`}>{label}</button>)}
+      <div className="flex"><Search value={query} onChange={setQuery} placeholder="Caută o cameră, un bar, o scenă" label="Caută o cameră"
+        onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); focusRow(ul.current?.firstElementChild); } else if (e.key === "Escape" && query) setQuery(""); }} /></div>
+      <div className="my-2 flex gap-1" role="group" aria-label="Filtrează camerele">
+        {chips.map(([id, label]) => <Chip key={id} on={filter === id} onClick={() => setFilter(id)}>{label}</Chip>)}
       </div>
       {list.length === 0 && <p className="py-4 text-center text-xs text-fg3">{q ? "Nicio cameră nu se potrivește căutării." : filter === "down" ? "Nicio cameră căzută." : "Nicio cameră într-o zonă aglomerată."}</p>}
-      <ul ref={ul} aria-label="Camere: săgețile sus și jos schimbă rândul, Enter deschide, Esc închide" className="space-y-1" onKeyDown={(e) => {
+      <ul ref={ul} aria-label="Camere: săgețile sus și jos schimbă rândul, Enter deschide, Esc închide" className={list.length ? "card overflow-hidden" : ""} onKeyDown={(e) => {
         const li = (e.target as HTMLElement).closest("li");
         const to = e.key === "ArrowDown" ? li?.nextElementSibling : e.key === "ArrowUp" ? li?.previousElementSibling
           : e.key === "Home" ? ul.current?.firstElementChild : e.key === "End" ? ul.current?.lastElementChild : undefined;
@@ -759,24 +787,21 @@ function CameraRow({ c, color, off, selected, tabStop, onFocus, crowd, scale, ho
   useEffect(() => () => hover.leave(c.id), [hover, c.id]);
   return (
     <li ref={el} id={`cam-${c.id}`} onMouseEnter={() => hover.set({ id: c.id, from: "list" })} onMouseLeave={() => hover.leave(c.id)}
-      className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 ${selected ? "bg-sunk ring-1 ring-fg" : from ? "bg-sunk" : "bg-surface"}`}>
+      className={`flex items-center gap-2 border-t border-line px-4 py-2.5 first:border-t-0 ${selected ? "bg-sunk" : from ? "bg-soft" : ""}`}>
       <button onClick={onSelect} tabIndex={tabStop ? 0 : -1} onFocus={() => { onFocus(); hover.set({ id: c.id, from: "list" }); }} onBlur={() => hover.leave(c.id)} aria-pressed={selected} className="flex min-w-0 flex-1 items-center gap-2 text-left">
         {color && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-semibold">{c.loc}</span>
-          <span className="block truncate text-[11px] text-fg3"><span className="font-mono">{c.id}</span>{crowd ? ` · ${ZONE_LABEL[crowd.tip_zona] ?? crowd.tip_zona}` : ""}{crowd && !off ? ` · ${fmt(crowd.persoane)} pers` : ""}</span>
+          <span className="block truncate text-[14px] font-semibold">{c.loc}</span>
+          <span className="t-foot block truncate text-fg3">{c.id}{crowd ? ` · ${ZONE_LABEL[crowd.tip_zona] ?? crowd.tip_zona}` : ""}{crowd && !off ? ` · ${fmt(crowd.persoane)} pers` : ""}</span>
         </span>
         {off ? <Tag tone="critical">Căzută</Tag> : crowd && (
-          <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold tabular-nums" title="Densitatea maximă, persoane pe m²">
+          <span className="flex shrink-0 items-center gap-1.5 text-[14px] font-semibold tabular-nums" title="Densitatea maximă, persoane pe m²">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: densityClass(scale, crowd.densitate_max_m2).color }} />{fmt(crowd.densitate_max_m2, 1)}<span className="font-normal text-fg3">/m²</span>
           </span>
         )}
       </button>
       {sim && (
-        <button onClick={onToggle} tabIndex={tabStop ? 0 : -1} role="switch" aria-checked={!off} aria-label={`${off ? "Repornește" : "Oprește"} ${c.id} în simulare`} title={off ? "Repornește în simulare" : "Oprește în simulare"}
-          className={`relative h-5 w-9 shrink-0 rounded-full transition ${off ? "bg-critical" : "bg-ok"}`}>
-          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${off ? "left-0.5" : "left-[1.125rem]"}`} />
-        </button>
+        <Switch checked={!off} onChange={onToggle} tabIndex={tabStop ? 0 : -1} label={`${off ? "Repornește" : "Oprește"} ${c.id} în simulare`} title={off ? "Repornește în simulare" : "Oprește în simulare"} />
       )}
     </li>
   );
@@ -803,27 +828,27 @@ function CameraDetail({ c, plan, outage, down, sim, onToggle, onSelect, onClose,
   useEffect(() => { if (document.activeElement === document.body) card.current?.focus({ preventScroll: true }); }, []);
   const backups = useMemo(() => backupsOf(plan, c.id, down), [plan, c.id, down]);
   const owned = useMemo(() => outage.owners.reduce((n, o) => n + (o === c.id ? 1 : 0), 0), [outage, c.id]);
-  const row = (k: string, v: React.ReactNode) => <><dt className="text-fg3">{k}</dt><dd className="text-right font-mono">{v}</dd></>;
+  const row = (k: string, v: React.ReactNode) => <><dt className="text-fg3">{k}</dt><dd className="text-right tabular-nums">{v}</dd></>;
   return (
-    <section ref={card} tabIndex={-1} aria-label={`Camera ${c.id}`} className="outline-none max-h-[55%] shrink-0 overflow-y-auto border-t border-line bg-surface p-4 text-xs">
+    <section ref={card} tabIndex={-1} aria-label={`Camera ${c.id}`} className="outline-none max-h-[55%] shrink-0 overflow-y-auto rounded-t-[26px] bg-surface p-4 text-[13px] shadow-(--shadow-float)">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{c.loc}</p>
-          <p className="mt-0.5 text-fg3"><span className="font-mono">{c.id}</span>{crowd ? ` · ${ZONE_LABEL[crowd.tip_zona] ?? crowd.tip_zona}` : ""}</p>
+          <p className="t-section truncate">{c.loc}</p>
+          <p className="t-foot text-fg3">{c.id}{crowd ? ` · ${ZONE_LABEL[crowd.tip_zona] ?? crowd.tip_zona}` : ""}</p>
         </div>
         <Tag tone={off ? "critical" : "ok"}>{off ? "Căzută" : "Activă"}</Tag>
         <button onClick={onClose} aria-label="Închide" title="Închide" className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-fg3 hover:bg-sunk hover:text-fg"><Icon name="close" size={14} /></button>
       </div>
-      {off ? <p className="mb-3 rounded-lg bg-critical-soft px-2.5 py-2 text-critical-text">Fără date cât timp camera e căzută: oamenii din zona ei nu sunt numărați.</p> : crowd && (
+      {off ? <p className="mb-3 rounded-2xl bg-critical-soft px-3.5 py-2.5 text-critical-text">Fără date cât timp camera e căzută: oamenii din zona ei nu sunt numărați.</p> : crowd && (
         <div className="mb-3 grid grid-cols-2 gap-2">
-          <div className="rounded-lg bg-sunk px-2.5 py-2">
+          <div className="rounded-2xl bg-soft px-3.5 py-2.5">
             <p className="text-[11px] text-fg3">Persoane</p>
-            <p className="text-base font-bold tabular-nums">{fmt(crowd.persoane)}</p>
+            <p className="t-metric">{fmt(crowd.persoane)}</p>
             <p className="text-[11px] text-fg3">{crowd.interval_persoane ? `probabil ${fmt(crowd.interval_persoane[0])}–${fmt(crowd.interval_persoane[1])}` : `pe ${fmt(crowd.suprafata_detinuta_m2)} m²`}</p>
           </div>
-          <div className="rounded-lg bg-sunk px-2.5 py-2">
+          <div className="rounded-2xl bg-soft px-3.5 py-2.5">
             <p className="text-[11px] text-fg3">Densitate maximă</p>
-            <p className="flex items-center gap-1.5 text-base font-bold tabular-nums"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: densityClass(scale, crowd.densitate_max_m2).color }} />{fmt(crowd.densitate_max_m2, 1)} <span className="text-[11px] font-normal text-fg3">pers/m²</span></p>
+            <p className="flex items-center gap-1.5 t-metric"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: densityClass(scale, crowd.densitate_max_m2).color }} />{fmt(crowd.densitate_max_m2, 1)} <span className="text-[11px] font-normal text-fg3">pers/m²</span></p>
             <p className="text-[11px] text-fg3">medie {fmt(crowd.densitate_m2, 1)}</p>
           </div>
         </div>
@@ -831,7 +856,7 @@ function CameraDetail({ c, plan, outage, down, sim, onToggle, onSelect, onClose,
       <p className="mb-1 font-semibold">{off ? "Zona ei e preluată de" : "Dacă pică, zona ei e preluată de"}</p>
       <ul className="space-y-0.5">
         {backups.list.map((b) => (
-          <li key={b.cam}><button onClick={() => onSelect(b.cam)} className="flex w-full justify-between gap-2 rounded-md px-1.5 py-1 text-left hover:bg-sunk"><span className="min-w-0 truncate"><span className="font-mono">{b.cam}</span> <span className="text-fg3">{plan.byId.get(b.cam)?.loc}</span></span><span className="shrink-0 tabular-nums">{fmt(b.share * 100)}%</span></button></li>
+          <li key={b.cam}><button onClick={() => onSelect(b.cam)} className="flex w-full justify-between gap-2 rounded-md px-1.5 py-1 text-left hover:bg-sunk"><span className="min-w-0 truncate"><span className="tabular-nums">{b.cam}</span> <span className="text-fg3">{plan.byId.get(b.cam)?.loc}</span></span><span className="shrink-0 tabular-nums">{fmt(b.share * 100)}%</span></button></li>
         ))}
         {backups.none > 0 && <li className="flex justify-between px-1.5 py-1 text-warn-text"><span>nicio altă cameră</span><span className="tabular-nums">{fmt(backups.none * 100)}%</span></li>}
       </ul>
@@ -855,7 +880,7 @@ function CameraDetail({ c, plan, outage, down, sim, onToggle, onSelect, onClose,
         <p className="mt-1 text-fg3">Varianta în metri locali (x, y):</p>
         <pre className="mt-1 overflow-x-auto rounded bg-sunk p-2 text-[10px] leading-snug">{j.omografie_m.map((r) => r.map((v) => v.toPrecision(8)).join("  ")).join("\n")}</pre>
         <button onClick={() => { void navigator.clipboard.writeText(JSON.stringify({ camera_id: j.camera_id, omografie: j.omografie, omografie_m: j.omografie_m })); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-          className="mt-1 rounded bg-sunk px-2 py-1 hover:bg-line">{copied ? "Copiat ✓" : "Copiază JSON"}</button>
+          className="mt-1.5 rounded-full bg-sunk px-3 py-1.5 font-semibold hover:bg-press">{copied ? "Copiat" : "Copiază JSON"}</button>
         <p className="mt-2 text-[11px] text-fg3">Cameră simulată: {plan.scene.camera.model}.</p>
       </details>
     </section>
@@ -866,10 +891,10 @@ function CellCard({ plan, index, outage, down, onSelect, onClose }: { plan: Plan
   const cell = plan.grid.celule[index];
   const owner = outage.owners[index];
   return (
-    <div className="mb-3 rounded-xl border border-line bg-sunk p-3 text-xs">
+    <div className="card mb-3 p-4 text-xs">
       <div className="mb-1 flex items-center justify-between">
-        <p className="text-sm font-semibold">Celula <span className="font-mono">{cell.id}</span></p>
-        <button onClick={onClose} className="rounded-full px-2 text-fg3 hover:text-fg" aria-label="Închide">✕</button>
+        <p className="text-sm font-semibold">Celula <span className="tabular-nums">{cell.id}</span></p>
+        <button onClick={onClose} className="grid h-7 w-7 place-items-center rounded-full text-fg3 hover:bg-sunk hover:text-fg" aria-label="Închide"><Icon name="close" size={14} /></button>
       </div>
       <p className="text-fg3">{fmt(cell.suprafata_m2, 1)} m² liberi · pondere {cell.pondere} · centru {cell.centru[0].toFixed(6)}, {cell.centru[1].toFixed(6)}</p>
       {cell.camere.length === 0 ? <p className="mt-2 font-semibold text-critical-text">Nicio cameră nu vede această celulă.</p> : (
@@ -880,7 +905,7 @@ function CellCard({ plan, index, outage, down, onSelect, onClose }: { plan: Plan
               const off = down.has(c.camera_id);
               return (
                 <tr key={c.camera_id} className={off ? "text-fg3 line-through" : ""}>
-                  <td><button onClick={() => onSelect(c.camera_id)} className="font-mono underline decoration-dotted hover:text-warn-text">{c.camera_id}</button></td>
+                  <td><button onClick={() => onSelect(c.camera_id)} className="underline decoration-dotted hover:text-warn-text">{c.camera_id}</button></td>
                   <td>{fmt(c.procent * 100)}%</td>
                   <td>{c.calitate.toFixed(2)}</td>
                   <td>{c.rol === "principala" ? "principală" : "secundară"}</td>
@@ -906,27 +931,27 @@ function DataTab({ plan }: { plan: Plan }) {
   ];
   return (
     <div className="space-y-3 text-xs">
-      <p className="rounded-lg bg-accent-soft px-3 py-2 text-fg2">Totul este <b>simulat</b>: camerele nu există, pozițiile sunt propuse de algoritm pe structurile din harta oficială, iar coordonatele GPS pornesc de la o origine fictivă ({plan.scene.georef.origine.lat}, {plan.scene.georef.origine.lon}).</p>
+      <p className="k-warn rounded-2xl bg-k-tint px-3.5 py-2.5 text-k-ink">Totul este <b>simulat</b>: camerele nu există, pozițiile sunt propuse de algoritm pe structurile din harta oficială, iar coordonatele GPS pornesc de la o origine fictivă ({plan.scene.georef.origine.lat}, {plan.scene.georef.origine.lon}).</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-        <dt className="text-fg3">Suprafața festivalului (fără clădiri)</dt><dd className="font-mono">{fmt(r.suprafata_libera_m2 / 10000, 2)} ha</dd>
-        <dt className="text-fg3">Acoperită de cel puțin o cameră</dt><dd className="font-mono">{pct(r.procent_acoperit)}</dd>
-        <dt className="text-fg3">Acoperire ponderată (alei, scene, intrări contează mai mult)</dt><dd className="font-mono">{pct(r.procent_acoperit_ponderat)}</dd>
-        <dt className="text-fg3">Celule ({plan.grid.celula_m} × {plan.grid.celula_m} m)</dt><dd className="font-mono">{fmt(r.celule_total)}</dd>
-        <dt className="text-fg3">… cu proprietar</dt><dd className="font-mono">{fmt(r.celule_cu_proprietar)}</dd>
-        <dt className="text-fg3">… în zona principală a unei camere</dt><dd className="font-mono">{fmt(r.celule_in_zona_principala)}</dd>
-        <dt className="text-fg3">Optimizarea s-a oprit la</dt><dd className="font-mono">{r.motiv_oprire === "max_camere" ? "numărul maxim de camere" : r.motiv_oprire === "tinta_acoperire" ? "ținta de acoperire" : "câștig prea mic"}</dd>
+        <dt className="text-fg3">Suprafața festivalului (fără clădiri)</dt><dd className="text-right font-medium tabular-nums">{fmt(r.suprafata_libera_m2 / 10000, 2)} ha</dd>
+        <dt className="text-fg3">Acoperită de cel puțin o cameră</dt><dd className="text-right font-medium tabular-nums">{pct(r.procent_acoperit)}</dd>
+        <dt className="text-fg3">Acoperire ponderată (alei, scene, intrări contează mai mult)</dt><dd className="text-right font-medium tabular-nums">{pct(r.procent_acoperit_ponderat)}</dd>
+        <dt className="text-fg3">Celule ({plan.grid.celula_m} × {plan.grid.celula_m} m)</dt><dd className="text-right font-medium tabular-nums">{fmt(r.celule_total)}</dd>
+        <dt className="text-fg3">… cu proprietar</dt><dd className="text-right font-medium tabular-nums">{fmt(r.celule_cu_proprietar)}</dd>
+        <dt className="text-fg3">… în zona principală a unei camere</dt><dd className="text-right font-medium tabular-nums">{fmt(r.celule_in_zona_principala)}</dd>
+        <dt className="text-fg3">Optimizarea s-a oprit la</dt><dd className="text-right font-medium tabular-nums">{r.motiv_oprire === "max_camere" ? "numărul maxim de camere" : r.motiv_oprire === "tinta_acoperire" ? "ținta de acoperire" : "câștig prea mic"}</dd>
       </dl>
       <div>
         <p className="mb-1 font-semibold">Camere pe tip de montaj</p>
         <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-          {Object.entries(r.camere_pe_tip_montaj).sort((a, b) => b[1] - a[1]).map(([k, v]) => <li key={k} className="flex justify-between"><span className="text-fg3">{MOUNT_LABEL[k] ?? k}</span><span className="font-mono">{v}</span></li>)}
+          {Object.entries(r.camere_pe_tip_montaj).sort((a, b) => b[1] - a[1]).map(([k, v]) => <li key={k} className="flex justify-between"><span className="text-fg3">{MOUNT_LABEL[k] ?? k}</span><span className="tabular-nums">{v}</span></li>)}
         </ul>
       </div>
       <div>
         <p className="mb-1 font-semibold">Fișierele pentru echipă <span className="font-normal text-fg3">(data/cameras/)</span></p>
         <ul className="space-y-1">
           {files.map(([name, href, what]) => (
-            <li key={name}><a href={href} target="_blank" rel="noreferrer" className="block rounded-lg bg-surface px-2.5 py-1.5 hover:bg-sunk"><span className="font-mono text-accent">{name}</span><span className="block text-fg3">{what}</span></a></li>
+            <li key={name}><a href={href} target="_blank" rel="noreferrer" className="card block px-4 py-2.5 hover:bg-soft"><span className="font-mono font-semibold">{name}</span><span className="block text-fg3">{what}</span></a></li>
           ))}
         </ul>
       </div>

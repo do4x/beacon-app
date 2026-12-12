@@ -36,12 +36,12 @@ export function DemoPanel({ onChanged }: { onChanged: () => void }) {
   };
 
   if (!open) {
-    return <button onClick={() => setOpen(true)} className="absolute bottom-4 right-16 z-[1000] rounded-full glass px-3 py-2 text-xs shadow-xl">Demo</button>;
+    return <button onClick={() => setOpen(true)} className="absolute bottom-4 right-16 z-[1000] rounded-full glass px-3 py-2 text-xs">Demo</button>;
   }
   const pct = s ? Math.min(100, (s.t / s.duration) * 100) : 0;
   const clock = s ? new Date(s.clock).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" }) : "--:--";
   return (
-    <div className="absolute bottom-4 right-16 z-[1000] w-80 space-y-2 rounded-2xl border border-line glass p-3 text-xs shadow-2xl">
+    <div className="absolute bottom-4 right-16 z-[1000] w-80 space-y-2 rounded-[20px] glass p-3 text-xs">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Demo simulator</p>
         <button onClick={() => setOpen(false)} className="text-fg3">ascunde</button>
@@ -51,27 +51,27 @@ export function DemoPanel({ onChanged }: { onChanged: () => void }) {
         <span>ceas festival {clock}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-sunk"><div className="h-full bg-ink text-on-ink transition-all" style={{ width: `${pct}%` }} /></div>
-      <p className="min-h-4 text-accent">{s?.phase || "—"}</p>
+      <p className="min-h-4 text-fg2">{s?.phase || "—"}</p>
       <p className="text-fg3">mesaje {s?.fired ?? 0}/{s?.total_messages ?? 0}{s?.errors ? ` · erori ${s.errors}` : ""}</p>
       <div className="flex flex-wrap gap-1.5">
         {s?.state === "running" ? (
-          <button onClick={() => call("/api/demo/pause")} className="rounded-lg bg-sunk px-3 py-1.5 font-semibold">Pauză</button>
+          <button onClick={() => call("/api/demo/pause")} className="rounded-full bg-sunk px-3 py-1.5 font-semibold">Pauză</button>
         ) : (
-          <button onClick={() => call(s?.state === "paused" ? "/api/demo/resume" : "/api/demo/start", {})} className="rounded-lg bg-ink text-on-ink px-3 py-1.5 font-semibold">
+          <button onClick={() => call(s?.state === "paused" ? "/api/demo/resume" : "/api/demo/start", {})} className="rounded-full bg-ink text-on-ink px-3 py-1.5 font-semibold">
             {s?.state === "paused" ? "Continuă" : "Start"}
           </button>
         )}
-        <button onClick={() => call("/api/demo/reset")} className="rounded-lg bg-sunk px-3 py-1.5">Reset</button>
-        <select value={s?.speed ?? 1} onChange={(e) => call("/api/demo/speed", { speed: Number(e.target.value) })} className="rounded-lg bg-sunk px-2 py-1.5">
+        <button onClick={() => call("/api/demo/reset")} className="rounded-full bg-sunk px-3 py-1.5">Reset</button>
+        <select value={s?.speed ?? 1} onChange={(e) => call("/api/demo/speed", { speed: Number(e.target.value) })} className="rounded-full bg-sunk px-2 py-1.5">
           {[0.5, 1, 2, 4].map((v) => <option key={v} value={v}>{v}×</option>)}
         </select>
-        <button onClick={() => call("/api/signals/run")} className="rounded-lg bg-sunk px-3 py-1.5" title="Rulează motorul de semnale acum">Semnale</button>
+        <button onClick={() => call("/api/signals/run")} className="rounded-full bg-sunk px-3 py-1.5" title="Rulează motorul de semnale acum">Semnale</button>
       </div>
       <div className="flex flex-wrap gap-1.5 border-t border-line pt-2">
-        <button onClick={() => call("/api/demo/clock", { iso: "2026-08-15T22:30:00+03:00" })} className="rounded-lg bg-sunk px-2 py-1">Sâm 22:30</button>
-        <button onClick={() => call("/api/demo/clock", { iso: "2026-08-16T02:45:00+03:00" })} className="rounded-lg bg-sunk px-2 py-1">Dum 02:45</button>
+        <button onClick={() => call("/api/demo/clock", { iso: "2026-08-15T22:30:00+03:00" })} className="rounded-full bg-sunk px-2 py-1">Sâm 22:30</button>
+        <button onClick={() => call("/api/demo/clock", { iso: "2026-08-16T02:45:00+03:00" })} className="rounded-full bg-sunk px-2 py-1">Dum 02:45</button>
         <button onClick={() => { if (window.confirm("Ștergi TOATE mesajele, incidentele și alertele (inclusiv cele reale)?")) call("/api/demo/reset", { all: true }); }}
-          className="ml-auto rounded-lg bg-critical-soft px-2 py-1">Șterge tot</button>
+          className="ml-auto rounded-full bg-critical-soft px-2 py-1">Șterge tot</button>
       </div>
       {err && <p className="text-critical-text">{err}</p>}
     </div>

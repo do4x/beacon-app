@@ -9,20 +9,12 @@ import { CaseActions } from "./CaseActions.tsx";
 import { RichText } from "./RichText.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 import { CaseCard, CaseProgress, DoneList } from "./CaseCard.tsx";
-import { Avatar, Badge, Button, Empty, IconButton, KindBadge, Notice, Ring, Segmented, SendButton, Tag } from "./ui.tsx";
+import { Avatar, Button, Card, Empty, IconButton, KindBadge, Notice, Pills, Ring, Search, Section, Segmented, SendButton, Tag } from "./ui.tsx";
 import {
-  DEPT_COLOR, TASK_META, clockTime, noEmoji, staffApi, useChannelMessages, useStaffAssistant,
-  type StaffChannel, type StaffOps, type StaffPerson, type StaffTask,
+  DEPT_COLOR, TASK_META, clockTime, cleanSystem, staffApi, useChannelMessages, useStaffAssistant,
+  type StaffChannel, type StaffMessage, type StaffOps, type StaffPerson, type StaffTask,
 } from "../lib/staffChat.ts";
 
-const KIND_ORDER: StaffChannel["kind"][] = ["broadcast", "incident", "zone", "department", "dm"];
-const KIND: Record<StaffChannel["kind"], { label: string; icon: IconName }> = {
-  broadcast: { label: "Anunțuri", icon: "megaphone" },
-  incident: { label: "Incidente", icon: "alert" },
-  zone: { label: "Zone", icon: "pin" },
-  department: { label: "Departamente", icon: "users" },
-  dm: { label: "Mesaje directe", icon: "person" },
-};
 const STATUS: Record<StaffPerson["status"], { label: string; dot: string }> = {
   liber: { label: "Liber", dot: "var(--c-ok)" },
   ocupat: { label: "Ocupat", dot: "var(--c-warn)" },
@@ -41,6 +33,7 @@ export function authorName(id: string, byId: Map<string, StaffPerson>) {
 
 /** Server names start with an emoji. Incident channels read "Medical · Food Corner", two-person DMs show the other person. */
 function channelTitle(c: StaffChannel, ops: StaffOps | null, byId: Map<string, StaffPerson>, me: string) {
+  if (c.kind === "broadcast") return "Anunțuri";
   if (c.kind === "dm" && c.member_ids.length === 2) {
     const other = c.member_ids.find((id) => id !== me) ?? me;
     return byId.get(other)?.name ?? other;
@@ -171,6 +164,13 @@ function TaskCard({ t, ops, me, onOpenChannel, onFocus, onChanged }: {
 
 // ---------------------------------------------------------------- chat
 const NEW_DM = "__new_dm__";
+type Filter = "all" | "unread" | "broadcast" | "incident" | "zone" | "team" | "direct";
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "Toate" }, { value: "unread", label: "Necitite" }, { value: "broadcast", label: "Anunțuri" }, { value: "incident", label: "Incidente" },
+  { value: "zone", label: "Zone" }, { value: "team", label: "Echipe" }, { value: "direct", label: "Directe" },
+];
+const partnerId = (c: StaffChannel, me: string) => (c.kind === "dm" && c.member_ids.length === 2 ? c.member_ids.find((id) => id !== me) : undefined);
+const category = (c: StaffChannel, me: string): Filter => (c.kind === "broadcast" || c.kind === "incident" || c.kind === "zone" ? c.kind : partnerId(c, me) ? "direct" : "team");
 
 export function ChatPanel({ ops, me, channels, open, setOpen, reloadChannels }: {
   ops: StaffOps | null;
@@ -181,71 +181,136 @@ export function ChatPanel({ ops, me, channels, open, setOpen, reloadChannels }: 
   reloadChannels: () => void;
 }) {
   const byId = useMemo(() => new Map((ops?.people ?? []).map((p) => [p.id, p])), [ops]);
+  // Kept here so that the search and the filter survive a visit to a conversation.
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   if (open === NEW_DM) return <NewDm ops={ops} me={me} onBack={() => setOpen(null)} onOpen={setOpen} />;
-  if (open === ASSISTANT_ID) return <AssistantView me={me} meP={byId.get(me)} onBack={() => setOpen(null)} onOpenChannel={setOpen} />;
+  if (open === ASSISTANT_ID) return <AssistantView ops={ops} me={me} meP={byId.get(me)} unread={channels.reduce((n, c) => n + (c.archived ? 0 : c.unread ?? 0), 0)} onBack={() => setOpen(null)} onOpenChannel={setOpen} />;
   if (open) return <ChannelView key={open} id={open} known={channels.find((c) => c.id === open) ?? null} me={me} ops={ops} byId={byId} onBack={() => { setOpen(null); reloadChannels(); }} />;
-  return <ChannelList channels={channels} me={me} ops={ops} byId={byId} onOpen={setOpen} />;
+  return <ChannelList channels={channels} me={me} ops={ops} byId={byId} onOpen={setOpen} reload={reloadChannels} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} />;
 }
 
-function Row({ icon, title, sub, time, badge, dim, tint, onClick }: { icon: ReactNode; title: string; sub: string; time?: string; badge?: number; dim?: boolean; tint?: boolean; onClick: () => void }) {
+/** A live incident is the one solid glyph in the list; a closed one goes grey. */
+function ChannelAvatar({ c, ops, me, byId, size = 42 }: { c: StaffChannel; ops: StaffOps | null; me: string; byId: Map<string, StaffPerson>; size?: number }) {
+  const pid = partnerId(c, me);
+  if (pid) return <Avatar name={byId.get(pid)?.name ?? pid} dept={byId.get(pid)?.department} size={size} />;
+  if (c.kind === "broadcast") return <KindBadge kind="brand" icon="megaphone" size={size} />;
+  if (c.kind === "zone") return <KindBadge kind="neutral" icon="pin" size={size} />;
+  if (c.kind === "incident") {
+    const meta = TASK_META[ops?.tasks.find((t) => t.id === c.task_id)?.type ?? "altele"] ?? TASK_META.altele;
+    return <KindBadge kind={c.archived ? "neutral" : meta.kind} icon={meta.icon} size={size} solid={!c.archived} />;
+  }
+  const dept = TASK_META[c.id.replace(/^ch-dept-/, "")];
+  return <KindBadge kind={dept?.kind ?? "coordonare"} icon={dept?.icon ?? "users"} size={size} />;
+}
+
+function Row({ icon, title, sub, time, unread = 0, dim, onClick }: { icon: ReactNode; title: string; sub: string; time?: string; unread?: number; dim?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-3 border-t border-line px-3.5 py-3 text-left first:border-t-0 active:!transform-none ${tint ? "k-brand bg-k-tint" : "hover:bg-soft"}`}>
+    <button onClick={onClick} className="flex w-full items-center gap-3 border-t border-line px-3.5 py-2.5 text-left first:border-t-0 hover:bg-soft active:!transform-none">
       {icon}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          <span className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${dim ? "text-fg3" : ""}`}>{title}</span>
-          {time && <span className={`text-xs tabular-nums ${badge ? "text-fg" : "text-fg3"}`}>{time}</span>}
+          <span className={`t-heading min-w-0 flex-1 truncate ${dim ? "text-fg3" : ""}`}>{title}</span>
+          {time && <span className={`t-foot tabular-nums ${unread ? "text-fg" : "text-fg3"}`}>{time}</span>}
         </span>
         <span className="flex items-center gap-2">
-          <span className={`min-w-0 flex-1 truncate text-[13px] ${badge ? "text-fg2" : "text-fg3"}`}>{sub}</span>
-          <Badge n={badge} />
+          <span className={`min-w-0 flex-1 truncate text-[13.5px] ${unread ? "font-medium text-fg" : "text-fg3"}`}>{sub}</span>
+          {unread > 0 && <span aria-label={`${unread} necitite`} className="grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[11.5px] font-semibold tabular-nums text-on-ink">{unread > 99 ? "99+" : unread}</span>}
         </span>
       </span>
     </button>
   );
 }
 
-function ChannelList({ channels, me, ops, byId, onOpen }: { channels: StaffChannel[]; me: string; ops: StaffOps | null; byId: Map<string, StaffPerson>; onOpen: (id: string) => void }) {
-  const [showArchived, setShowArchived] = useState(false);
+function ChannelList({ channels, me, ops, byId, onOpen, reload, query, setQuery, filter: picked, setFilter }: {
+  channels: StaffChannel[]; me: string; ops: StaffOps | null; byId: Map<string, StaffPerson>; onOpen: (id: string) => void; reload: () => void;
+  query: string; setQuery: (q: string) => void; filter: Filter; setFilter: (f: Filter) => void;
+}) {
+  const [showClosed, setShowClosed] = useState(false);
+  const all = channels.map((c) => ({ c, cat: category(c, me), title: channelTitle(c, ops, byId, me), unread: c.archived ? 0 : c.unread ?? 0 }));
+  const unreadTotal = all.reduce((n, x) => n + x.unread, 0);
+  const options = FILTERS.filter((f) => f.value === "all" || f.value === "unread" || all.some((x) => x.cat === f.value)).map((f) => (f.value === "unread" ? { ...f, n: unreadTotal } : f));
+  const filter = options.some((o) => o.value === picked) ? picked : "all";
+  const q = fold(query.trim());
+  const shown = all.filter((x) => (filter === "all" || (filter === "unread" ? x.unread > 0 : x.cat === filter))
+    && (!q || fold(`${x.title} ${x.c.task_id ? ops?.tasks.find((t) => t.id === x.c.task_id)?.description ?? "" : ""}`).includes(q)));
+  const closed = shown.filter((x) => x.c.archived);
+  const active = shown.filter((x) => !x.c.archived);
+  const groups = [
+    { title: "Anunțuri", items: active.filter((x) => x.cat === "broadcast") },
+    { title: "Incidente", items: active.filter((x) => x.cat === "incident") },
+    { title: "Echipe și zone", items: active.filter((x) => x.cat === "team" || x.cat === "zone") },
+    { title: "Directe", items: active.filter((x) => x.cat === "direct") },
+  ].filter((g) => g.items.length);
+  const row = (x: (typeof all)[number]) => {
+    const m = x.c.last_message;
+    return (
+      <Row key={x.c.id} onClick={() => onOpen(x.c.id)} title={x.title} dim={x.c.archived} unread={x.unread} icon={<ChannelAvatar c={x.c} ops={ops} me={me} byId={byId} />}
+        time={m ? clockTime(m.created_at) : undefined}
+        sub={x.cat === "broadcast" && x.unread ? `${x.unread} de confirmat` : !m ? "Niciun mesaj încă" : m.kind === "system" ? cleanSystem(m.text)
+          : partnerId(x.c, me) === m.author_id ? m.text : `${m.author_id === me ? "Tu" : firstName(authorName(m.author_id, byId))}: ${m.text}`} />
+    );
+  };
+  // The newest announcement, if it still waits for my "Am citit", gets its own card on top.
+  const bc = all.find((x) => x.cat === "broadcast");
+  const waiting = bc?.c.last_message && bc.unread > 0 && bc.c.last_message.author_id !== me && !bc.c.last_message.read_by[me] ? bc.c.last_message : null;
+  const pinned = waiting && !q && (filter === "all" || filter === "unread" || filter === "broadcast");
   return (
-    <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-      <div className="overflow-hidden card">
-        <Row icon={<span className="grid h-10 w-10 shrink-0 place-items-center rounded-full orb"><Icon name="spark" /></span>}
-          title="Asistent AI" sub="Sarcini, colegi liberi, mesaje, rapoarte" onClick={() => onOpen(ASSISTANT_ID)} />
-        <Row icon={<KindBadge kind="neutral" icon="plus" />} title="Mesaj nou" sub="Scrie direct unui coleg" onClick={() => onOpen(NEW_DM)} />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 space-y-2 px-4 pb-2">
+        <div className="flex gap-2">
+          <Search value={query} onChange={setQuery} placeholder="Caută în conversații" />
+          <IconButton name="compose" label="Mesaj nou" onClick={() => onOpen(NEW_DM)} />
+        </div>
+        <Pills label="Filtrează conversațiile" options={options} value={filter} onChange={setFilter} />
       </div>
-      {channels.length === 0 && <Empty icon="chat">Niciun canal pentru această persoană.</Empty>}
-      {KIND_ORDER.map((kind) => {
-        const list = channels.filter((c) => c.kind === kind && (showArchived || !c.archived));
-        const archived = channels.filter((c) => c.kind === kind && c.archived).length;
-        if (!list.length && !archived) return null;
-        return (
-          <section key={kind}>
-            <div className="t-foot mb-2 flex items-center justify-between px-1 text-fg3">
-              <h3>{KIND[kind].label}</h3>
-              {kind === "incident" && archived > 0 && <button onClick={() => setShowArchived(!showArchived)} className="hover:text-fg">{showArchived ? "Ascunde închise" : `+${archived} închise`}</button>}
-            </div>
-            {list.length > 0 && (
-              <div className="overflow-hidden card">
-                {list.map((c) => {
-                  const m = c.last_message;
-                  const pending = c.kind === "broadcast" && !!c.unread;
-                  const other = c.kind === "dm" && c.member_ids.length === 2 ? byId.get(c.member_ids.find((id) => id !== me) ?? "") : undefined;
-                  return (
-                    <Row key={c.id} onClick={() => onOpen(c.id)} title={channelTitle(c, ops, byId, me)} dim={c.archived} tint={pending} badge={c.archived ? 0 : c.unread}
-                      icon={other ? <Avatar name={other.name} dept={other.department} size={40} />
-                        : <KindBadge icon={KIND[c.kind].icon} kind={c.archived ? "neutral" : c.kind === "incident" ? "crit" : c.kind === "broadcast" ? "brand" : "neutral"} />}
-                      time={m ? clockTime(m.created_at) : undefined}
-                      sub={pending ? "Anunț nou: confirmă că l-ai citit" : !m ? "Niciun mesaj încă" : m.kind === "system" ? noEmoji(m.text)
-                        : `${m.author_id === me ? "Tu" : firstName(authorName(m.author_id, byId))}: ${m.text}`} />
-                  );
-                })}
-              </div>
-            )}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4 pt-1">
+        {pinned && <PinnedAnnouncement m={waiting} more={bc!.unread - 1} author={authorName(waiting.author_id, byId)} me={me} onOpen={() => onOpen(bc!.c.id)} onAcked={reload} />}
+        {filter === "all" && !q && (
+          <div className="card overflow-hidden">
+            <Row icon={<span className="orb grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full"><Icon name="spark" /></span>}
+              title="Asistent" sub="Întreabă de sarcini, colegi sau mesaje" onClick={() => onOpen(ASSISTANT_ID)} />
+          </div>
+        )}
+        {groups.filter((g) => !(pinned && g.title === "Anunțuri")).map((g) => (
+          <section key={g.title} className="space-y-2"><Section title={g.title} /><div className="card overflow-hidden">{g.items.map(row)}</div></section>
+        ))}
+        {closed.length > 0 && (
+          <section className="space-y-2">
+            <button onClick={() => setShowClosed(!showClosed)} aria-expanded={showClosed || !!q} disabled={!!q} className="flex w-full items-center gap-2 px-1 pt-2 text-left active:!transform-none">
+              <span className="t-section">Închise</span><span className="t-foot tabular-nums text-fg3">{closed.length}</span><Icon name="down" size={16} className={`ml-auto text-fg3 ${showClosed || q ? "rotate-180" : ""}`} />
+            </button>
+            {(showClosed || q) && <div className="card overflow-hidden">{closed.map(row)}</div>}
           </section>
-        );
-      })}
+        )}
+        {shown.length === 0 && !pinned && (
+          q ? <Empty icon="search">Niciun rezultat. Încearcă alt nume sau alt canal.</Empty>
+            : filter === "unread" ? <Empty icon="checks">Niciun mesaj necitit. Ești la zi cu toate conversațiile.</Empty>
+              : <Empty icon="chat">Niciun canal pentru această persoană.</Empty>
+        )}
+      </div>
     </div>
+  );
+}
+
+function PinnedAnnouncement({ m, more, author, me, onOpen, onAcked }: { m: StaffMessage; more: number; author: string; me: string; onOpen: () => void; onAcked: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <Card signal="brand">
+      <button onClick={onOpen} className="flex w-full gap-3 text-left active:!transform-none">
+        <KindBadge kind="brand" icon="megaphone" />
+        <span className="min-w-0 flex-1">
+          <span className="t-foot block text-k-ink">Anunț nou · {firstName(author)}, {clockTime(m.created_at)}</span>
+          <span className="t-heading mt-0.5 line-clamp-3">{m.text}</span>
+        </span>
+      </button>
+      <div className="mt-3 flex items-center justify-between gap-3 pl-[52px]">
+        <span className="t-foot text-fg3">{more > 0 ? `Încă ${more} de confirmat` : "Confirmă că l-ai citit"}</span>
+        <Button icon="check" disabled={busy} onClick={async () => { setBusy(true); setErr(null); try { await staffApi.ack(m.id, me); onAcked(); } catch (e) { setErr((e as Error).message); } setBusy(false); }}>Am citit</Button>
+      </div>
+      {err && <p role="alert" className="mt-2 text-xs text-critical-text">{err}</p>}
+    </Card>
   );
 }
 
@@ -259,14 +324,13 @@ function NewDm({ ops, me, onBack, onOpen }: { ops: StaffOps | null; me: string; 
     <div className="flex min-h-0 flex-1 flex-col">
       <SubHeader title="Mesaj nou" sub="Alege un coleg" onBack={onBack} />
       <div className="p-4 pb-2">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nume, departament sau zonă" aria-label="Caută un coleg"
-          className="h-11 w-full rounded-full bg-sunk px-4 text-sm placeholder:text-fg3" />
+        <Search autoFocus value={q} onChange={setQ} placeholder="Nume, departament sau zonă" label="Caută un coleg" />
       </div>
       {err && <p className="px-5 text-xs text-critical-text">{err}</p>}
       <div className="flex-1 overflow-y-auto px-3 pb-4">
         {people.map((p) => (
           <button key={p.id} onClick={() => staffApi.dm(me, p.id).then((c) => onOpen(c.id), (e: Error) => setErr(e.message))}
-            className="flex w-full items-center gap-3 rounded-[14px] px-2 py-2 text-left hover:bg-sunk">
+            className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-sunk">
             <Avatar name={p.name} dept={p.department} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{p.name}</span>
@@ -280,15 +344,30 @@ function NewDm({ ops, me, onBack, onOpen }: { ops: StaffOps | null; me: string; 
   );
 }
 
-function SubHeader({ title, sub, onBack, action }: { title: string; sub: string; onBack: () => void; action?: ReactNode }) {
+function SubHeader({ title, sub, onBack, icon, action }: { title: string; sub: string; onBack: () => void; icon?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-center gap-2 border-b border-line px-3 pb-3">
-      <IconButton name="left" label="Înapoi" onClick={onBack} className="!border-transparent !bg-transparent hover:!bg-sunk" />
+      <IconButton name="left" label="Înapoi" onClick={onBack} className="!bg-transparent !shadow-none hover:!bg-sunk" />
+      {icon}
       <div className="min-w-0 flex-1">
         <p className="t-heading truncate">{title}</p>
         <p className="truncate text-xs text-fg3" title={sub}>{sub}</p>
       </div>
       {action}
+    </div>
+  );
+}
+
+const GROUP_MS = 3 * 60_000; // bubbles from one author within 3 minutes read as one group
+const RUN_SHOWN = 2;
+
+function SystemRun({ run }: { run: StaffMessage[] }) {
+  const [open, setOpen] = useState(false);
+  const shown = open || run.length <= RUN_SHOWN + 1 ? run : run.slice(0, RUN_SHOWN);
+  return (
+    <div className="mt-3 space-y-1.5 rounded-2xl bg-sunk px-3.5 py-2.5 text-[12.5px] leading-snug text-fg3">
+      {shown.map((m) => <p key={m.id} className="flex gap-3"><span className="tabular-nums">{clockTime(m.created_at)}</span><span className="min-w-0 flex-1 text-fg2">{cleanSystem(m.text)}</span></p>)}
+      {shown.length < run.length && <button onClick={() => setOpen(true)} className="font-semibold text-fg">Încă {run.length - shown.length} {run.length - shown.length === 1 ? "eveniment" : "evenimente"}</button>}
     </div>
   );
 }
@@ -324,18 +403,18 @@ function ChannelView({ id, known, me, ops, byId, onBack }: { id: string; known: 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SubHeader title={channelTitle(ch, ops, byId, me)} onBack={onBack}
-        sub={ch.archived ? "Arhivat · incident închis" : isBroadcast ? "De la coordonatori, pentru toată echipa"
+      <SubHeader title={channelTitle(ch, ops, byId, me)} onBack={onBack} icon={(channel ?? known) && <ChannelAvatar c={ch} ops={ops} me={me} byId={byId} size={38} />}
+        sub={ch.archived ? "Incident închis" : isBroadcast ? "De la coordonatori, pentru toată echipa"
           : `${members.length} ${members.length === 1 ? "membru" : "membri"}${members.length ? `: ${members.join(", ")}` : ""}`} />
       <div className="flex-1 overflow-y-auto px-4 py-3">
         {messages.length === 0 && <Empty icon="chat">{channel ? "Niciun mesaj încă. Scrie primul." : "Se încarcă…"}</Empty>}
         {messages.map((m, i) => {
+          const prev = messages[i - 1];
           if (m.kind === "system") {
-            return (
-              <p key={m.id} className="mx-auto mt-2.5 w-fit max-w-[88%] rounded-[14px] bg-sunk px-3 py-1.5 text-center text-xs text-fg3">
-                {noEmoji(m.text)} <span className="tabular-nums opacity-70">{clockTime(m.created_at)}</span>
-              </p>
-            );
+            // Consecutive dispatcher lines read as one run of events.
+            if (prev?.kind === "system") return null;
+            const end = messages.findIndex((x, j) => j > i && x.kind !== "system");
+            return <SystemRun key={m.id} run={messages.slice(i, end < 0 ? undefined : end)} />;
           }
           const mine = m.author_id === me;
           const author = byId.get(m.author_id);
@@ -343,25 +422,25 @@ function ChannelView({ id, known, me, ops, byId, onBack }: { id: string; known: 
           if (isBroadcast) {
             const reads = Object.keys(m.read_by).filter((r) => r !== m.author_id).length;
             const acked = mine || !!m.read_by[me];
+            const total = Math.max(0, onShift - 1);
             return (
-              <div key={m.id} className={`mt-3 space-y-2.5 card p-3.5 ${acked ? "" : "k-brand card-signal"}`}>
-                <div className="flex items-center gap-2 text-[13px]">
-                  <Avatar name={name} dept={author?.department} size={24} />
-                  <b className="min-w-0 flex-1 truncate font-semibold">{name}</b>
-                  <span className="text-xs tabular-nums text-fg3">{clockTime(m.created_at)}</span>
+              <Card key={m.id} signal={acked ? undefined : "brand"} className="mt-3">
+                <div className="flex items-center gap-2.5">
+                  <Avatar name={name} dept={author?.department} size={34} />
+                  <div className="min-w-0 flex-1"><p className="t-heading truncate">{name}</p><p className="t-foot tabular-nums text-fg3">{clockTime(m.created_at)}</p></div>
+                  <Ring kind={reads >= total ? "ok" : "brand"} size={38} stroke={4} value={total ? reads / total : 0}><span className="text-[11.5px] font-semibold tabular-nums">{reads}</span></Ring>
                 </div>
-                <p className="whitespace-pre-wrap break-words text-sm">{m.text}</p>
-                <div className="flex items-center justify-between gap-2 text-xs text-fg3">
+                <p className="mt-2.5 whitespace-pre-wrap break-words text-[14.5px] leading-snug">{m.text}</p>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="t-foot text-fg3">Citit de {reads} din {total}</span>
                   {!acked ? (
                     <Button icon="check" onClick={async () => { await staffApi.ack(m.id, me).catch((e: Error) => setErr(e.message)); void reload(); }}>Am citit</Button>
-                  ) : mine ? <span>Trimis de tine</span> : <span className="flex items-center gap-1.5 text-ok-text"><Icon name="checks" size={16} />Ai confirmat</span>}
-                  <span>Citit de {reads} din {Math.max(0, onShift - 1)}</span>
+                  ) : mine ? <span className="t-foot text-fg3">Trimis de tine</span> : <span className="t-foot flex items-center gap-1.5 text-ok-text"><Icon name="checks" size={16} />Ai confirmat</span>}
                 </div>
-              </div>
+              </Card>
             );
           }
-          const prev = messages[i - 1];
-          const grouped = !!prev && prev.kind !== "system" && prev.author_id === m.author_id;
+          const grouped = !!prev && prev.kind !== "system" && prev.author_id === m.author_id && Date.parse(m.created_at) - Date.parse(prev.created_at) < GROUP_MS;
           return (
             <div key={m.id} className={`flex items-end gap-2 ${grouped ? "mt-1" : "mt-3"} ${mine ? "justify-end" : ""}`}>
               {!mine && <span className="w-7 shrink-0">{!grouped && <Avatar name={name} dept={author?.department} size={28} />}</span>}
@@ -428,31 +507,51 @@ export function StaffLayer({ ops }: { ops: StaffOps }) {
 // ---------------------------------------------------------------- staff chatbot (AI)
 export const ASSISTANT_ID = "__assistant__";
 
-const SUGGEST_COORD = ["Ce sarcini active avem?", "Cine e liber la Medical lângă Arena?", "Raportează: toaletă înfundată la Food Corner", "Ce e în coadă?", "Raportul de noapte, pe scurt"];
-const SUGGEST_EMP = ["Ce sarcini am?", "Am mesaje necitite?", "Am rezolvat sarcina", "Intru în pauză", "Raportează: cineva a leșinat lângă mine"];
+const SUGGEST_COORD: [IconName, string][] = [["task", "Ce sarcini active avem?"], ["users", "Cine e liber la Medical lângă Arena?"], ["megaphone", "Raportează: toaletă înfundată la Food Corner"], ["moon", "Raportul de noapte, pe scurt"], ["clock", "Ce e în coadă?"]];
+const SUGGEST_EMP: [IconName, string][] = [["task", "Ce sarcini am?"], ["chat", "Am mesaje necitite?"], ["check", "Am rezolvat sarcina"], ["megaphone", "Raportează: cineva a leșinat lângă mine"], ["coffee", "Intru în pauză"]];
+/** One grey line of live context under a suggestion, only where the dashboard knows the answer. */
+function suggestionHint(q: string, ops: StaffOps | null, me: string, unread: number): string | null {
+  if (!ops) return null;
+  const active = ops.tasks.filter((t) => t.status !== "rezolvat");
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  if (q.startsWith("Ce sarcini active")) return n(active.length, "activă acum", "active acum");
+  if (q.startsWith("Ce sarcini am")) return n(active.filter((t) => t.assignees.some((a) => a.staff_id === me)).length, "sarcină", "sarcini");
+  if (q.startsWith("Cine e liber")) return n(ops.people.filter((p) => p.department === "medical" && p.available).length, "liber la Medical", "liberi la Medical");
+  if (q.startsWith("Ce e în coadă")) return n(ops.queue.length, "sarcină", "sarcini");
+  if (q.startsWith("Am mesaje")) return n(unread, "necitit", "necitite");
+  return null;
+}
 
-function AssistantView({ me, meP, onBack, onOpenChannel }: { me: string; meP?: StaffPerson; onBack: () => void; onOpenChannel: (id: string) => void }) {
+/** The AI assistant: acts in the name of the selected person (POST /api/staff/assistant). */
+function AssistantView({ ops, me, meP, unread, onBack, onOpenChannel }: { ops: StaffOps | null; me: string; meP?: StaffPerson; unread: number; onBack: () => void; onOpenChannel: (id: string) => void }) {
   const { entries, busy, send, reset } = useStaffAssistant(me);
   const [text, setText] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [entries.length, busy]);
+  useEffect(() => { if (entries.length) bottom.current?.scrollIntoView({ block: "end" }); }, [entries.length, busy]);
   const suggestions = meP?.role === "coordinator" ? SUGGEST_COORD : SUGGEST_EMP;
   const submit = (t: string) => { setText(""); void send(t); };
   const mark = <span className="mt-0.5 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full orb"><Icon name="spark" size={14} /></span>;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SubHeader title="Asistent AI" sub={`Acționează în numele tău: ${meP?.name ?? me}`} onBack={onBack}
+      <SubHeader title="Asistent" sub={`Acționează în numele tău: ${meP?.name ?? me}`} onBack={onBack}
         action={entries.length > 0 && <IconButton name="refresh" label="Conversație nouă" onClick={reset} />} />
       <div className="flex flex-1 flex-col overflow-y-auto px-4 py-3">
         {entries.length === 0 && (
-          <div className="mt-auto space-y-3.5">
-            <div className="space-y-3 card p-4">
-              <span className="grid h-10 w-10 place-items-center rounded-full orb"><Icon name="spark" size={22} /></span>
-              <p className="text-sm leading-relaxed text-fg2">Întreabă de sarcini, colegi liberi sau mesaje. Spune-i „Am rezolvat” sau „Raportează: …” și o face pentru tine.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {suggestions.map((q) => <button key={q} onClick={() => submit(q)} className="rounded-full bg-surface shadow-(--shadow-card) px-3.5 py-2 text-left text-[13px] font-semibold hover:bg-sunk">{q}</button>)}
+          <div className="my-auto flex flex-col items-center py-4 text-center">
+            <span className="orb grid h-[68px] w-[68px] place-items-center rounded-full"><Icon name="spark" size={30} /></span>
+            <h3 className="t-title mt-4">Cu ce te pot ajuta{meP ? `, ${firstName(meP.name)}` : ""}?</h3>
+            <p className="mt-1 max-w-72 text-[14px] leading-snug text-fg3">Întreabă de sarcini, colegi sau mesaje. Raportez și scriu în locul tău.</p>
+            <div className="mt-5 grid w-full grid-cols-2 gap-2.5">
+              {suggestions.map(([icon, q]) => {
+                const hint = suggestionHint(q, ops, me, unread);
+                return (
+                  <button key={q} onClick={() => submit(q)} className="card flex flex-col items-start gap-2.5 p-3.5 text-left last:odd:col-span-2 hover:bg-soft">
+                    <KindBadge kind="neutral" icon={icon} size={32} />
+                    <span><span className="block text-[14px] font-semibold leading-snug">{q}</span>{hint && <span className="t-foot text-fg3">{hint}</span>}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

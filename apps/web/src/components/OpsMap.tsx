@@ -24,7 +24,6 @@ export const TYPE_META: Record<IncidentType, { kind: Kind; icon: IconName; label
   cleanliness: { kind: "curatenie", icon: "broom", label: "Curățenie" },
   other: { kind: "altele", icon: "alert", label: "Altele" },
 };
-const SEV_COLOR = { 1: "#8b8b99", 2: "#f5a524", 3: "#d92d20" } as const;
 export const TEAMS = ["Echipa Medicală", "Securitate A", "Securitate B", "Staff Arena", "Staff Food Corner", "Staff Transport", "Curățenie", "Help Desk"];
 export const INTENT_LABEL: Record<string, string> = {
   water: "apă", toilet: "toalete", queue: "cozi", crowd: "aglomerație", safety: "siguranță", medical: "medical", transport: "transport",
@@ -37,23 +36,20 @@ export const ago = (iso: string) => {
   return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
 };
 
+/** A pin in its kind's colour; an urgent or a new one pulses. */
 function incidentIcon(i: Incident, isNew: boolean) {
-  const c = SEV_COLOR[i.severity] ?? "#f5a524";
+  const meta = TYPE_META[i.type], urgent = i.severity === 3;
   return L.divIcon({
     className: "",
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-    html: `<div style="position:relative;width:34px;height:34px">${isNew || i.severity === 3 ? `<div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;background:${c}"></div>` : ""}<div style="position:absolute;inset:2px;border-radius:9999px;background:${c};border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center">${iconHtml(TYPE_META[i.type].icon, 17, i.severity === 2 ? "#1f0613" : "#fff")}</div></div>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
+    html: `<div class="k-${meta.kind}" style="position:relative;width:36px;height:36px">${isNew || urgent ? `<div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;background:var(${urgent ? "--c-critical" : "--k"})"></div>` : ""}<div style="position:absolute;inset:2px;border-radius:9999px;background:linear-gradient(140deg,var(--k2),var(--k) 70%);border:2.5px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center">${iconHtml(meta.icon, 18, "#fff")}</div></div>`,
   });
 }
 
 function alertIcon() {
-  return L.divIcon({
-    className: "",
-    iconSize: [70, 70],
-    iconAnchor: [35, 35],
-    html: `<div style="position:relative;width:70px;height:70px;pointer-events:none"><div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;border:4px solid #ec1c8c"></div><div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;border:4px solid #ec1c8c;animation-delay:.8s"></div></div>`,
-  });
+  const ring = (delay: string) => `<div class="pulse-ring" style="position:absolute;inset:0;border-radius:9999px;border:4px solid var(--k);animation-delay:${delay}"></div>`;
+  return L.divIcon({ className: "", iconSize: [70, 70], iconAnchor: [35, 35], html: `<div class="k-aglomeratie" style="position:relative;width:70px;height:70px;pointer-events:none">${ring("0s")}${ring(".8s")}</div>` });
 }
 
 export function OpsMap({ zones, pressure, activeAlerts, openIncidents, isNew, staffOps, showStaff, draft, focusZone, focusPoint, focusOverride, onMapClick, scheme, children }: {
@@ -103,12 +99,12 @@ export function OpsMap({ zones, pressure, activeAlerts, openIncidents, isNew, st
           {openIncidents.filter((i) => i.x != null && i.y != null).map((i) => (
             <Marker key={i.id} position={toLatLng(i.x!, i.y!)} icon={incidentIcon(i, ops.isNew(i.id))} zIndexOffset={i.severity * 100}>
               <Tooltip direction="top" offset={[0, -14]}>
-                <b>{TYPE_META[i.type].label}</b> · sev {i.severity} · {i.status}<br />{i.description}
+                <b>{TYPE_META[i.type].label}</b>{i.severity === 3 ? " · urgent" : ""}<br />{i.description}
               </Tooltip>
             </Marker>
           ))}
           {showStaff && staff.ops && <StaffLayer ops={staff.ops} />}
-          {draft && <Marker position={toLatLng(draft.x, draft.y)} icon={L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div style="width:18px;height:18px;border-radius:9999px;background:#fff;border:4px solid #ec1c8c"></div>` })} />}
+          {draft && <Marker position={toLatLng(draft.x, draft.y)} icon={L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9], html: `<div style="width:18px;height:18px;border-radius:9999px;background:#fff;border:5px solid var(--c-me);box-shadow:0 2px 8px rgba(0,0,0,.35)"></div>` })} />}
         </MapView>
   );
 }

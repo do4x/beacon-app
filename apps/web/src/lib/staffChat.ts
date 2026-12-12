@@ -85,13 +85,14 @@ export interface StaffOps {
   queue: string[];
 }
 
+/** Staff dots on the map (Leaflet's SVG): the departments' signal colours from globals.css. */
 export const DEPT_COLOR: Record<DeptId, string> = {
-  securitate: "#60a5fa",
-  medical: "#f87171",
-  curatenie: "#34d399",
-  bar_logistica: "#fbbf24",
-  tehnic: "#a78bfa",
-  coordonare: "#ec1c8c",
+  securitate: "#2e7cf6",
+  medical: "#f0453a",
+  curatenie: "#12b5a0",
+  bar_logistica: "#e0a800",
+  tehnic: "#8b5cf6",
+  coordonare: "#e0338e",
 };
 
 /** Server texts carry emoji markers ("✅ … asignat automat"); the dashboard has its own icons. */
@@ -108,6 +109,16 @@ export const TASK_META: Record<string, { kind: Kind; icon: IconName; label: stri
   aglomeratie: { kind: "aglomeratie", icon: "users", label: "Aglomerație" },
   altele: { kind: "altele", icon: "alert", label: "Altele" },
 };
+
+/** Dispatcher lines as the phone shows them: no emoji, no raw ids ("(curatenie)", "prim_ajutor", "tsk-006"). */
+export const cleanSystem = (t: string) => noEmoji(t)
+  .replace(/^Sarcină creată\s*\([^,()]+,\s*(urgent|normal)(?:,\s*sev\.\s*\d+)?\)\s*în\s+/u, (_, p) => `Sarcină ${p === "urgent" ? "urgentă " : ""}creată în `)
+  .replace(/\(([a-z_]+)\)(?=\s+asignat)/g, (all, d) => (TASK_META[d] ? `(${TASK_META[d].label.toLowerCase()})` : all))
+  .replace(/\s*\(tsk-\d+\)/g, "")
+  .replace(/\b0 sarcini active\b/g, "liber")
+  .replace(/\bskill (?=\w+_)/g, "")
+  .replace(/_/g, " ")
+  .replace(/^ESCALADAT\b/, "Escaladat");
 
 function usePoll(fn: () => Promise<void>, ms: number, deps: unknown[]) {
   const ref = useRef(fn);

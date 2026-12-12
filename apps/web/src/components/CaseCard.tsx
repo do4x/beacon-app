@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon.tsx";
 import { Avatar, Card, KindBadge, Section, Stats, Steps, Tag, type Kind } from "./ui.tsx";
-import { noEmoji, type StaffTask } from "../lib/staffChat.ts";
+import { cleanSystem, type StaffTask } from "../lib/staffChat.ts";
 
 /** The stages the server knows. On the way / arrived are steps on the worker's phone only. */
 const STAGES = ["Raportat", "Asignat", "Rezolvat"];
@@ -91,7 +91,7 @@ export function DoneList({ items }: { items: { id: string; kind: Kind; icon: Ico
             </summary>
             <div className="space-y-2 pb-4 pl-[62px] pr-4 text-[13px] leading-snug text-fg2">
               <p>{x.text}</p>
-              {x.events?.map((e, i) => <p key={i} className="flex gap-2.5 text-fg3"><span className="tabular-nums">{new Date(e.at).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" })}</span><span>{noEmoji(e.text)}</span></p>)}
+              {x.events?.map((e, i) => <p key={i} className="flex gap-2.5 text-fg3"><span className="tabular-nums">{new Date(e.at).toLocaleTimeString("ro-RO", { timeZone: "Europe/Bucharest", hour: "2-digit", minute: "2-digit" })}</span><span>{cleanSystem(e.text)}</span></p>)}
             </div>
           </details>
         ))}

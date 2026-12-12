@@ -28,7 +28,6 @@
   --c-ok: light-dark(#1fa463, #32d27f);
   --c-ok-text: light-dark(#0e7a43, #7be3a9);
   --c-ok-soft: light-dark(#e3f6eb, rgb(50 210 127 / 0.14));
-  --c-accent-soft: light-dark(#fde8f2, rgb(255 79 166 / 0.16));
   --c-glass: light-dark(rgb(255 255 255 / 0.94), rgb(26 28 35 / 0.94));
   --c-glass-line: light-dark(rgb(12 12 24 / 0.06), rgb(255 255 255 / 0.08));
   --c-thumb: light-dark(#ffffff, #3a3e49);
@@ -76,7 +75,6 @@
   --color-k2: var(--k2);
   --color-k-tint: var(--k-tint);
   --color-k-ink: var(--k-ink);
-  --color-accent-soft: var(--c-accent-soft);
   --color-critical: var(--c-critical);
   --color-critical-text: var(--c-critical-text);
   --color-critical-soft: var(--c-critical-soft);
@@ -122,7 +120,7 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 button, a, select { transition: background-color 0.15s, color 0.15s, transform 0.15s cubic-bezier(0.23, 1, 0.32, 1); }
 button:active:not(:disabled) { transform: scale(0.97); }
-:focus-visible { outline: 2px solid var(--c-me); outline-offset: 2px; }
+:focus-visible:not(.outline-none) { outline: 2px solid var(--c-me); outline-offset: 2px; }
 option, optgroup { background: var(--c-surface); color: var(--c-fg); }
 * { scrollbar-width: thin; scrollbar-color: var(--c-line2) transparent; }
 

@@ -14,8 +14,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 function labelIcon(name: string, color: string, live: string | null) {
   const html = `<div style="transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
-    padding:2px 8px 2px 6px;border-radius:9999px;background:rgba(12,10,18,.82);border:1.5px solid ${color};
-    color:#fff;font:700 11px/16px system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35)">
+    padding:2px 8px 2px 6px;border-radius:9999px;background:rgba(12,10,18,.82);
+    color:#fff;font:600 11.5px/17px var(--font-sans);box-shadow:0 2px 6px rgba(0,0,0,.35)">
     <span style="width:8px;height:8px;border-radius:9999px;background:${color};flex:none${live ? ";box-shadow:0 0 0 3px " + color + "55" : ""}"></span>
     ${esc(name)}${live ? `<span style="font-weight:500;opacity:.8">· ${esc(live)}</span>` : ""}</div>`;
   return L.divIcon({ className: "", iconSize: [0, 0], iconAnchor: [0, 0], html });
