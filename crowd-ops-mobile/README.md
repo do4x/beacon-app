@@ -1,6 +1,6 @@
-# Nibiru Staff (React Native)
+# Beacon (React Native)
 
-The staff phone app for NIBIRU 2026, built with Expo. It talks to the same Express server as the web app
+Beacon is the staff phone app for NIBIRU 2026, built with Expo. It talks to the same Express server as the web app
 (`apps/server`, port 8787): tasks from the dispatcher, the staff chat (incident, zone, department and DM channels,
 broadcasts with read receipts) and the AI assistant. Staff, tasks and the crowd heatmap are **simulated demo data**;
 the app labels them as such.
