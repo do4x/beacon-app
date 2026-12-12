@@ -42,14 +42,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .stage.bare .app { position: fixed; inset: 0; width: auto; height: auto; border-radius: 0; }
 
 /* ------------------------------------------------------------------ the app */
-.app { position: relative; overflow: hidden; isolation: isolate; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.45; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; --safe-top: 54px; --safe-bottom: 30px; user-select: none; -webkit-user-select: none; }
+.app { position: relative; overflow: hidden; overflow: clip; isolation: isolate; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 16px; line-height: 1.45; font-optical-sizing: auto; -webkit-font-smoothing: antialiased; --safe-top: 54px; --safe-bottom: 30px; user-select: none; -webkit-user-select: none; }
 .stage.bare .app { --safe-top: max(env(safe-area-inset-top, 0px), 14px); --safe-bottom: max(env(safe-area-inset-bottom, 0px), 10px); }
 .app input, .app textarea, .app .selectable { user-select: text; -webkit-user-select: text; }
 .app p { margin: 0; }
 .app h1, .app h2, .app h3 { margin: 0; font-weight: 600; }
 .app svg { display: block; flex: none; }
 
-.screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; overflow: clip; }
 .screen[hidden] { display: none; }
 .scroll { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; padding: 0 20px calc(var(--safe-bottom) + 112px); }
 .scroll::-webkit-scrollbar { display: none; }
@@ -124,7 +124,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 .ibtn { position: relative; width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--text); cursor: pointer; transition: transform .12s var(--ease-out); }
 .ibtn::before { content: ""; position: absolute; inset: calc(-1 * var(--hit, 4px)); }
-.ibtn:active { transform: scale(.92); }
+.ibtn:active:not([disabled]) { transform: scale(.92); }
+.ibtn[disabled] { opacity: .38; cursor: default; }
 .ibtn-card { background: var(--card); box-shadow: var(--shadow-card), var(--card-ring); }
 .ibtn-glass { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--shadow-float); border: 1px solid var(--glass-line); }
 .ibtn-plain { background: transparent; }

@@ -236,7 +236,18 @@
     return assignees;
   }
 
+  const inside = (poly, x, y) => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
   function zoneAt(x, y) {
+    const z = (D.zones || []).find((zz) => zz.polygon?.length > 2 && inside(zz.polygon, x, y));
+    if (z) return z;
     let best = null;
     for (const z of D.zones || []) {
       const c = z.centroid;
@@ -292,9 +303,10 @@
   }
 
   // A staff report becomes a task, auto-assigned by the dispatcher to the best free person (maybe me).
-  A.report = async ({ type, description, urgent }) => {
+  // at: {x, y} of a named place ("la Food Corner"); otherwise where I am.
+  A.report = async ({ type, description, urgent, at }) => {
     await new Promise((r) => setTimeout(r, 700));
-    const t = createTask({ type, description, urgent, reporterId: state.meId });
+    const t = createTask({ type, description, urgent, at, reporterId: state.meId });
     const w = t.assignees.find((a) => a.role === 'worker');
     B.notify({ kind: 'ok', icon: 'check', text: w ? (w.staff_id === state.meId ? 'Raport trimis. Ți-a fost asignat ție.' : `Raport trimis. ${w.name} vine, ${w.distance_m} m.`) : 'Raport trimis. E în coadă până se eliberează cineva.' });
     if (w?.staff_id === state.meId) announce(t);
@@ -360,22 +372,31 @@
   A.retry = (channelId, id) => B.setState((s) => { const p = { ...s.pending }; delete p[id]; return { pending: p }; });
 
   // Open (or create) the direct conversation with someone.
-  A.dm = (otherId) => {
+  // Opens (or creates) the direct chat with someone; { open: false } only makes sure it exists. Returns its id.
+  A.dm = (otherId, { open = true } = {}) => {
     const me = state.meId;
     const found = Object.values(state.channels).find((c) => c.kind === 'dm' && c.member_ids?.length === 2 && c.member_ids.includes(me) && c.member_ids.includes(otherId));
-    if (found) return A.goToChannel(found.id);
+    if (found) {
+      if (open) A.goToChannel(found.id);
+      return found.id;
+    }
     const id = `dm-${[me, otherId].sort().join('-')}`;
     B.setState((s) => ({ channels: { ...s.channels, [id]: { id, kind: 'dm', name: '', member_ids: [me, otherId], archived: false, created_at: now() } }, messages: { ...s.messages, [id]: s.messages[id] || [] } }));
-    A.goToChannel(id);
+    if (open) A.goToChannel(id);
+    return id;
   };
 
   // ------------------------------------------------------------------ assistant (canned, from the snapshot)
   A.resetAssistant = () => B.setState({ assistant: { turns: [], busy: false } });
   A.ask = async (text) => {
     const q = text.trim();
-    if (!q) return;
-    B.setState((s) => ({ assistant: { busy: true, turns: [...s.assistant.turns, { id: uid('u'), role: 'user', text: q }] } }));
+    if (!q || state.assistant.busy) return;
+    const qid = uid('u');
+    const asker = state.meId;
+    B.setState((s) => ({ assistant: { busy: true, turns: [...s.assistant.turns, { id: qid, role: 'user', text: q }] } }));
     await new Promise((r) => setTimeout(r, 1100 + Math.random() * 700));
+    // Cleared while the answer was on its way (new conversation, another account): drop it.
+    if (state.meId !== asker || !state.assistant.turns.some((t) => t.id === qid)) return;
     const answer = (B.assistantAnswer ? B.assistantAnswer(q, state) : null) ?? { text: 'În prototip, asistentul răspunde doar din exemple. În aplicație, răspunsul vine de la Claude, cu acces la sarcini, colegi și mesaje.', actions: [] };
     B.setState((s) => ({ assistant: { busy: false, turns: [...s.assistant.turns, { id: uid('a'), role: 'assistant', ...answer }] } }));
   };

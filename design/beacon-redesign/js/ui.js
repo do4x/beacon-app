@@ -44,9 +44,9 @@
   };
 
   // Round icon-only button; 40 px drawn, 48 px to the finger.
-  B.IconButton = function IconButton({ icon, label, onClick, variant = 'fill', size = 40, iconSize, badge, class: cls, style, pressed, expanded, haspopup, id }) {
+  B.IconButton = function IconButton({ icon, label, onClick, variant = 'fill', size = 40, iconSize, badge, class: cls, style, pressed, expanded, haspopup, id, disabled }) {
     // The visible circle can be small; the hit area (::before) always reaches 44px.
-    return html`<button type="button" id=${id} class=${cx('ibtn', variant !== 'fill' && `ibtn-${variant}`, cls)} style=${{ width: size, height: size, '--hit': `${Math.max(4, (44 - size) / 2)}px`, ...style }} aria-label=${label} aria-pressed=${pressed == null ? undefined : String(!!pressed)} aria-expanded=${expanded == null ? undefined : String(!!expanded)} aria-haspopup=${haspopup} onClick=${onClick}>
+    return html`<button type="button" id=${id} class=${cx('ibtn', variant !== 'fill' && `ibtn-${variant}`, cls)} style=${{ width: size, height: size, '--hit': `${Math.max(4, (44 - size) / 2)}px`, ...style }} aria-label=${label} aria-pressed=${pressed == null ? undefined : String(!!pressed)} aria-expanded=${expanded == null ? undefined : String(!!expanded)} aria-haspopup=${haspopup} disabled=${disabled} onClick=${onClick}>
       <${Icon} name=${icon} size=${iconSize ?? Math.round(size * 0.5)} stroke=${1.9} />
       ${badge ? html`<span class="badge" style="position:absolute;top:-3px;right:-3px">${badge > 99 ? '99+' : badge}</span>` : null}
     </button>`;

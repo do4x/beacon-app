@@ -270,20 +270,10 @@
 
   const patchPerson = (id, patch) => B.setState((s) => ({ ops: { ...s.ops, people: s.ops.people.map((p) => (p.id === id ? { ...p, ...patch } : p)) } }));
 
-  // B.actions.report files at the reporter's GPS. For a named place ("la Food Corner") I stand there for the moment
-  // of filing and stay out of the dispatcher's pool (I am not really there), then step back. See sharedRequests.
-  // While that lasts, `filing` keeps my real status for this screen's glow, so it does not flash grey.
-  let filing = null;
+  // A report "la Food Corner" is filed at that place (B.actions.report's `at`), not where I stand.
+  const filing = null; // kept for the glow logic below: filing no longer moves me
   function fileReport(args, place) {
-    const me = B.sel.me(B.getState());
-    if (!place || !me?.last_gps) return A.report(args);
-    const real = { last_gps: me.last_gps, status: me.status, available: me.available };
-    filing = { id: me.id, status: me.status };
-    patchPerson(me.id, { last_gps: { ...me.last_gps, x: place.x, y: place.y }, ...(me.status === 'liber' ? { status: 'pauza', available: false } : {}) });
-    return A.report(args).finally(() => {
-      filing = null;
-      patchPerson(me.id, real);
-    });
+    return A.report(place ? { ...args, at: { x: place.x, y: place.y } } : args);
   }
 
   // An answer that waits for an action: returned at once with a pending receipt, patched in place when it settles.
@@ -1147,6 +1137,13 @@
     </form>`;
   }
 
+  // The app's buzz(): a tap when I ask, a double pulse when an action went through, a tick for a new conversation.
+  // Where the browser cannot vibrate (iOS Safari, desktop) nothing happens.
+  const BUZZ = { tap: 10, success: [14, 50, 14], select: 6 };
+  const buzz = (kind) => {
+    try { navigator.vibrate?.(BUZZ[kind] ?? 10); } catch (e) { /* not allowed in this frame */ }
+  };
+
   // The same state glow as the Sarcină tab.
   const glowOf = (x) => {
     const me = B.sel.me(x);
@@ -1162,6 +1159,7 @@
     const input = useRef(null);
     const stick = useRef(true);
     const shown = useRef('');
+    const cheer = useRef(false); // I asked here: buzz once the action in the answer has gone through
     const [boxH, setBoxH] = useState(56);
 
     // Room for the composer, whatever its height.
@@ -1191,6 +1189,15 @@
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: first || reduce ? 'auto' : 'smooth' }));
     }, [sig, s.visible, boxH]);
+    // A report settles a moment after its answer: wait for the receipt to stop spinning.
+    useEffect(() => {
+      if (!turns.length) cheer.current = false;
+      if (!cheer.current || s.busy || last?.role !== 'assistant') return;
+      const acts = last.actions || [];
+      if (acts.some((a) => a.pending)) return;
+      cheer.current = false;
+      if (acts.some((a) => a.ok)) buzz('success');
+    }, [sig]);
     const onScroll = (e) => {
       const el = e.currentTarget;
       stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
@@ -1198,11 +1205,15 @@
 
     const ask = (q, e) => {
       if (B.getState().assistant?.busy) return; // one question at a time, as in the app
+      buzz('tap');
+      cheer.current = true;
       stick.current = true;
       A.ask(q);
       if (e && e.detail === 0) input.current?.focus(); // keyboard users keep typing; a tap does not pop the keyboard
     };
     const reset = () => {
+      buzz('select');
+      cheer.current = false;
       shown.current = '';
       stick.current = true;
       A.resetAssistant();
