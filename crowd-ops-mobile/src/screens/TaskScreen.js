@@ -8,18 +8,17 @@ import ProfileSheet from '../components/ProfileSheet';
 import ReportSheet from '../components/ReportSheet';
 import { STATUS, STEPS, deptMeta, firstName, taskMeta } from '../labels';
 import { useSession } from '../session';
-import { EASE_OUT, F, RADIUS, TYPE, useStyles, useTheme } from '../theme';
-import { Avatar, Badge, Button, Icon, Notice, Press, StatusShade, T, Tag, buzz } from '../ui';
+import { BEACON_HEADER, EASE_OUT, F, RADIUS, raisedCard, useStyles, useTheme } from '../theme';
+import { Avatar, Badge, Button, Icon, Notice, Press, T, Tag, buzz } from '../ui';
+import ScreenHeader from '../ui/ScreenHeader';
 import Slide from '../ui/Slide';
 import { TAB_BAR_HEIGHT } from '../ui/TabBar';
 
-const PINK = '#FFA0D1';
 const easeOut = Easing.bezier(...EASE_OUT);
 
 // The first tab: what I should be doing right now. One task, one next step, one button.
 export default function TaskScreen() {
   const styles = useStyles(makeStyles);
-  const { C } = useTheme();
   const insets = useSafeAreaInsets();
   const s = useSession();
   const [profile, setProfile] = useState(false);
@@ -33,13 +32,12 @@ export default function TaskScreen() {
   }, [sent]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={styles.screen}>
+      <ScreenHeader title="Sarcină" action={<ProfileAction onPress={() => setProfile(true)} />} />
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 10) + 28, paddingHorizontal: 16 }}
+        contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, 10) + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <Header onProfile={() => setProfile(true)} />
-
         {s.online === false && <Notice tone="critical" icon="server" text={`Nu ajung la server (${apiUrl()}). Reîncerc automat.`} style={{ marginBottom: 12 }} />}
         {!!sent && (
           <Animated.View entering={FadeInDown.duration(220)}>
@@ -66,37 +64,22 @@ export default function TaskScreen() {
           </Animated.View>
         )}
       </ScrollView>
-      <StatusShade />
       <ProfileSheet visible={profile} onClose={() => setProfile(false)} />
       <ReportSheet visible={reporting} onClose={() => setReporting(false)} onSent={setSent} />
     </View>
   );
 }
 
-// Wordmark on the left; on the right one control, me: availability and avatar, which opens the profile.
-function Header({ onProfile }) {
+function ProfileAction({ onPress }) {
   const styles = useStyles(makeStyles);
-  const { C } = useTheme();
   const { me } = useSession();
-  const st = STATUS[me?.status] ?? STATUS.offline;
+  const status = STATUS[me?.status] ?? STATUS.offline;
   return (
-    <View style={styles.header}>
-      <View style={styles.wordmark} accessibilityRole="header" accessibilityLabel="NIBIRU Staff">
-        <T v="display" style={{ fontSize: 22, lineHeight: 24, letterSpacing: -0.4 }}>
-          Nibiru
-        </T>
-        <T v="eyebrow" color={C.accent}>
-          Staff
-        </T>
-      </View>
-      <Press onPress={onProfile} style={styles.me} accessibilityRole="button" accessibilityLabel={`Profil: ${me?.name ?? ''}, ${st.label}`}>
-        <View style={[styles.statusDot, { backgroundColor: st.dot }]} />
-        <T v="label" color={C.text2}>
-          {me ? st.label : '…'}
-        </T>
-        <Avatar name={me?.name ?? '?'} color={deptMeta(me?.department).color} size={32} />
-      </Press>
-    </View>
+    <Press onPress={onPress} style={styles.me} accessibilityRole="button" accessibilityLabel={me ? `Profil: ${me.name}, ${status.label}` : 'Profil'}>
+      <View style={[styles.statusDot, { backgroundColor: status.dot }]} />
+      <T v="label" color={BEACON_HEADER.text} numberOfLines={1}>{me ? status.label : 'Profil'}</T>
+      <Avatar name={me?.name ?? '?'} color={deptMeta(me?.department).color} size={32} />
+    </Press>
   );
 }
 
@@ -140,17 +123,17 @@ function TaskHero() {
         <Tag label={meta.label} tone="sky" solid icon={meta.icon} />
         {coordinator && <Tag label="Supervizezi" tone="accent" solid />}
         <View style={{ flex: 1 }} />
-        <T v="caption" color="rgba(255,255,255,0.62)">
+        <T v="caption" color={C.text3}>
           {clockTime(task.created_at)} · acum {ago(task.created_at)}
         </T>
       </View>
 
       <View accessibilityRole="header">
-        <T v="display" color={PINK} style={styles.heroLine} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <T v="display" style={styles.heroLine}>
           {task.zone_name}
         </T>
       </View>
-      <T v="body" color="rgba(255,255,255,0.86)" style={{ marginTop: 8 }}>
+      <T v="body" color={C.text2} style={styles.heroDescription}>
         {task.description}
       </T>
 
@@ -162,18 +145,18 @@ function TaskHero() {
 
       {!coordinator && <Steps step={step} />}
 
-      <View style={{ marginTop: 18 }}>
+      <View style={styles.heroActions}>
         {coordinator ? (
           <View style={{ gap: 10 }}>
-            <Button title="Chatul incidentului" icon="chat" onPress={() => goToChannel(task.channel_id)} />
-            <Slide onDark label="Închide incidentul" busyLabel="Se închide…" onConfirm={() => resolve(task)} />
+            <Button title="Chatul incidentului" icon="chat" variant="soft" onPress={() => goToChannel(task.channel_id)} />
+            <Slide label="Închide incidentul" busyLabel="Se închide…" onConfirm={() => resolve(task)} />
           </View>
         ) : step === 0 ? (
           <Button title="Pornesc spre loc" icon="walk" onPress={next} loading={busy} />
         ) : step === 1 ? (
           <Button title="Am ajuns" icon="pin" onPress={next} loading={busy} />
         ) : (
-          <Slide onDark label="Rezolvat" busyLabel="Se trimite…" onConfirm={() => resolve(task)} />
+          <Slide label="Rezolvat" busyLabel="Se trimite…" onConfirm={() => resolve(task)} />
         )}
       </View>
     </View>
@@ -182,12 +165,13 @@ function TaskHero() {
 
 function Metric({ value, label }) {
   const styles = useStyles(makeStyles);
+  const { C } = useTheme();
   return (
     <View style={styles.metric}>
-      <T v="metric" color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit>
+      <T v="metric" color={C.skyText} style={styles.metricValue}>
         {value}
       </T>
-      <T v="eyebrow" color="rgba(255,255,255,0.55)">
+      <T v="caption" color={C.text2}>
         {label}
       </T>
     </View>
@@ -197,11 +181,12 @@ function Metric({ value, label }) {
 // Asignat → Pe drum → Am ajuns → Rezolvat. The bar grows on a transform (scaleX) from the left edge.
 function Steps({ step }) {
   const styles = useStyles(makeStyles);
+  const { C } = useTheme();
   const progress = useSharedValue(step / (STEPS.length - 1));
   useEffect(() => {
-    progress.value = withTiming(step / (STEPS.length - 1), { duration: 420, easing: easeOut });
+    progress.set(withTiming(step / (STEPS.length - 1), { duration: 220, easing: easeOut }));
   }, [step, progress]);
-  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
+  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
   return (
     <View style={styles.steps} accessibilityLabel={`Pasul ${step + 1} din ${STEPS.length}: ${STEPS[step].label}`}>
       <View style={styles.rail}>
@@ -211,7 +196,7 @@ function Steps({ step }) {
         {STEPS.map((st, i) => (
           <View key={st.key} style={[styles.stepItem, i === 0 && { alignItems: 'flex-start' }, i === STEPS.length - 1 && { alignItems: 'flex-end' }]}>
             <View style={[styles.stepDot, i <= step && styles.stepDotOn, i === step && styles.stepDotNow]} />
-            <T v="caption" color={i <= step ? '#FFFFFF' : 'rgba(255,255,255,0.5)'} style={i === step && { fontFamily: F.bodySemi }}>
+            <T v="caption" color={i === step ? C.accent : C.text3} style={i === step && { fontFamily: F.bodySemi }}>
               {st.label}
             </T>
           </View>
@@ -230,13 +215,13 @@ function OtherTasks() {
       <T v="eyebrow" color={C.text3} style={styles.sectionTitle}>
         Alte sarcini ({myTasks.length - 1})
       </T>
-      <View style={styles.group}>
+      <View style={styles.shortcuts}>
         {myTasks
           .filter((t) => t.id !== task.id)
-          .map((t, i) => {
+          .map((t) => {
             const meta = taskMeta(t.type);
             return (
-              <Row key={t.id} first={i === 0} icon={meta.icon} tone={t.priority === 'urgent' ? 'critical' : undefined} title={`${meta.label} · ${t.zone_name}`} sub={t.description} onPress={() => setFocusId(t.id)} />
+              <Row key={t.id} icon={meta.icon} tone={t.priority === 'urgent' ? 'critical' : undefined} title={`${meta.label} · ${t.zone_name}`} sub={t.description} onPress={() => setFocusId(t.id)} />
             );
           })}
       </View>
@@ -260,8 +245,8 @@ function TaskLinks({ onReport }) {
     }
   };
   return (
-    <View style={[styles.group, { marginTop: 16 }]}>
-      <Row first icon="map" title="Traseul pe hartă" sub={task.x != null ? 'Ruta pe jos până la incident' : 'Fără locație exactă'} onPress={() => setTab('map')} />
+    <View style={[styles.shortcuts, { marginTop: 16 }]}>
+      <Row icon="map" title="Traseul pe hartă" sub={task.x != null ? 'Ruta pe jos până la incident' : 'Fără locație exactă'} onPress={() => setTab('map')} />
       {!!task.channel_id && myRole !== 'coordinator' && <Row icon="chat" title="Chatul incidentului" sub={chat?.last_message ? lastLine(chat.last_message, people) : 'Echipa și coordonatorul'} badge={chat?.unread} onPress={() => goToChannel(task.channel_id)} />}
       {!!coord && <Row icon="person" title={`Scrie-i lui ${firstName(coord.name)}`} sub="Coordonatorul tău pe acest incident" busy={opening} onPress={dmCoordinator} />}
       <Row icon="megaphone" title="Raportează altceva" sub="Devine sarcină pentru cel mai apropiat coleg" onPress={onReport} />
@@ -365,6 +350,7 @@ function History() {
 
 function IdleHero() {
   const styles = useStyles(makeStyles);
+  const { C } = useTheme();
   const { me, ops, setStatus } = useSession();
   const [busy, setBusy] = useState(false);
   const paused = me.status === 'pauza';
@@ -382,28 +368,22 @@ function IdleHero() {
   };
 
   const coordinator = me.role === 'coordinator';
-  const zones = me.coordinator_level === 'head' ? 'tot festivalul' : `${me.coordinator_zone_ids?.length ?? 0} zone`;
+  const zones = me.coordinator_zone_ids?.length ?? 0;
   const [line1, line2] = off
-    ? ['În afara', 'turei']
+    ? ['În afara turei', null]
     : paused
-      ? ['Pauză', 'nu primești sarcini']
+      ? ['Pauză', 'Nu primești sarcini']
       : coordinator
-        ? ['Liniște', `pe ${zones}`]
-        : ['Liber', 'aștepți o sarcină'];
+        ? ['Niciun incident activ', me.coordinator_level === 'head' ? 'Supervizezi tot festivalul' : `Supervizezi ${zones} ${zones === 1 ? 'zonă' : 'zone'}`]
+        : ['Liber', 'Aștepți o sarcină'];
   return (
     <View style={styles.hero}>
-      <T v="eyebrow" color="rgba(255,255,255,0.6)">
+      <T v="caption" color={C.text3} style={styles.shiftInfo}>
         {me.zone_name} · tura {clockTime(me.shift.start)}–{clockTime(me.shift.end)}
       </T>
-      <View style={{ marginTop: 10 }} accessible accessibilityRole="header" accessibilityLabel={`${line1}, ${line2}`}>
-        <T v="display" color={PINK} style={styles.heroLine}>
-          {line1}
-        </T>
-        <T v="display" color="#FFFFFF" style={styles.heroLine}>
-          {line2}
-        </T>
-      </View>
-      <T v="body" color="rgba(255,255,255,0.78)" style={{ marginTop: 10 }}>
+      <T v="display" style={styles.heroLine} accessibilityRole="header">{line1}</T>
+      {!!line2 && <T v="heading" color={C.text2} style={styles.idleSubtitle}>{line2}</T>}
+      <T v="body" color={C.text2} style={styles.heroDescription}>
         {off
           ? 'Revii în tură din profil, când începi.'
           : paused
@@ -421,7 +401,7 @@ function IdleHero() {
         <Button
           title={paused || me.status === 'offline' ? 'Revin la lucru' : 'Iau o pauză'}
           icon={paused || me.status === 'offline' ? 'check' : 'coffee'}
-          variant={paused || me.status === 'offline' ? 'accent' : 'glass'}
+          variant={paused || me.status === 'offline' ? 'accent' : 'soft'}
           onPress={toggle}
           loading={busy}
           style={{ marginTop: 18 }}
@@ -455,13 +435,13 @@ function IdleLinks({ onReport }) {
           <Icon name="right" size={18} color={C.text3} />
         </Press>
       )}
-      <View style={[styles.group, { marginTop: 16 }]}>
-        <Row first icon="megaphone" title="Raportează un incident" sub="Devine sarcină pentru cel mai apropiat coleg" onPress={onReport} />
+      <View style={[styles.shortcuts, { marginTop: 16 }]}>
+        <Row icon="megaphone" title="Raportează un incident" sub="Devine sarcină pentru cel mai apropiat coleg" onPress={onReport} />
         <Row icon="map" title="Harta festivalului" sub="Aglomerație și echipa în timp real" onPress={() => setTab('map')} />
         <Row icon="spark" title="Întreabă asistentul" sub="Sarcini, colegi, mesaje necitite" onPress={() => setTab('assistant')} />
       </View>
       <T v="caption" color={C.text3} style={{ marginTop: 14, textAlign: 'center' }}>
-        Date simulate pentru demo · {onShift} oameni în tură
+        {onShift} oameni în tură
       </T>
     </>
   );
@@ -469,20 +449,20 @@ function IdleLinks({ onReport }) {
 
 // ------------------------------------------------------------------ shared rows
 
-function Row({ icon, title, sub, onPress, badge, first, tone, busy }) {
+function Row({ icon, title, sub, onPress, badge, tone, busy }) {
   const styles = useStyles(makeStyles);
   const { C } = useTheme();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !first && styles.line, pressed && { backgroundColor: C.surfaceSunk }]} accessibilityRole="button" accessibilityLabel={title}>
-      <View style={[styles.rowIcon, tone === 'critical' && { backgroundColor: C.criticalSoft }]}>
-        <Icon name={icon} size={18} color={tone === 'critical' ? C.criticalText : C.text} />
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} accessibilityRole="button" accessibilityLabel={title}>
+      <View style={[styles.rowIcon, tone === 'critical' && styles.rowIconUrgent]}>
+        <Icon name={icon} size={18} color={tone === 'critical' ? C.criticalText : C.skyText} />
       </View>
-      <View style={{ flex: 1 }}>
-        <T v="bodyStrong" numberOfLines={1}>
+      <View style={styles.rowCopy}>
+        <T v="heading">
           {title}
         </T>
         {!!sub && (
-          <T v="caption" color={C.text3} numberOfLines={1}>
+          <T v="caption" color={C.text3} numberOfLines={2}>
             {sub}
           </T>
         )}
@@ -502,61 +482,61 @@ const lastLine = (m, people) => {
   return `${who ? firstName(who) : m.author_id}: ${m.text}`;
 };
 
-const makeStyles = (C) =>
-  StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, minHeight: 48 },
-    wordmark: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-    me: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingLeft: 12,
-      paddingRight: 4,
-      height: 44,
-      borderRadius: RADIUS.pill,
-      backgroundColor: C.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: C.border,
-    },
-    statusDot: { width: 8, height: 8, borderRadius: 4 },
+const makeStyles = (C) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: C.scheme === 'dark' ? '#101016' : C.bg },
+  content: { paddingTop: 16, paddingHorizontal: 18 },
+  me: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingLeft: 10,
+    paddingRight: 5,
+    minHeight: 44,
+    borderRadius: RADIUS.pill,
+    backgroundColor: BEACON_HEADER.control,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
 
-    // The hero is nibiru.net's poster: black, a pink first line, white below. It stays dark at day too.
-    hero: {
-      backgroundColor: C.scheme === 'dark' ? C.surface : '#0B0B12',
-      borderRadius: RADIUS.card + 6,
-      borderCurve: 'continuous',
-      padding: 20,
-      borderWidth: C.scheme === 'dark' ? StyleSheet.hairlineWidth : 0,
-      borderColor: C.border,
-    },
-    heroUrgent: { borderWidth: 2, borderColor: C.critical },
-    heroLine: { ...TYPE.display, maxScale: undefined, fontSize: 38, lineHeight: 44 }, // room for Ș and Ț commas under a line
-    tags: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 14 },
-    metrics: { flexDirection: 'row', marginTop: 18, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.14)', gap: 12 },
-    metric: { flex: 1, gap: 2 },
+  hero: { ...raisedCard(C), borderRadius: 24, padding: 18 },
+  heroUrgent: { borderWidth: 1, borderColor: C.critical },
+  heroLine: { textTransform: 'none', fontSize: 33, lineHeight: 39, letterSpacing: -0.75 },
+  heroDescription: { marginTop: 8 },
+  shiftInfo: { marginBottom: 8 },
+  idleSubtitle: { marginTop: 2 },
+  heroActions: { marginTop: 18 },
+  tags: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  metrics: { flexDirection: 'row', marginTop: 16, gap: 8 },
+  metric: { flex: 1, minWidth: 0, gap: 2, paddingHorizontal: 9, paddingVertical: 8, borderRadius: RADIUS.md, backgroundColor: C.skySoft },
+  metricValue: { fontSize: 22, lineHeight: 26 },
 
-    steps: { marginTop: 18 },
-    rail: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden', marginHorizontal: 5 },
-    railOn: { height: 4, width: '100%', backgroundColor: PINK, transformOrigin: 'left' },
-    stepLabels: { flexDirection: 'row', marginTop: -7 },
-    stepItem: { flex: 1, alignItems: 'center', gap: 6 },
-    stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#3A3A48', borderWidth: 2, borderColor: C.scheme === 'dark' ? C.surface : '#0B0B12' },
-    stepDotOn: { backgroundColor: PINK },
-    stepDotNow: { width: 12, height: 12, borderRadius: 6, marginTop: -1, backgroundColor: '#FFFFFF' },
+  steps: { marginTop: 18 },
+  rail: { height: 4, borderRadius: 2, backgroundColor: C.surfaceSunk, overflow: 'hidden', marginHorizontal: 5 },
+  railOn: { height: 4, width: '100%', backgroundColor: C.accentFill, transformOrigin: 'left' },
+  stepLabels: { flexDirection: 'row', marginTop: -7 },
+  stepItem: { flex: 1, alignItems: 'center', gap: 6 },
+  stepDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.borderStrong, borderWidth: 2, borderColor: C.surface },
+  stepDotOn: { backgroundColor: C.accentFill },
+  stepDotNow: { width: 12, height: 12, borderRadius: 6, marginTop: -1, backgroundColor: C.accent },
 
-    sectionTitle: { marginBottom: 10, marginLeft: 4 },
-    group: { backgroundColor: C.surface, borderRadius: RADIUS.card, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60 },
-    line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-    rowIcon: { width: 36, height: 36, borderRadius: 12, borderCurve: 'continuous', backgroundColor: C.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
-    person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  sectionTitle: { marginBottom: 10, marginLeft: 4 },
+  shortcuts: { gap: 9 },
+  group: { ...raisedCard(C) },
+  row: { ...raisedCard(C), flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 65, paddingHorizontal: 12, paddingVertical: 10 },
+  rowPressed: { backgroundColor: C.surfaceSunk },
+  line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  rowIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.skySoft, alignItems: 'center', justifyContent: 'center' },
+  rowIconUrgent: { backgroundColor: C.criticalSoft },
+  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
 
-    event: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 6 },
-    eventTime: { width: 40, fontVariant: ['tabular-nums'] },
-    eventRail: { width: 10, alignItems: 'center', paddingTop: 4 },
-    eventDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.borderStrong },
-    eventLine: { flex: 1, width: 1.5, marginTop: 3, backgroundColor: C.border },
+  event: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 6 },
+  eventTime: { minWidth: 40, fontVariant: ['tabular-nums'] },
+  eventRail: { width: 10, alignItems: 'center', paddingTop: 4 },
+  eventDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.borderStrong },
+  eventLine: { flex: 1, width: 1.5, marginTop: 3, backgroundColor: C.border },
 
-    announce: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: RADIUS.card, borderCurve: 'continuous', backgroundColor: C.skySoft, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-    announceIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.sky, alignItems: 'center', justifyContent: 'center' },
-  });
+  announce: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderCurve: 'continuous', backgroundColor: C.skySoft, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  announceIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.sky, alignItems: 'center', justifyContent: 'center' },
+});

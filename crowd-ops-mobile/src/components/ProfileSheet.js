@@ -3,8 +3,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { apiUrl } from '../api/client';
 import { DEPT, STATUS, deptMeta } from '../labels';
 import { useSession } from '../session';
-import { RADIUS, useStyles, useTheme } from '../theme';
-import { Avatar, Icon, Segmented, T, Tag, buzz } from '../ui';
+import { RADIUS, raisedCard, useStyles, useTheme } from '../theme';
+import { Avatar, Icon, Notice, Segmented, T, Tag, buzz } from '../ui';
 import Sheet from '../ui/Sheet';
 
 // Me: availability, theme, which (mock) staff member this phone is, and the server it talks to.
@@ -26,7 +26,7 @@ export default function ProfileSheet({ visible, onClose }) {
   }, [ops?.people]);
 
   const pick = async (status) => {
-    if (status === me?.status) return;
+    if (saving || status === me?.status) return;
     setSaving(status);
     setError(null);
     try {
@@ -43,25 +43,26 @@ export default function ProfileSheet({ visible, onClose }) {
   const role = me?.role === 'coordinator' ? (me.coordinator_level === 'head' ? 'Coordonator șef' : 'Coordonator de zonă') : 'Angajat';
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
-      <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
+    <Sheet visible={visible} onClose={onClose} title="Profil">
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.who}>
-          <Avatar name={me?.name ?? '?'} color={dept.color} size={56} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <T v="title">{me?.name ?? meId}</T>
-            <T v="caption" color={C.text3}>
+          <Avatar name={me?.name ?? '?'} color={dept.color} size={58} />
+          <View style={styles.identity}>
+            <T v="title" accessibilityRole="header">{me?.name ?? meId}</T>
+            <T v="label" color={C.skyText}>
               {dept.name} · {role}
             </T>
-            <T v="caption" color={C.text3}>
-              {me?.zone_name ?? '–'}
-            </T>
+            <View style={styles.location}>
+              <Icon name="pin" size={14} color={C.skyText} />
+              <T v="caption" color={C.text2} style={styles.flex}>{me?.zone_name ?? '–'}</T>
+            </View>
           </View>
         </View>
 
         <T v="eyebrow" color={C.text3} style={styles.section}>
           Disponibilitate
         </T>
-        <View style={styles.group}>
+        <View style={styles.group} accessibilityRole="radiogroup">
           {['liber', 'pauza', 'offline'].map((k, i) => {
             const st = STATUS[k];
             const on = me?.status === k;
@@ -69,14 +70,18 @@ export default function ProfileSheet({ visible, onClose }) {
               <Pressable
                 key={k}
                 onPress={() => pick(k)}
-                style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && { backgroundColor: C.surfaceSunk }]}
+                disabled={saving !== null}
+                style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, on && styles.selectedRow, pressed && styles.rowPressed]}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
+                aria-checked={on}
+                aria-busy={saving === k}
                 accessibilityLabel={`${k === 'offline' ? 'Închei tura' : st.label}. ${st.hint}`}
               >
-                <View style={[styles.dot, { backgroundColor: st.dot }]} />
-                <View style={{ flex: 1 }}>
-                  <T v="bodyStrong">{k === 'offline' ? 'Închei tura' : st.label}</T>
+                <View style={styles.statusIcon}>
+                  <View style={[styles.dot, { backgroundColor: st.dot }]} />
+                </View>
+                <View style={styles.flex}>
+                  <T v="heading">{k === 'offline' ? 'Închei tura' : st.label}</T>
                   <T v="caption" color={C.text3}>
                     {st.hint}
                   </T>
@@ -92,9 +97,7 @@ export default function ProfileSheet({ visible, onClose }) {
           </T>
         )}
         {!!error && (
-          <T v="caption" color={C.criticalText} style={{ marginTop: 8 }}>
-            {error}
-          </T>
+          <Notice tone="critical" text={error} style={styles.feedback} />
         )}
 
         <T v="eyebrow" color={C.text3} style={styles.section}>
@@ -114,13 +117,13 @@ export default function ProfileSheet({ visible, onClose }) {
           <T v="eyebrow" color={C.text3}>
             Cont de test
           </T>
-          <Tag label="Date simulate" tone="warn" />
+          <Tag label="Date simulate" tone="sky" />
         </View>
         <View style={styles.group}>
           {(showAll ? byDept : byDept.map(([d, people]) => [d, people.filter((p) => DEMO.includes(p.id))]).filter(([, p]) => p.length)).map(([d, people]) => (
             <View key={d}>
               {showAll && (
-                <T v="eyebrow" color={deptMeta(d).color} style={styles.groupHead}>
+                <T v="eyebrow" color={C.text3} style={styles.groupHead}>
                   {deptMeta(d).name}
                 </T>
               )}
@@ -134,14 +137,14 @@ export default function ProfileSheet({ visible, onClose }) {
                       switchMe(p.id);
                       onClose();
                     }}
-                    style={({ pressed }) => [styles.person, pressed && { backgroundColor: C.surfaceSunk }]}
+                    style={({ pressed }) => [styles.person, on && styles.selectedRow, pressed && styles.rowPressed]}
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
+                    aria-checked={on}
                     accessibilityLabel={`${p.name}, ${p.role === 'coordinator' ? 'coordonator' : deptMeta(p.department).name}`}
                   >
-                    <Avatar name={p.name} color={deptMeta(p.department).color} size={32} />
-                    <View style={{ flex: 1 }}>
-                      <T v="label">{p.name}</T>
+                    <Avatar name={p.name} color={deptMeta(p.department).color} size={38} />
+                    <View style={styles.flex}>
+                      <T v="bodyStrong">{p.name}</T>
                       <T v="caption" color={C.text3} numberOfLines={1}>
                         {p.role === 'coordinator' ? 'Coordonator' : deptMeta(p.department).name} · {p.zone_name}
                         {p.on_shift ? '' : ' · în afara turei'}
@@ -153,7 +156,7 @@ export default function ProfileSheet({ visible, onClose }) {
               })}
             </View>
           ))}
-          <Pressable onPress={() => setShowAll((v) => !v)} style={({ pressed }) => [styles.more, pressed && { backgroundColor: C.surfaceSunk }]} accessibilityRole="button">
+          <Pressable onPress={() => setShowAll((v) => !v)} style={({ pressed }) => [styles.more, pressed && styles.rowPressed]} accessibilityRole="button">
             <T v="label" color={C.accent}>
               {showAll ? 'Doar conturile demo' : `Toată echipa (${ops?.people?.length ?? 0})`}
             </T>
@@ -165,7 +168,7 @@ export default function ProfileSheet({ visible, onClose }) {
         </T>
         <View style={[styles.group, styles.server]}>
           <View style={[styles.dot, { backgroundColor: online === false ? C.critical : online ? C.ok : C.idle }]} />
-          <T v="caption" color={C.text2} style={{ flex: 1 }} selectable>
+          <T v="caption" color={C.text2} style={styles.flex} selectable>
             {apiUrl()}
           </T>
           <T v="caption" color={C.text3}>
@@ -180,18 +183,25 @@ export default function ProfileSheet({ visible, onClose }) {
 // The identities the demo script uses (see README): a medic, a guard, a zone coordinator, the head coordinator.
 const DEMO = ['stf-021', 'stf-008', 'stf-003', 'stf-001'];
 
-const makeStyles = (C) =>
-  StyleSheet.create({
-    scroll: { flexGrow: 0, flexShrink: 1 },
-    who: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 4 },
-    section: { marginTop: 24, marginBottom: 10 },
-    sectionRow: { marginTop: 24, marginBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    group: { backgroundColor: C.surfaceSoft, borderRadius: RADIUS.card, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-    groupHead: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13, minHeight: 56 },
-    rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-    dot: { width: 10, height: 10, borderRadius: 5 },
-    person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 52 },
-    more: { paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
-    server: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
-  });
+const makeStyles = (C) => StyleSheet.create({
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingBottom: 8 },
+  flex: { flex: 1, minWidth: 0 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: RADIUS.card, borderCurve: 'continuous', backgroundColor: C.skySoft },
+  identity: { flex: 1, minWidth: 0, gap: 3 },
+  location: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  section: { marginTop: 22, marginBottom: 9, marginLeft: 2 },
+  sectionRow: { marginTop: 22, marginBottom: 9, marginLeft: 2, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 7 },
+  group: { ...raisedCard(C), overflow: 'hidden' },
+  groupHead: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 13, paddingVertical: 9, minHeight: 61 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  selectedRow: { backgroundColor: C.accentSoft },
+  rowPressed: { backgroundColor: C.surfaceSunk },
+  statusIcon: { width: 35, height: 35, borderRadius: 18, backgroundColor: C.surfaceSunk, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 13, paddingVertical: 9, minHeight: 56 },
+  more: { paddingHorizontal: 14, paddingVertical: 14, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  server: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13 },
+  feedback: { marginTop: 8 },
+});

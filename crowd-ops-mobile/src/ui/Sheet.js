@@ -4,7 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EASE_DRAWER, EASE_OUT, RADIUS, useStyles } from '../theme';
+import { BEACON_HEADER, EASE_DRAWER, EASE_OUT, RADIUS, useStyles } from '../theme';
 import { T } from './index';
 
 const drawer = Easing.bezier(...EASE_DRAWER);
@@ -22,6 +22,7 @@ export default function Sheet({ visible, onClose, title, children, footer }) {
   const entered = useRef(false);
   const y = useSharedValue(800);
   const fade = useSharedValue(0);
+  if (visible && !mounted) setMounted(true);
 
   // A Modal does not move for the keyboard on its own: lift the panel by the keyboard's height.
   useEffect(() => {
@@ -36,12 +37,11 @@ export default function Sheet({ visible, onClose, title, children, footer }) {
   }, [mounted]);
 
   useEffect(() => {
-    if (visible) setMounted(true);
-    else if (mounted) {
+    if (!visible && mounted) {
       entered.current = false;
       Keyboard.dismiss();
-      fade.value = withTiming(0, { duration: 200, easing: easeOut });
-      y.value = withTiming(reduce ? 0 : h || 800, { duration: 220, easing: easeOut }, (done) => done && scheduleOnRN(setMounted, false));
+      fade.set(withTiming(0, { duration: 200, easing: easeOut }));
+      y.set(withTiming(reduce ? 0 : h || 800, { duration: 220, easing: easeOut }, (done) => done && scheduleOnRN(setMounted, false)));
     }
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -50,25 +50,25 @@ export default function Sheet({ visible, onClose, title, children, footer }) {
   useEffect(() => {
     if (!visible || !h || entered.current) return;
     entered.current = true;
-    y.value = reduce ? 0 : h;
-    y.value = withTiming(0, { duration: reduce ? 0 : 420, easing: drawer });
-    fade.value = withTiming(1, { duration: 260, easing: easeOut });
+    y.set(reduce ? 0 : h);
+    y.set(withTiming(0, { duration: reduce ? 0 : 420, easing: drawer }));
+    fade.set(withTiming(1, { duration: 260, easing: easeOut }));
   }, [visible, h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pan = usePanGesture({
     activeOffsetY: [-6, 6],
     onUpdate: (e) => {
       // friction above the resting point instead of a hard stop
-      y.value = e.translationY < 0 ? e.translationY * 0.18 : e.translationY;
+      y.set(e.translationY < 0 ? e.translationY * 0.18 : e.translationY);
     },
     onDeactivate: (e) => {
       if (e.translationY > h * 0.3 || e.velocityY > 650) scheduleOnRN(onClose);
-      else y.value = withTiming(0, { duration: 260, easing: drawer });
+      else y.set(withTiming(0, { duration: 260, easing: drawer }));
     },
   });
 
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  const scrim = useAnimatedStyle(() => ({ opacity: fade.value }));
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  const scrim = useAnimatedStyle(() => ({ opacity: fade.get() }));
 
   if (!mounted) return null;
   return (
@@ -81,7 +81,7 @@ export default function Sheet({ visible, onClose, title, children, footer }) {
           <GestureDetector gesture={pan}>
             <View style={styles.head} accessibilityRole="header">
               <View style={styles.grip} />
-              {!!title && <T v="title">{title}</T>}
+              {!!title && <T v="title" color={BEACON_HEADER.text}>{title}</T>}
             </View>
           </GestureDetector>
           {children}
@@ -107,6 +107,6 @@ const makeStyles = (C) =>
       borderCurve: 'continuous',
       paddingHorizontal: 20,
     },
-    head: { paddingTop: 10, paddingBottom: 12, gap: 12 },
-    grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.borderStrong },
+    head: { marginHorizontal: -20, marginBottom: 14, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14, gap: 11, backgroundColor: BEACON_HEADER.background, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, borderCurve: 'continuous' },
+    grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: BEACON_HEADER.muted, opacity: 0.55 },
   });

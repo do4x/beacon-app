@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme } from 'react-native';
 
-// Design tokens for Nibiru Staff.
+// Design tokens for Beacon.
 //
 // Brand: nibiru.net is black with a pastel pink (#FFA0D1) and a pastel sky (#ADE2FF), headlines in bold
 // uppercase grotesk. The NIBIRU magenta (#EC1C8C) is the strong accent where pastel pink would be too light.
@@ -11,6 +11,14 @@ const BRAND = {
   pink: '#FFA0D1', // nibiru.net buttons and highlights
   magenta: '#EC1C8C', // NIBIRU coordination colour on the web dashboard
   sky: '#ADE2FF',
+};
+
+export const BEACON_HEADER = {
+  background: '#25192C',
+  accent: BRAND.pink,
+  text: '#FFF8FC',
+  muted: '#DCCDE2',
+  control: '#403049',
 };
 
 const LIGHT = {
@@ -28,7 +36,7 @@ const LIGHT = {
   ink: '#0B0B12', // dark buttons
   onInk: '#FFFFFF',
   accent: '#C0127A', // magenta, darkened to read as text on white
-  accentFill: BRAND.pink, // pink pills and own chat bubbles; dark text on top
+  accentFill: BRAND.pink,
   onAccent: '#1F0613',
   accentSoft: '#FFE6F3',
   sky: BRAND.sky,
@@ -52,14 +60,17 @@ const LIGHT = {
   routeCasing: '#FFFFFF',
   me: '#1673D6',
   meRing: 'rgba(22, 115, 214, 0.22)',
+  conversation: '#F4F2F7',
+  messageIncoming: '#FFFFFF',
+  messageOutgoing: '#D9EEFC',
 };
 
-// Night: true black like nibiru.net (and kind to OLED screens on long shifts), surfaces lifted by a violet cast.
+// Night surfaces carry the same violet cast as the conversation list.
 const DARK = {
   scheme: 'dark',
-  bg: '#000000',
-  surface: '#111117',
-  surfaceSoft: '#18181F',
+  bg: '#101016',
+  surface: '#18181F',
+  surfaceSoft: '#1C1C26',
   surfaceSunk: '#1E1E27',
   border: '#272731',
   borderStrong: '#4A4A58',
@@ -94,6 +105,9 @@ const DARK = {
   routeCasing: '#0A0A12',
   me: '#5AB4FF',
   meRing: 'rgba(90, 180, 255, 0.25)',
+  conversation: '#13121B',
+  messageIncoming: '#232232',
+  messageOutgoing: '#223A51',
 };
 
 export const THEMES = { light: LIGHT, dark: DARK };
@@ -124,10 +138,25 @@ export const TYPE = {
   caption: { fontFamily: F.body, fontSize: 12.5, lineHeight: 17, maxScale: 1.8 },
   eyebrow: { fontFamily: F.bodyBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.9, textTransform: 'uppercase', maxScale: 1.5 },
   metric: { fontFamily: F.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.6, fontVariant: ['tabular-nums'], maxScale: 1.3 },
-  button: { fontFamily: F.title, fontSize: 16, lineHeight: 20, letterSpacing: 0.2, textTransform: 'uppercase', maxScale: 1.4 },
+  button: { fontFamily: F.title, fontSize: 16, lineHeight: 20, letterSpacing: 0.1, maxScale: 1.4 },
 };
 
 export const RADIUS = { sm: 10, md: 14, card: 20, sheet: 28, pill: 999 };
+
+export function raisedCard(C) {
+  return {
+    backgroundColor: C.surface,
+    borderRadius: RADIUS.card,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: C.border,
+    shadowColor: C.shadow,
+    shadowOpacity: C.scheme === 'dark' ? 0 : 0.055,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: C.scheme === 'dark' ? 0 : 1,
+  };
+}
 
 // Motion. Curves from the design-engineering guide; springs from Cleanly's tokens (duration + damping ratio).
 export const EASE_OUT = [0.23, 1, 0.32, 1];
