@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter",
 const interTight = Inter_Tight({ subsets: ["latin", "latin-ext"], variable: "--font-inter-tight", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "NIBIRU Live Copilot",
+  title: "Beacon",
   description: "Live ops dashboard for NIBIRU staff: crowd map, forecasts, alerts, tasks, chat.",
   icons: {
     icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffa0d1'/><circle cx='16' cy='16' r='6' fill='%230b0b12'/></svg>",

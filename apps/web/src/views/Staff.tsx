@@ -98,7 +98,7 @@ export function Staff() {
     <div className="flex h-full flex-col overflow-hidden text-sm">
       {/* Wordmark, KPIs, clock */}
       <header className="flex shrink-0 items-center gap-6 px-5 py-3">
-        <h1 className="flex items-baseline gap-1.5 font-display text-[26px] font-extrabold leading-none tracking-tight">NIBIRU <span className="t-eyebrow text-accent">Staff</span></h1>
+        <h1 className="flex items-baseline gap-1.5 font-display text-[26px] font-extrabold leading-none tracking-tight">Beacon <span className="t-eyebrow text-accent">Staff</span></h1>
         <dl className="hidden min-w-0 flex-1 items-center gap-7 pl-6 md:flex">
           <Kpi label="Incidente" value={String(openIncidents.length)} accent={openIncidents.some((i) => i.severity === 3) ? "text-critical-text" : undefined} />
           <Kpi label="Alerte" value={String(activeAlerts.length)} accent={activeAlerts.length ? "text-accent" : undefined} />

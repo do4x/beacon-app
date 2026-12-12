@@ -65,8 +65,8 @@ export function Staff({ onHome }: { onHome: () => void }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingBottom: 6 }}>
           <Pressable onPress={onHome} style={{ backgroundColor: C.night3, borderRadius: 999, width: 34, height: 34, alignItems: "center", justifyContent: "center" }}><T bold>←</T></Pressable>
           <View style={{ flex: 1 }}>
-            <T bold size={17}>NIBIRU <T bold size={17} color={C.pink}>Ops</T></T>
-            <T dim size={10} style={{ letterSpacing: 1.5 }}>LIVE COPILOT · STAFF</T>
+            <T bold size={17}>Beacon <T bold size={17} color={C.pink}>Ops</T></T>
+            <T dim size={10} style={{ letterSpacing: 1.5 }}>STAFF</T>
           </View>
           <View style={{ alignItems: "flex-end" }}>
             <T bold size={16}>{clock ? `${String(clock.getUTCHours()).padStart(2, "0")}:${String(clock.getUTCMinutes()).padStart(2, "0")}` : "--:--"}</T>

@@ -17,7 +17,7 @@ export function Home({ onOpen }: { onOpen: (screen: "staff") => void }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.night }} contentContainerStyle={{ padding: 20, paddingTop: insets.top + 28, gap: 16 }}>
-      <T bold size={32}>NIBIRU <T bold size={32} color={C.pink}>Live Copilot</T></T>
+      <T bold size={32}>Beacon</T>
       <T dim>Dashboard-ul de operațiuni pentru staff: hartă live, alerte AI, incidente, sarcini, chat și camere CCTV.</T>
       <Pressable onPress={() => onOpen("staff")} style={({ pressed }) => ({ backgroundColor: C.pink, borderRadius: 18, padding: 18, opacity: pressed ? 0.8 : 1 })}>
         <T bold size={18}>🖥️ Staff</T>

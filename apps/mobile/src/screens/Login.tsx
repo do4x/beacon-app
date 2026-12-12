@@ -30,7 +30,7 @@ export function Login() {
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.night }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, paddingTop: insets.top + 24, gap: 14 }} keyboardShouldPersistTaps="handled">
         <View style={{ marginBottom: 12 }}>
-          <T bold size={34}>NIBIRU <T bold size={34} color={C.pink}>Live Copilot</T></T>
+          <T bold size={34}>Beacon</T>
           <T dim style={{ marginTop: 6 }}>Autentifică-te cu utilizatorul și parola site-ului.</T>
         </View>
         <Input placeholder="Utilizator" autoCapitalize="none" autoCorrect={false} value={username} onChangeText={setUsername} textContentType="username" />
