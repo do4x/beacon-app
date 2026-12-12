@@ -136,7 +136,7 @@ reporter incl. `fan:<session>`, assignees, zone coordinator; every event is a sy
 | task type | pool | extras |
 |---|---|---|
 | `toaleta`, `curatenie` | curatenie | |
-| `medical` (always urgent) | medical, skill `prim_ajutor` required | + nearest 1 securitate |
+| `medical` (always urgent) | anyone with `prim_ajutor`; only the medical department at severity 3 or when the text mentions a fracture / bleeding (`escalation_keywords`) | + nearest 1 securitate |
 | `copil_pierdut` (always urgent) | securitate, bonus `comunicare_copii` | system message in the zone channel, the neighbour zone channels and the securitate channel |
 | `securitate`, `aglomeratie` | securitate | |
 | `tehnic` | tehnic, bonus `electrician` | |
@@ -171,7 +171,11 @@ against capacity). A worker becomes `ocupat` when active tasks reach capacity.
   the task tries the next best person.
 
 ### Queue and escalation
-- No eligible person left → `in_coada` (priority queue: urgent first, then oldest). Whenever someone becomes free
+- Team size = `staff_required` (optional on `POST /api/staff/tasks` and `POST /api/incidents`, 1–20), otherwise 3 for urgent
+  and 1 for normal. `staff_still_needed` counts who is missing; a short team starts working (`asignat`) but the task keeps its
+  place in the queue until the team is complete. Extras (the security person on `medical`) are not counted.
+- `required_skills`, `required_departments` (empty list = any) and `has_concurrency` on a task override the routing rule.
+- No eligible person left → `in_coada` (priority queue: urgent first, then contested tasks, severity, oldest). Whenever someone becomes free
   (task resolved, break over, shift start detected by the 15 s ticker), they take the first queued task they're eligible
   for within `STAFF_QUEUE_MAX_M` (600 m walking; no limit for urgent). Marked `from_queue`.
 - Resolving (`PATCH /api/staff/tasks/:id {status:"rezolvat"}`, or resolving the linked incident) frees every worker,

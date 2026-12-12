@@ -36,6 +36,7 @@ export interface StaffTask {
   status: "in_coada" | "asignat" | "rezolvat";
   assignees: { staff_id: string; name: string; department: DeptId | null; role: "worker" | "coordinator"; distance_m: number | null; reason: string }[];
   concurrency: { conflicted: boolean; moves: number };
+  staff_still_needed: number;
   escalated: boolean;
   escalation_level: 0 | 1 | 2;
   from_queue?: boolean;

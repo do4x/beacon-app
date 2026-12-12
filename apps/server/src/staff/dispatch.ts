@@ -68,6 +68,13 @@ export interface TaskInput {
   reporter_id?: string;
   incident_id?: string;
   simulated?: boolean;
+  /** How many people to send. Default: 3 for urgent, 1 for normal. */
+  staff_required?: number;
+  /** These replace the routing rule (an empty department list = any department). */
+  required_skills?: string[];
+  required_departments?: DepartmentId[];
+  /** The reporter already knows it competes with other reports: served first among equal priority. */
+  has_concurrency?: boolean;
 }
 
 const iso = () => now().toISOString();
@@ -79,6 +86,17 @@ function logEvent(t: Task, text: string) {
   const at = iso();
   t.events.push({ at, text });
   if (t.channel_id) system(t.channel_id, text);
+}
+
+/** Lowercase and without diacritics, so "Sângerează" matches the keyword "sange". */
+const words = (s: string) =>
+  " " + s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
+export const mentions = (text: string, keyword: string) => words(text).includes(words(keyword));
+
+function departmentsFor(input: TaskInput, rule: RoutingRule, severity: number): DepartmentId[] {
+  if (input.required_departments) return input.required_departments;
+  const serious = severity === 3 || !!rule.escalation_keywords?.some((k) => mentions(input.description, k));
+  return rule.any_department && !serious ? [] : [rule.department];
 }
 
 function buildTask(input: TaskInput): Task {
@@ -93,6 +111,8 @@ function buildTask(input: TaskInput): Task {
   }
   const severity = input.severity ?? 2;
   const priority: Priority = severity === 3 || rule.urgent ? "urgent" : "normal";
+  const custom = !!(input.required_skills || input.required_departments);
+  const required_count = input.staff_required ?? (rule.zone_coordinator && !custom ? 1 : priority === "urgent" ? URGENT_TEAM : 1);
   const t: Task = {
     id: `tsk-${String(++state.seq.task).padStart(3, "0")}`,
     source: input.source ?? "staff",
@@ -107,9 +127,11 @@ function buildTask(input: TaskInput): Task {
     zone_id,
     status: "in_coada",
     assignees: [],
-    required_count: rule.zone_coordinator ? 1 : priority === "urgent" ? URGENT_TEAM : 1,
-    required_skills: rule.required_skills ?? [],
-    concurrency: { conflicted: false, moves: 0, lost_to: [] },
+    required_count,
+    required_skills: input.required_skills ?? rule.required_skills ?? [],
+    required_departments: departmentsFor(input, rule, severity),
+    staff_still_needed: required_count,
+    concurrency: { conflicted: !!input.has_concurrency, moves: 0, lost_to: [] },
     escalated: false,
     escalation_level: 0,
     created_at: iso(),
@@ -122,17 +144,18 @@ function buildTask(input: TaskInput): Task {
 }
 
 // ---------- candidates + score ----------
-interface Pool { department: DepartmentId; required: string[]; bonus: string[]; coordinatorRoute: boolean }
+interface Pool { departments: DepartmentId[]; required: string[]; bonus: string[]; coordinatorRoute: boolean }
 interface Cand { id: string; version: number; distance_m: number | null; score: number; reason: string }
 
 const poolOf = (t: Task): Pool => {
   const r = ruleOf(t.type);
-  return { department: r.department, required: r.required_skills ?? [], bonus: r.bonus_skills ?? [], coordinatorRoute: !!r.zone_coordinator };
+  const coordinatorRoute = !!r.zone_coordinator && !t.required_skills.length && t.required_departments.length === 1 && t.required_departments[0] === r.department;
+  return { departments: t.required_departments, required: t.required_skills, bonus: r.bonus_skills ?? [], coordinatorRoute };
 };
 
 function eligibleFor(p: StaffProfile, t: Task, pool: Pool = poolOf(t)): boolean {
   if (pool.coordinatorRoute) return p.role === "coordinator" && (p.id === zoneCoordinator(t.zone_id)?.id || p.id === headCoordinator()?.id);
-  return p.role === "employee" && p.department === pool.department && pool.required.every((s) => p.skills.includes(s));
+  return p.role === "employee" && (!pool.departments.length || pool.departments.includes(p.department)) && pool.required.every((s) => p.skills.includes(s));
 }
 
 function scoreOne(p: StaffProfile, t: Task, pool: Pool, prelim: boolean): Cand {
@@ -160,7 +183,7 @@ function candidates(t: Task, pool: Pool = poolOf(t)): Cand[] {
   let list = people().filter((p) => !onTask(t, p.id) && available(p, at) && eligibleFor(p, t, pool));
   if (t.x != null && t.y != null) {
     const here = { x: t.x, y: t.y };
-    list = list.sort((a, b) => distancePx(a.last_gps, here) - distancePx(b.last_gps, here)).slice(0, SHORTLIST);
+    list = list.sort((a, b) => distancePx(a.last_gps, here) - distancePx(b.last_gps, here)).slice(0, Math.max(SHORTLIST, t.required_count + 3));
   }
   return list.map((p) => scoreOne(p, t, pool, false)).sort((a, b) => a.score - b.score);
 }
@@ -235,10 +258,13 @@ function notifyChannels(t: Task, rule: RoutingRule) {
 }
 
 function enqueue(t: Task) {
-  t.status = "in_coada";
+  if (!workers(t).length) t.status = "in_coada";
   t.queued_at = iso();
   if (!state.queue.includes(t.id)) state.queue.push(t.id);
-  logEvent(t, `⏳ Niciun om liber și eligibil: sarcina intră în coadă (poziția ${sortedQueue().findIndex((q) => q.id === t.id) + 1}).`);
+  const position = sortedQueue().findIndex((q) => q.id === t.id) + 1;
+  logEvent(t, workers(t).length
+    ? `⏳ Echipă incompletă: mai trebuie ${t.staff_still_needed} din ${t.required_count}. Rămâne în coadă (poziția ${position}).`
+    : `⏳ Niciun om liber și eligibil: sarcina intră în coadă (poziția ${position}).`);
 }
 
 /** One task of a batch, with its candidate snapshot computed at the start of the batch. */
@@ -246,15 +272,13 @@ function dispatchOne(t: Task, snapshot: Cand[]) {
   const rule = ruleOf(t.type);
   const pool = poolOf(t);
   notifyChannels(t, rule);
-  fill(t, t.required_count, pool, snapshot, pool.coordinatorRoute ? "rută coordonator · " : "");
+  t.staff_still_needed -= fill(t, t.required_count, pool, snapshot, pool.coordinatorRoute ? "rută coordonator · " : "");
   for (const ex of rule.extra ?? []) {
-    const exPool: Pool = { department: ex.department, required: [], bonus: [], coordinatorRoute: false };
+    const exPool: Pool = { departments: [ex.department], required: [], bonus: [], coordinatorRoute: false };
     fill(t, ex.count, exPool, candidates(t, exPool), `extra ${ex.department} · `);
   }
   if (t.priority === "urgent" && !pool.coordinatorRoute) addCoordinator(t, zoneCoordinator(t.zone_id), "sarcină urgentă în zona lui");
-  if (!workers(t).length) enqueue(t);
-  else if (workers(t).length < t.required_count + (rule.extra ?? []).reduce((s, e) => s + e.count, 0))
-    logEvent(t, `ℹ️ Echipă incompletă: ${workers(t).length} oameni disponibili.`);
+  if (t.staff_still_needed > 0) enqueue(t);
 }
 
 const RANK = (a: Task, b: Task) =>
@@ -308,11 +332,13 @@ export async function submitBatch(inputs: TaskInput[]): Promise<Task[]> {
 }
 
 // ---------- queue ----------
+/** Tasks short of staff: urgent first, then contested ones, then severity, then the oldest. */
 export function sortedQueue(): Task[] {
   return state.queue
     .map((id) => state.tasks.get(id))
-    .filter((t): t is Task => !!t && t.status === "in_coada")
-    .sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "urgent" ? -1 : 1) || (a.queued_at ?? "").localeCompare(b.queued_at ?? ""));
+    .filter((t): t is Task => !!t && t.status !== "rezolvat")
+    .sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "urgent" ? -1 : 1) ||
+      Number(b.concurrency.conflicted) - Number(a.concurrency.conflicted) || b.severity - a.severity || (a.queued_at ?? "").localeCompare(b.queued_at ?? ""));
 }
 
 /** A person just became free: give them the first queued task they can take (repeat while they have capacity). */
@@ -327,7 +353,7 @@ function drainFor(p: StaffProfile): Task[] {
     }
     if (!pick) break;
     const { t, c } = pick;
-    state.queue = state.queue.filter((id) => id !== t.id);
+    if (--t.staff_still_needed === 0) state.queue = state.queue.filter((id) => id !== t.id);
     t.from_queue = true;
     assign(t, p, "worker", c, `preluat din coadă · ${c.reason}`);
     console.log(`[staff] queue: ${t.id} -> ${p.id} (${p.name})`);
@@ -469,7 +495,7 @@ export function taskTypeFor(inc: Pick<Incident, "type" | "description">): TaskTy
 }
 
 /** Called (fire-and-forget) by store.insertIncident for every new incident: fan reports, staff reports, simulator. */
-export async function dispatchFromIncident(inc: Incident & { simulated?: boolean }, reporterId?: string | null): Promise<Task> {
+export async function dispatchFromIncident(inc: Incident & { simulated?: boolean }, reporterId?: string | null, staffRequired?: number): Promise<Task> {
   return submitTask({
     type: taskTypeFor(inc),
     description: inc.description,
@@ -480,6 +506,7 @@ export async function dispatchFromIncident(inc: Incident & { simulated?: boolean
     source: inc.source,
     reporter_id: reporterId ?? (inc.source === "fan_report" ? "fan:anonim" : inc.source === "ai_alert" ? "ai" : "dispecerat"),
     incident_id: inc.id,
+    staff_required: staffRequired,
     simulated: inc.simulated ?? false,
   });
 }

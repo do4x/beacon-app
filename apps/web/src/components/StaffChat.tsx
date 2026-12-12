@@ -103,6 +103,7 @@ export function TasksPanel({ ops, me, onOpenChannel, onFocus }: {
                 <span className="font-semibold">{meta.label}</span>
                 {t.priority === "urgent" && <span className="rounded bg-red-500 px-1.5 font-bold">URGENT</span>}
                 <span className={`rounded px-1.5 ${st.cls}`}>{st.label}</span>
+                {t.status === "asignat" && t.staff_still_needed > 0 && <span className="rounded bg-yellow-400/20 px-1.5 text-yellow-200">⏳ oameni lipsă: {t.staff_still_needed}</span>}
                 <span className="ml-auto text-white/50">{t.id} · {clockTime(t.created_at)}</span>
               </div>
               <p className="leading-snug">{t.description}</p>

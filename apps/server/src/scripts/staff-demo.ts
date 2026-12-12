@@ -221,6 +221,41 @@ assert.ok(report.by_department.curatenie && report.by_zone["food-corner"]);
 const rowA = report.tasks.find((r: Json) => r.task_id === taskA.id);
 assert.ok(rowA.timeline.length >= 3 && rowA.escalated);
 
+// ---------- j) staffing rules ----------
+title("j) Câți oameni trimitem, echipe incomplete, prim ajutor vs. urgențe medicale");
+await ok("POST", "/reset");
+const spotJ = { x: 2590, y: 1590 };
+const cleanersJ = await freePeople("curatenie");
+const held = cleanersJ[0];
+await ok("PATCH", `/people/${held.id}/status`, { status: "pauza" });
+const short = await ok("POST", "/tasks", { type: "curatenie", description: "Cioburi pe toată esplanada", ...spotJ, severity: 3, staff_required: cleanersJ.length });
+show("echipă incompletă", short);
+assert.equal(workers(short).length, cleanersJ.length - 1, "everyone free goes");
+assert.equal(short.status, "asignat");
+assert.equal(short.staff_still_needed, 1);
+assert.ok((await ok("GET", "/queue")).tasks.some((t: Json) => t.id === short.id), "a short team keeps its place in the queue");
+await ok("PATCH", `/people/${held.id}/status`, { status: "liber" }); // back from the break -> joins the team
+const full = await ok("GET", `/tasks/${short.id}`);
+assert.equal(full.staff_still_needed, 0);
+assert.equal(workers(full).length, cleanersJ.length);
+assert.ok(!(await ok("GET", "/queue")).tasks.some((t: Json) => t.id === short.id), "complete team -> out of the queue");
+await ok("POST", "/reset");
+const light = await ok("POST", "/tasks", { type: "medical", description: "Zgârietură la genunchi", ...spotJ, severity: 1, staff_required: 1 });
+assert.deepEqual(light.required_departments, [], "first aid: any department");
+for (const description of ["Sângerează la cap", "Posibilă FRACTURĂ la mână", "Persoană leșinată"]) {
+  const t = await ok("POST", "/tasks", { type: "medical", description, ...spotJ, severity: description.startsWith("Persoană") ? 3 : 1, staff_required: 1 });
+  assert.deepEqual(t.required_departments, ["medical"], description);
+  assert.ok(workers(t)[0].department === "medical", `${description}: medical staff only`);
+}
+const custom = await ok("POST", "/tasks", { type: "altele", description: "Mutat bariere", ...spotJ, staff_required: 2, required_departments: ["securitate", "tehnic"], required_skills: [] });
+assert.equal(workers(custom).length, 2);
+assert.ok(workers(custom).every((a: Json) => ["securitate", "tehnic"].includes(a.department)));
+assert.equal((await api("POST", "/tasks", { type: "altele", description: "x", staff_required: 0 })).status >= 400, true);
+const incJ = await insertIncident({ type: "security", description: "Gard căzut", ...spotJ, severity: 2, source: "staff", simulated: true, staff_required: 2 });
+await new Promise((r) => setTimeout(r, 400));
+assert.equal(workers((await ok("GET", "/tasks")).find((t: Json) => t.incident_id === incJ.id)).length, 2, "staff_required works on incidents too");
+
+
 server.close();
 console.log("\n✅ staff demo: all scenarios passed");
 process.exit(0);

@@ -291,7 +291,7 @@ function IncidentCard({ i, zoneName, isNew, task, onOpenChannel, onAssign, onRes
       <p className="mt-1 text-xs text-white/50">📍 {zoneName}{i.assigned_to && i.status !== "resolved" ? ` · → ${i.assigned_to}` : ""}</p>
       {task && (
         <p className="mt-1 flex items-center gap-2 text-xs">
-          <span className="text-white/50">{task.status === "in_coada" ? "⏳ în coadă: nimeni liber" : `🤖 asignat automat (${task.id})`}</span>
+          <span className="text-white/50">{task.status === "in_coada" ? "⏳ în coadă: nimeni liber" : `🤖 asignat automat (${task.id})${task.status === "asignat" && task.staff_still_needed > 0 ? ` · oameni lipsă: ${task.staff_still_needed}` : ""}`}</span>
           {task.channel_id && <button onClick={() => onOpenChannel(task.channel_id!)} className="ml-auto rounded-lg bg-white/10 px-2 py-0.5 font-semibold">💬 Chat incident</button>}
         </p>
       )}

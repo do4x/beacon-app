@@ -42,6 +42,7 @@ staffRouter.post("/incidents", async (req, res) => {
       x: z.number().nullable().optional(),
       y: z.number().nullable().optional(),
       severity: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(2),
+      staff_required: z.number().int().min(1).max(20).optional(),
     })
     .parse(req.body);
   const inc = await insertIncident({ ...body, source: "staff" });

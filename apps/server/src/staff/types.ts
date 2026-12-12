@@ -81,6 +81,10 @@ export interface Task {
   assignees: Assignee[];
   required_count: number;
   required_skills: string[];
+  /** Departments that may take it; empty = any department with the required skills. */
+  required_departments: DepartmentId[];
+  /** Main-team workers still missing. The task keeps its place in the queue until this is 0. */
+  staff_still_needed: number;
   /** SPECIAL TAG: set when the best candidate was taken by another task (or changed) before we could assign. */
   concurrency: { conflicted: boolean; moves: number; lost_to: { staff_id: string; winning_task_id: string | null; at: string }[] };
   queued_at?: string;
@@ -132,6 +136,10 @@ export interface RoutingRule {
   notify?: string[];
   zone_coordinator?: boolean;
   urgent?: boolean;
+  /** Anyone with the required skills, unless severity is 3 or the description has an escalation keyword. */
+  any_department?: boolean;
+  /** A word starting with one of these (accents and case ignored) means `department` only. */
+  escalation_keywords?: string[];
 }
 
 /** Throw from staff modules; the routers turn it into an HTTP status. */

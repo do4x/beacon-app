@@ -1,10 +1,12 @@
 {
-  "_note": "Task type -> who gets it. Edit without touching code (POST /api/staff/reset reloads). department = primary pool; required_skills = hard filter; bonus_skills = score bonus; extra = additional assignees from other departments; notify = extra channels that get a system message; zone_coordinator = route to the zone coordinator instead of a department pool; urgent = always urgent priority.",
+  "_note": "Task type -> who gets it. Edit without touching code (POST /api/staff/reset reloads). department = primary pool; required_skills = hard filter; bonus_skills = score bonus; extra = additional assignees from other departments; notify = extra channels that get a system message; zone_coordinator = route to the zone coordinator instead of a department pool; urgent = always urgent priority; any_department = anyone with the required_skills may go, except at severity 3 or when a word in the description starts with one of escalation_keywords (then only department).",
   "toaleta": { "department": "curatenie" },
   "curatenie": { "department": "curatenie" },
   "medical": {
     "department": "medical",
     "required_skills": ["prim_ajutor"],
+    "any_department": true,
+    "escalation_keywords": ["fractur", "rupt", "sange", "insanger", "hemoragi", "broken", "bleed"],
     "extra": [{ "department": "securitate", "count": 1 }],
     "urgent": true
   },

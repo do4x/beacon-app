@@ -21,12 +21,14 @@ export async function insertIncident(input: {
   simulated?: boolean;
   /** Staff id, or "fan:<session>" for fan reports (joins the incident channel). */
   reporter_id?: string | null;
+  /** How many people to send (default: the dispatcher decides). Not stored on the incident row. */
+  staff_required?: number;
 }): Promise<Incident> {
   const inc = await createIncidentRow(input);
   // Every new incident becomes a staff task that is auto-assigned (staff/dispatch.ts). Fire-and-forget:
   // dispatch never blocks or fails the report. Dynamic import avoids an import cycle (dispatch -> store).
   import("./staff/dispatch.ts")
-    .then((d) => d.dispatchFromIncident({ ...inc, simulated: input.simulated ?? false }, input.reporter_id))
+    .then((d) => d.dispatchFromIncident({ ...inc, simulated: input.simulated ?? false }, input.reporter_id, input.staff_required))
     .catch((err) => console.error("[staff] dispatch from incident failed:", (err as Error).message ?? err));
   return inc;
 }

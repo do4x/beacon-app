@@ -10,7 +10,7 @@ import {
   withDispatchLock,
 } from "../staff/dispatch.ts";
 import { available, onShift, people, person, state, zoneName } from "../staff/state.ts";
-import { HttpError, STAFF_STATUSES, TASK_TYPES, type StaffProfile } from "../staff/types.ts";
+import { HttpError, STAFF_STATUSES, TASK_TYPES, WORK_DEPARTMENTS, type StaffProfile } from "../staff/types.ts";
 import { resetAssistant, runAssistant } from "../staff/assistant.ts";
 import { adjacencyMap, assignZone, neighbourZones, resolveZone, updateGps } from "../staff/zones.ts";
 
@@ -139,6 +139,10 @@ const TaskBody = z.object({
   source: z.enum(["fan_report", "staff", "ai_alert"]).default("staff"),
   reporter_id: z.string().min(1).optional(),
   simulated: z.boolean().optional(),
+  staff_required: z.number().int().min(1).max(20).optional(),
+  required_skills: z.array(z.string().min(1)).max(10).optional(),
+  required_departments: z.array(z.enum(WORK_DEPARTMENTS)).optional(),
+  has_concurrency: z.boolean().optional(),
 });
 
 staffChatRouter.get("/staff/tasks", (req, res) => {

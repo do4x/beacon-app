@@ -52,6 +52,7 @@ export function TasksTab({ ops, me, onOpenChannel, onFocusPoint, onChanged }: {
                 <T bold size={13}>{meta.label}</T>
                 {t.priority === "urgent" && <Pill text="URGENT" color={C.red} />}
                 <Pill text={st.label} color={st.color} fg={st.fg} />
+                {t.status === "asignat" && t.staff_still_needed > 0 && <Pill text={`⏳ oameni lipsă: ${t.staff_still_needed}`} color="rgba(250,204,21,0.25)" fg="#fef08a" />}
                 <T dim size={11} style={{ marginLeft: "auto" }}>{t.id} · {clockTime(t.created_at)}</T>
               </View>
               <T>{t.description}</T>
