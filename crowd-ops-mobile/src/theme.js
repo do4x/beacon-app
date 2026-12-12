@@ -1,135 +1,154 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
-// Daylight palette, shared with the web dashboard (crowd-ops/src/styles.css).
-const LIGHT = {
-  scheme: 'light',
-  bg: '#E9EDF1',
-  surface: '#FFFFFF',
-  surface2: '#F5F7FA',
-  surface3: '#EEF2F6',
-  raised: '#FFFFFF', // selected segment, sits above surface3
-  border: '#CFD7E1',
-  borderSoft: '#DCE2EA',
-  text: '#0E1520',
-  text2: '#2D3746',
-  text3: '#4A5565',
-  placeholder: '#5B6676',
-  ink: '#0E1520', // primary buttons
-  onInk: '#FFFFFF',
-  blue: '#2563EB',
-  blueText: '#1D4ED8',
-  blueBg: '#EAF1FF',
-  blueRing: 'rgba(37, 99, 235, 0.3)',
-  mine: '#1D4ED8', // own chat bubbles
-  critical: '#D63A22',
-  criticalText: '#B42318',
-  criticalBg: '#FFF3F0',
-  criticalBorder: '#F2B4A7',
-  warn: '#FFB020',
-  warnInk: '#1A1206',
-  warnText: '#7A4A00',
-  warnBg: '#FFF7E6',
-  warnBorder: '#F0C46B',
-  ok: '#0E9384',
-  okText: '#0A6B61',
-  okBg: '#E7F6F4',
-  orange: '#F0662F',
-  violet: '#6D28D9',
-  violetBg: '#F1ECFD',
-  idle: '#8A94A6',
-  shadow: '#101828',
-  glass: 'rgba(255, 255, 255, 0.94)', // chips floating on the map
-  scrim: 'rgba(16, 24, 40, 0.35)',
-  routeCasing: '#FFFFFF',
-  route: '#1D4ED8',
-  highBg: '#FDE6DA',
-  highText: '#9A3412',
+// Design tokens for Nibiru Staff.
+//
+// Brand: nibiru.net is black with a pastel pink (#FFA0D1) and a pastel sky (#ADE2FF), headlines in bold
+// uppercase grotesk. The NIBIRU magenta (#EC1C8C) is the strong accent where pastel pink would be too light.
+// Status colours (red, amber, teal) keep their meaning on both themes: urgent, busy, resolved.
+
+const BRAND = {
+  pink: '#FFA0D1', // nibiru.net buttons and highlights
+  magenta: '#EC1C8C', // NIBIRU coordination colour on the web dashboard
+  sky: '#ADE2FF',
 };
 
-// Night palette, from the original dark Beacon designs. Same roles, tuned for a dark field at night:
-// fills stay saturated enough to carry white text, text accents get lighter.
+const LIGHT = {
+  scheme: 'light',
+  bg: '#F3F3F7',
+  surface: '#FFFFFF',
+  surfaceSoft: '#F6F6FA',
+  surfaceSunk: '#ECECF2',
+  border: '#E2E2EA',
+  borderStrong: '#C9C9D6', // inputs and selectable outlines, >= 3:1 on surface
+  text: '#0B0B12',
+  text2: '#3A3A48',
+  text3: '#5E5E6E',
+  placeholder: '#6E6E7E',
+  ink: '#0B0B12', // dark buttons
+  onInk: '#FFFFFF',
+  accent: '#C0127A', // magenta, darkened to read as text on white
+  accentFill: BRAND.pink, // pink pills and own chat bubbles; dark text on top
+  onAccent: '#1F0613',
+  accentSoft: '#FFE6F3',
+  sky: BRAND.sky,
+  skySoft: '#E7F5FF',
+  skyText: '#0B5E92',
+  critical: '#D92D20',
+  criticalText: '#B42318',
+  criticalSoft: '#FEECEA',
+  warn: '#F5A524',
+  warnText: '#8A4B00',
+  warnSoft: '#FFF4DE',
+  ok: '#0E9384',
+  okText: '#0A6B61',
+  okSoft: '#E3F6F3',
+  idle: '#8B8B99',
+  shadow: '#0B0B12',
+  glass: 'rgba(255, 255, 255, 0.92)',
+  glassBorder: 'rgba(11, 11, 18, 0.08)',
+  scrim: 'rgba(11, 11, 18, 0.38)',
+  route: '#1673D6',
+  routeCasing: '#FFFFFF',
+  me: '#1673D6',
+  meRing: 'rgba(22, 115, 214, 0.22)',
+};
+
+// Night: true black like nibiru.net (and kind to OLED screens on long shifts), surfaces lifted by a violet cast.
 const DARK = {
   scheme: 'dark',
-  bg: '#0B0F14',
-  surface: '#141A24',
-  surface2: '#1B2330',
-  surface3: '#1F2938',
-  raised: '#2A3648',
-  border: '#2E3A4D',
-  borderSoft: '#222B3A',
-  text: '#F2F5F9',
-  text2: '#C9D2DE',
-  text3: '#9AA6B6',
-  placeholder: '#7D8A9C',
-  ink: '#F2F5F9',
-  onInk: '#0B0F14',
-  blue: '#3B82F6',
-  blueText: '#7CB8FF',
-  blueBg: '#16233A',
-  blueRing: 'rgba(124, 184, 255, 0.35)',
-  mine: '#2563EB',
-  critical: '#E5483A',
-  criticalText: '#FF8F7E',
-  criticalBg: '#2C1D1F',
-  criticalBorder: '#5A2A24',
-  warn: '#FFB547',
-  warnInk: '#1A1206',
-  warnText: '#FFC970',
-  warnBg: '#2A2112',
-  warnBorder: '#6B4E1C',
-  ok: '#0E9384',
-  okText: '#5EEAD4',
-  okBg: '#0F2A28',
-  orange: '#F2683C',
-  violet: '#C4B5FD',
-  violetBg: '#2A2148',
-  idle: '#7D8A9C',
+  bg: '#000000',
+  surface: '#111117',
+  surfaceSoft: '#18181F',
+  surfaceSunk: '#1E1E27',
+  border: '#272731',
+  borderStrong: '#4A4A58',
+  text: '#F7F7FA',
+  text2: '#CFCFDA',
+  text3: '#9C9CAC',
+  placeholder: '#8A8A9A',
+  ink: '#F7F7FA',
+  onInk: '#000000',
+  accent: BRAND.pink,
+  accentFill: BRAND.pink,
+  onAccent: '#1F0613',
+  accentSoft: '#2A1222',
+  sky: BRAND.sky,
+  skySoft: '#10222F',
+  skyText: BRAND.sky,
+  critical: '#F04438',
+  criticalText: '#FF9C92',
+  criticalSoft: '#2B1413',
+  warn: '#FDB022',
+  warnText: '#FEC84B',
+  warnSoft: '#2A1F0C',
+  ok: '#15B79E',
+  okText: '#5FE9D0',
+  okSoft: '#0C2622',
+  idle: '#7A7A8A',
   shadow: '#000000',
-  glass: 'rgba(20, 26, 36, 0.92)',
-  scrim: 'rgba(0, 0, 0, 0.55)',
-  routeCasing: '#0B0F14',
-  route: '#7CB8FF',
-  highBg: '#3A2015',
-  highText: '#FFB08A',
+  glass: 'rgba(24, 24, 31, 0.9)',
+  glassBorder: 'rgba(255, 255, 255, 0.08)',
+  scrim: 'rgba(0, 0, 0, 0.6)',
+  route: BRAND.sky,
+  routeCasing: '#0A0A12',
+  me: '#5AB4FF',
+  meRing: 'rgba(90, 180, 255, 0.25)',
 };
 
 export const THEMES = { light: LIGHT, dark: DARK };
 
-// Space Grotesk for headings and numbers, Inter for body text.
+// nibiru.net sets everything in Helvetica Now Display (a licensed Monotype face we can't ship).
+// Inter Tight is the closest free cut: the same tight neo-grotesk, drawn for display sizes. Inter, its text
+// sibling, carries small text, where tight spacing would hurt legibility. To use the licensed face, load it
+// in App.js and change the names here.
 export const F = {
-  display: 'SpaceGrotesk_700Bold',
-  displaySemi: 'SpaceGrotesk_600SemiBold',
+  display: 'InterTight_800ExtraBold',
+  title: 'InterTight_700Bold',
+  titleSemi: 'InterTight_600SemiBold',
   body: 'Inter_400Regular',
+  bodyMedium: 'Inter_500Medium',
   bodySemi: 'Inter_600SemiBold',
   bodyBold: 'Inter_700Bold',
 };
 
-// Priority -> colors for pills.
-export const priorityTone = (C) => ({
-  urgent: { bg: C.critical, fg: '#FFFFFF' },
-  high: { bg: C.highBg, fg: C.highText },
-  normal: { bg: C.blueBg, fg: C.blueText },
-});
+// Type roles. maxScale caps Dynamic Type per role (from Cleanly): body copy may double, display text grows
+// less so headlines keep their shape.
+export const TYPE = {
+  display: { fontFamily: F.display, fontSize: 34, lineHeight: 36, letterSpacing: -0.7, textTransform: 'uppercase', maxScale: 1.3 },
+  title: { fontFamily: F.title, fontSize: 22, lineHeight: 27, letterSpacing: -0.4, maxScale: 1.4 },
+  heading: { fontFamily: F.title, fontSize: 17, lineHeight: 22, letterSpacing: -0.2, maxScale: 1.5 },
+  body: { fontFamily: F.body, fontSize: 15, lineHeight: 22, maxScale: 2 },
+  bodyStrong: { fontFamily: F.bodySemi, fontSize: 15, lineHeight: 22, maxScale: 2 },
+  label: { fontFamily: F.bodySemi, fontSize: 13, lineHeight: 18, maxScale: 1.8 },
+  caption: { fontFamily: F.body, fontSize: 12.5, lineHeight: 17, maxScale: 1.8 },
+  eyebrow: { fontFamily: F.bodyBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.9, textTransform: 'uppercase', maxScale: 1.5 },
+  metric: { fontFamily: F.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.6, fontVariant: ['tabular-nums'], maxScale: 1.3 },
+  button: { fontFamily: F.title, fontSize: 16, lineHeight: 20, letterSpacing: 0.2, textTransform: 'uppercase', maxScale: 1.4 },
+};
 
-// Status dots read on both themes, so they don't change with it.
-export const AVAILABILITY = [
-  { value: 'available', label: 'Available', dot: '#0E9384', hint: 'Gets new tasks' },
-  { value: 'busy', label: 'Busy', dot: '#FFB020', hint: 'No new tasks' },
-  { value: 'break', label: 'On break', dot: '#8A94A6', hint: 'No new tasks' },
-];
+export const RADIUS = { sm: 10, md: 14, card: 20, sheet: 28, pill: 999 };
 
+// Motion. Curves from the design-engineering guide; springs from Cleanly's tokens (duration + damping ratio).
 export const EASE_OUT = [0.23, 1, 0.32, 1];
 export const EASE_IN_OUT = [0.77, 0, 0.175, 1];
+export const EASE_DRAWER = [0.32, 0.72, 0, 1];
+export const SPRING = {
+  snap: { duration: 300, dampingRatio: 1 },
+  pop: { duration: 420, dampingRatio: 0.72 },
+  selection: { duration: 350, dampingRatio: 0.72 },
+  press: { duration: 150, dampingRatio: 0.86 },
+  release: { duration: 300, dampingRatio: 0.85 },
+};
 
-// Follows the phone's light/dark setting until the user picks one with the header toggle.
-const ThemeContext = createContext({ C: LIGHT, scheme: 'light', toggle: () => {} });
+// Theme: follows the phone until the user picks one in the profile sheet.
+const ThemeContext = createContext({ C: LIGHT, scheme: 'light', mode: 'system', setMode: () => {} });
 
 export function ThemeProvider({ children }) {
   const system = useColorScheme();
-  const [picked, setPicked] = useState(null);
-  const scheme = picked ?? (system === 'dark' ? 'dark' : 'light');
-  const value = useMemo(() => ({ scheme, C: THEMES[scheme], toggle: () => setPicked(scheme === 'dark' ? 'light' : 'dark') }), [scheme]);
+  const [mode, setMode] = useState('system'); // 'system' | 'light' | 'dark'
+  const scheme = mode === 'system' ? (system === 'dark' ? 'dark' : 'light') : mode;
+  const value = useMemo(() => ({ scheme, mode, setMode, C: THEMES[scheme] }), [scheme, mode]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

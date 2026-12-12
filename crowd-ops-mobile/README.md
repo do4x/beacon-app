@@ -1,50 +1,88 @@
 # Nibiru Staff (React Native)
 
-The staff phone app from `crowd-ops/` (`/staff`), rebuilt for iOS and Android with Expo.
-It reuses crowd-ops' incident and chat state (`IncidentsProvider`, `ChatProvider`, labels, mock data)
-straight from `../crowd-ops/src`, so the rules stay in one place. All incidents, staff and chat are mock data.
+The staff phone app for NIBIRU 2026, built with Expo. It talks to the same Express server as the web app
+(`apps/server`, port 8787): tasks from the dispatcher, the staff chat (incident, zone, department and DM channels,
+broadcasts with read receipts) and the AI assistant. Staff, tasks and the crowd heatmap are **simulated demo data**;
+the app labels them as such.
 
-## Run it on your phone
+Four tabs:
 
-1. Install **Expo Go** from the App Store or Google Play (it must be the latest version).
-2. Put the phone on the same Wi-Fi as the laptop.
-3. On the laptop:
+| Tab | What it does |
+| --- | --- |
+| **Sarcină** | Your current task: zone, distance, walking time, team. One action per step (Pornesc spre loc, Am ajuns, slide to resolve). Each step posts to the incident chat. Coordinators supervise and close incidents. When idle: availability, pause, report an incident. |
+| **Hartă** | The official 2026 map, day or night, with the crowd heatmap (simulated), your team, the incident and the walking route. Pinch and pan; the locate button frames you and the incident. |
+| **Chat** | All your channels by kind; broadcasts with "Am citit"; closed incidents read-only; new DM. |
+| **Asistent** | The staff assistant from `apps/server` (Claude). It can answer about tasks, colleagues and messages, and act for you (resolve, pause, report). |
+
+A new task makes the phone vibrate, drops a banner and opens the Sarcină tab.
+
+## Run it
+
+1. Start the server at the repo root (in-memory demo data, no Supabase needed):
+
+   ```bash
+   npm run dev:server
+   ```
+
+   The assistant needs `ANTHROPIC_API_KEY` in the server's environment. Without it everything else works
+   and the Asistent tab says the assistant is off.
+
+2. Start the app here:
 
    ```bash
    npm install
    npm run phone
    ```
 
-4. Scan the QR code: with the iPhone Camera app, or from inside Expo Go on Android.
+3. Phone: install **Expo Go** (latest), join the same Wi-Fi as the laptop, scan the QR code
+   (iPhone Camera app, or from inside Expo Go on Android). Simulator: press `i` / `a`. Browser: `w`.
 
-Edits on the laptop reload on the phone. Shake the phone for the Expo menu.
+The app finds the server by itself: the laptop that serves the bundle, port 8787. Set `EXPO_PUBLIC_API_URL`
+in `.env.local` when the server runs elsewhere, or with `npm run phone:tunnel` (a tunnel does not forward :8787).
+Venue or campus Wi-Fi often blocks phone-to-laptop traffic: use a phone hotspot for both.
 
-**Venue Wi-Fi blocks it?** Many event and campus networks stop devices from reaching each other.
-Use a phone hotspot for the laptop and the phones, or run `npm run phone:tunnel`
-(it routes through Expo's servers; live sync with the dashboard then does not reach the phone).
+## Demo
 
-Also: `npx expo start` then press `i` / `a` for a simulator, `w` for the browser.
+You start as Lucian Popa, medic at the Central Stage (`stf-021`). Profile (top right of Sarcină) → **Cont de test**
+switches to anyone on the team, for example a coordinator (Alexandra Stan, Andreea Ciobanu).
 
-## Live sync with the web dashboard
+Send Lucian an urgent task from another terminal:
 
-Run `npm run dev` in `../crowd-ops` on the same laptop. The phone finds it by itself (port 5173 on the
-computer Expo runs on) and the header shows **Live**. Incidents, status changes, availability and chat then
-move both ways between phones and the dashboard. Without it the app runs on its own mock data and shows no badge.
-To point at a dashboard elsewhere, set `EXPO_PUBLIC_SYNC_URL` in `.env.local` (see `.env.example`).
+```bash
+curl -s -X POST localhost:8787/api/staff/tasks -H 'content-type: application/json' \
+  -d '{"type":"medical","description":"Leșin lângă scenă","x":3060,"y":820,"severity":3,"source":"staff","reporter_id":"stf-009","simulated":true}'
+```
 
-## Dark mode
+## Map assets
 
-The app follows the phone's light or dark setting. The sun/moon button in the header switches by hand,
-for example to keep it dark on a night shift. Dark mode uses the festival's night map.
+`assets/map/` holds the day map, a night version and the heatmap overlay with its legend (`heat.json`),
+all in the image pixels of `apps/web/public/map/nibiru-map-2026.webp`. Rebuild them after the map or the
+camera snapshot changes:
+
+```bash
+npm run map:build
+```
+
+It needs Node ≥ 22, `cwebp` and ImageMagick 7 on PATH. The heat comes from the simulated camera snapshot,
+through the same code as the web cameras layer (`packages/shared/cameras/heatmap.ts`).
+
+## Look
+
+Typography follows nibiru.net: their display face is Helvetica Now Display (licensed), so the app uses
+Inter Tight in heavy uppercase for headlines and Inter for text. Black, pink `#FFA0D1` and sky `#ADE2FF`.
+Light and dark follow the phone; Profile → Aspect overrides it. The tab bar is Liquid Glass where iOS 26 offers it, a blur on
+other iPhones and a solid bar on Android.
 
 ## What is where
 
 | File | What |
 | --- | --- |
-| `src/StaffScreen.js` | Header (availability, Task/Chat, staff profile), task sheet, actions, new-task banner |
-| `src/components/VenueMap.js` | Official map with pan and pinch, route line, incident pin, your position |
-| `src/components/ChatView.js` | Channels, threads, broadcast read receipts |
-| `src/components/Controls.js` | Press feedback, step track, slide-to-resolve, pickers, banner |
-| `src/theme.js` | Light and dark palettes, theme provider and toggle state |
-| `src/sync.js` | WebSocket bridge to the crowd-ops dev server (replaces its browser-only sync) |
-| `metro.config.js` | Lets Metro import `../crowd-ops/src` and swaps in `src/sync.js` |
+| `App.js` | Fonts, providers, tabs, new-task banner |
+| `src/session.js` | Who you are, polling, your tasks and steps, unread counts, actions |
+| `src/api/` | Server client: endpoints, polling hooks, server clock |
+| `src/screens/` | Task, Map, Chat, Assistant |
+| `src/components/` | Festival map, profile and report sheets, task banner |
+| `src/ui/` | Design system: text, buttons, cards, sheet, tab bar, slide-to-confirm, icons |
+| `src/theme.js` | Light and dark palettes, type scale, easing curves |
+| `src/labels.js` | Romanian labels for task types, departments, statuses, steps |
+| `scripts/build-map-assets.ts` | Builds `assets/map/` |
