@@ -92,7 +92,8 @@ export interface Heat {
   limit: number;
   people: number;
   hotspots: Hotspot[];
-  image: { url: string; x: number; y: number; w: number; h: number };
+  /** null: no data for the chosen moment. */
+  image: { url: string; x: number; y: number; w: number; h: number } | null;
 }
 
 export interface Receipt { tool: string; ok: boolean; summary: string; task_id?: string; channel_id?: string }

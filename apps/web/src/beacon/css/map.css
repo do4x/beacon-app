@@ -143,3 +143,31 @@
 /* A soft wash under the top overlays: calmer behind the glass, and the phone's status bar stays legible. */
 .scr-map .mp-top::before { content: ""; position: absolute; z-index: -1; left: -16px; right: -16px; top: calc(-6px - var(--safe-top)); bottom: -76px; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 88%, transparent) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 62%, transparent 100%); pointer-events: none; }
 .scr-map .map-layer img:first-child, .scr-map .map-patch { filter: brightness(calc(1 - var(--map-dim))); }
+
+/* ------------------------------------------------------------------ the heatmap's time (HeatTime.tsx), in the layers menu and over the map */
+.ht { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ht-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; border-radius: 22px; background: var(--fill); }
+.ht-seg button { position: relative; height: 38px; padding: 0 2px; border: 0; border-radius: 19px; background: none; color: var(--text-2); font-size: 14px; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; cursor: pointer; transition: background-color .16s, color .16s; }
+.ht-seg button::after { content: ""; position: absolute; inset: -3px 0; }
+.ht-seg button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
+.ht-night { position: relative; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 16px; background: var(--fill); font-size: 14px; font-weight: 500; }
+.ht-night span { color: var(--text-2); }
+.ht-night select { flex: 1; width: 0; height: 46px; margin: 0 -28px 0 0; padding: 0 28px 0 0; border: 0; background: none; color: var(--text); font: 600 15px/20px var(--font); text-overflow: ellipsis; appearance: none; cursor: pointer; }
+.ht-night option { background: var(--card); color: var(--text); }
+.ht-night svg { flex: none; pointer-events: none; }
+.ht-hour { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; }
+.ht-hour input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.app .ht-said { margin: 0 2px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.app.theme-light .ht-said.bad { color: #B42318; }
+.app.theme-dark .ht-said.bad { color: #FF8A7E; }
+.scr-map .ht-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.scr-map .ht-pill { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 13px; border-radius: 20px; font-size: 13.5px; font-weight: 500; color: var(--text); white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.scr-map .ht-pill::after { content: ""; position: absolute; inset: -3px 0; }
+.scr-map .ht-pill b { font-weight: 650; }
+.scr-map .ht-pill.moved { background: var(--ink); color: var(--on-ink); border-color: transparent; }
+.scr-map .ht-card { padding: 12px 16px 16px; }
+.ht-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.scr-map .mp-layers { width: 312px; }
+.scr-map .mp-lyr-time { padding: 2px 8px 14px; }
+.scr-map .mp-lyr-time + .mp-lyr::before { content: ""; position: absolute; top: 0; left: 58px; right: 10px; height: 1px; background: var(--line); }
+.scr-map .mp-row-now { color: var(--text-2); font-weight: 500; }

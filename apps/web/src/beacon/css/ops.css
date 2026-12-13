@@ -4,15 +4,12 @@
 .op-map .op-topbtns { display: flex; gap: 10px; }
 .op-map .op-me { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; }
 .op-map .op-me .me-btn { margin: 0; }
-.op-map .mp-top > .op-views, .op-map .mp-top > .op-time { pointer-events: auto; }
 .op-map .op-views { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 24px; }
 .op-map .op-views button { position: relative; height: 38px; padding: 0 4px; border: 0; border-radius: 19px; background: none; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-2); cursor: pointer; transition: background-color .16s, color .16s; }
 .op-map .op-views button[aria-checked=true] { background: var(--ink); color: var(--on-ink); }
 .op-map .op-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; padding: 10px 14px; font-size: 13px; line-height: 18px; font-weight: 500; }
 .op-map .op-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .op-map .op-legend i { width: 11px; height: 11px; flex: none; border-radius: 3px; box-shadow: 0 0 0 1px var(--line-strong); }
-.op-map .op-time { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px 0 12px; border-radius: 20px; font-size: 13.5px; font-weight: 500; color: var(--text); cursor: pointer; }
-.op-map .op-time b { font-weight: 650; }
 .op-map .op-ctrls { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .op-map .op-all { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px 0 16px; border-radius: 20px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); pointer-events: auto; cursor: pointer; }
 .op-map .op-all::after { content: ""; position: absolute; inset: -3px 0; }
@@ -97,8 +94,9 @@
 .op-cameras .op-3d .m3-sky { top: calc(var(--safe-top) + 120px); }
 .op-3d .m3-sky button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; }
 .op-3d .m3-sky button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
+.op-map .mp-top > .op-views { pointer-events: auto; }
 .op-map.is3d .mp-legend { display: none; }
-.op-map.is3d .op-time { margin-top: 56px; }
+.op-map.is3d .ht-pills { margin-top: 56px; }
 
 /* ------------------------------------------------------------------ sheets */
 .op-hero { display: flex; align-items: center; gap: 14px; }
@@ -127,17 +125,12 @@
 .op-free > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .op-freen { font-size: 17px; font-weight: 600; color: var(--text); }
 .op-two { display: grid; gap: 10px; }
+.card.op-heat { padding: 0; overflow: hidden; }
+.op-heat-time { padding: 2px 16px 16px; }
 .op-two > .btn { width: 100%; }
 .app .op-label { margin: 18px 4px 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
 .app .op-intro { margin: 12px 2px 12px; }
 .op-sheet .card .pills { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
-.op-select { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 10px; padding: 0 14px; border-radius: 16px; background: var(--fill); font-size: 14px; font-weight: 500; }
-.op-select span { color: var(--text-2); }
-.op-select select { flex: 1; width: 0; height: 48px; margin: 0 -28px 0 0; padding: 0 28px 0 0; border: 0; background: none; color: var(--text); font: 600 15px/20px var(--font); text-overflow: ellipsis; appearance: none; cursor: pointer; }
-.op-select option { background: var(--card); color: var(--text); }
-.op-select svg { flex: none; pointer-events: none; }
-.op-range { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 8px; font-size: 16px; }
-.op-range input { flex: 1; height: 44px; margin: 0; accent-color: var(--ink); }
 .op-swatch { width: 36px; height: 36px; flex: none; border-radius: 10px; background-size: 5px 5px; }
 .op-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
 .op-dens small { font-size: 13px; font-weight: 500; color: var(--text-2); }

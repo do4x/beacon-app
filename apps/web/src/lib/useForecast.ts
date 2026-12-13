@@ -30,6 +30,7 @@ export function useForecast(enabled: boolean, base: SnapshotFile | null) {
   const [nights, setNights] = useState<Night[]>([]);
   const [now, setNow] = useState<string | null>(null); // the server's clock (the demo night), not the browser's
   const [err, setErr] = useState<string | null>(null);
+  const [got, setGot] = useState<When | null>(null); // the moment `data` or `err` is about
 
   useEffect(() => {
     if (!enabled) return;
@@ -38,8 +39,8 @@ export function useForecast(enabled: boolean, base: SnapshotFile | null) {
     const load = () => {
       api<{ acum: string; nopti: Night[] }>("/api/cameras/forecast/status").then((s) => { if (!off) { setNights(s.nopti); setNow(s.acum); } }, () => {});
       api<ForecastFile>(`/api/cameras/forecast?${q}`).then(
-        (d) => { if (!off) { setData(d); setErr(null); } },
-        (e) => { if (!off) { setData(null); setErr((e as Error).message); } },
+        (d) => { if (!off) { setData(d); setErr(null); setGot(when); } },
+        (e) => { if (!off) { setData(null); setErr((e as Error).message); setGot(when); } },
       );
     };
     const first = setTimeout(load, 150); // the slider fires on every step
@@ -56,9 +57,19 @@ export function useForecast(enabled: boolean, base: SnapshotFile | null) {
     });
     return { ...data, camere };
   }, [base, data]);
-  return { when, setWhen, snap, nights, now, err };
+  const moved = !("plus" in when) || when.plus !== 0;
+  return {
+    when, setWhen, snap, nights, now, err,
+    /** Another moment than now was chosen. */
+    moved,
+    /** There is nothing to show for it. */
+    missing: moved && !!err,
+    /** The answer for the chosen moment is on its way. */
+    busy: enabled && got !== when,
+    /** The hour of the recorded snapshot, shown for "now" when the prediction server does not answer. */
+    recorded: base?.ts ?? null,
+  };
 }
-
 
 /** The moment shown, the night it belongs to, and how to change it. */
 export function timeControl({ when, setWhen, nights, now }: ForecastCtl) {
@@ -68,5 +79,12 @@ export function timeControl({ when, setWhen, nights, now }: ForecastCtl) {
   const night = nightAt(ts);
   const tonight = nightAt(now); // the night in progress; selected by default, and picking it goes back to "Acum"
   const pick = (n: Night) => { if (n === tonight) return setWhen({ plus: 0 }); const peak = `${n.data}T22:30`; setWhen({ ts: peak >= firstStep(n) && peak <= n.inchidere ? peak : firstStep(n) }); };
-  return { plus, ts, night, pick };
+  return { plus, ts, night, tonight, pick };
+}
+
+/** The hours of a night, every 10 minutes. `from`: start with this moment (tonight starts now). */
+export function hourSteps(n: Night, from: string | null) {
+  const steps = from ? [from] : [];
+  for (let t = firstStep(n); t <= n.inchidere; t = addMin(t, STEP_MIN)) if (!from || t > from) steps.push(t);
+  return steps;
 }

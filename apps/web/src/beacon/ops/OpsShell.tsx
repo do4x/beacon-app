@@ -1,6 +1,6 @@
 "use client";
 // /operatiuni: four phone screens for whoever runs the night. Alerte, Incidente and Camere on the map, Semnale as a list.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { INTENT_LABEL, INTENT_META, WINDOW_MIN } from "../../lib/opsLabels.ts";
 import { Frame, type Tab } from "../Frame.tsx";
 import { fmtNum } from "../labels.ts";
@@ -85,6 +85,9 @@ function useLast(id: string | undefined) {
 function Phones() {
   const { ui, setTab, use, alerts, cases, cams } = useOps();
   const channel = useStore((s) => s.openChannel);
+  // The badge counts the places crowded now, also while the map shows a forecast.
+  const crowded = useRef(0);
+  if (!cams.forecast.moved && !cams.forecast.busy) crowded.current = cams.hot.length;
   // A conversation covers the phone it was opened from.
   const [chat, setChat] = useState<{ id: string | null; on: OpsTab }>({ id: channel, on: ui.tab });
   if (chat.id !== channel) setChat({ id: channel, on: chat.id && channel ? chat.on : ui.tab });
@@ -94,7 +97,7 @@ function Phones() {
       tab={ui.tab}
       onTab={setTab}
       onUse={use}
-      badges={() => ({ alerts: alerts.length, incidents: cases.filter((c) => !c.resolved).length, cameras: cams.hot.length })}
+      badges={() => ({ alerts: alerts.length, incidents: cases.filter((c) => !c.resolved).length, cameras: crowded.current })}
       cover={(on) => (chat.id && chat.on === on ? <ChatScreen /> : null)}
       sheets={(on, alone) => <Sheets on={on} alone={alone} />}
       toastOn="incidents"

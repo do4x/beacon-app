@@ -1,15 +1,15 @@
 "use client";
 // Alerte, Incidente, Camere: the same full-screen map as the team's, each with its own question. Glass header on top,
 // the crowd's legend under it, round controls, one card at the bottom. Everything else opens in a sheet.
-import { Suspense, lazy, useMemo, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { pointInPolygon } from "../../../../../packages/shared/geo.ts";
 import { hhmm, shortStage, stagesOf } from "../../../../../packages/shared/lineup.ts";
 import { pressureColor } from "../../../../../packages/shared/pressure.ts";
 import { alertMeta } from "../../lib/opsLabels.ts";
 import { COL, REASON, VIEWS, camSpot, fmt, type CamView } from "../../lib/useCameras.ts";
-import { timeControl } from "../../lib/useForecast.ts";
 import { serverNow } from "../clock.ts";
 import { STATUS, deptMeta } from "../labels.ts";
+import { HeatCard, HeatPill } from "../HeatTime.tsx";
 import { MAP, MapView, type Frame, type Pin, type Shape } from "../MapView.tsx";
 import { Legend, MateCard } from "../screens/MapScreen.tsx";
 import { sel, setState, useScheme, useStore } from "../store.ts";
@@ -46,6 +46,11 @@ function OpsMap({ tab }: { tab: MapTab }) {
   const zone = m.zone ? data.zones.find((z) => z.id === m.zone) ?? null : null;
   const mate = m.mate ? sel.person(s, m.mate) : null;
   const { plan, layers, selected, down } = cams;
+
+  // The heatmap's hour, in the card slot until something else on the map is picked.
+  const heatOn = tab === "cameras" ? layers.heat : m.heat;
+  const [timing, setTiming] = useState(false);
+  useEffect(() => setTiming(false), [m.item, m.zone, m.mate, selected, heatOn]);
 
   // ---------------------------------------------------------------- pins
   // Alerts and open cases on both maps (the other tab's are smaller and lead there), stages, cameras, the new incident.
@@ -110,6 +115,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
   })();
 
   const onTap = (p: Point) => {
+    if (timing) return setTiming(false);
     if (mate) return setMap(tab, { mate: null });
     if (tab === "cameras") { cams.select(null); if (!cams.cellClick(p)) cams.setCell(null); return; }
     if (tab === "incidents") return setUi({ draft: ui.draft ? null : p });
@@ -119,9 +125,6 @@ function OpsMap({ tab }: { tab: MapTab }) {
     look(tab, a ? { item: a.id } : { zone: z.id });
   };
 
-  const time = timeControl(cams.forecast);
-  const moved = time.plus !== 0 && time.ts;
-  const heatOn = tab === "cameras" ? layers.heat : m.heat;
   const reveal = mate?.last_gps ? { x: mate.last_gps.x, y: mate.last_gps.y, key: mate.id } : null;
   const back = m.all && (tab === "cameras" ? selected != null : at != null); // from the whole festival to what is in front
 
@@ -138,9 +141,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
         {(Object.keys(VIEWS) as CamView[]).map((v) => <button key={v} type="button" role="radio" aria-checked={cams.view === v} onClick={() => { cams.setView(v); cams.setCell(null); }}>{VIEWS[v].label}</button>)}
       </div> : null}
       {heatOn ? <Legend heat={o.heat} /> : tab === "cameras" ? <PlanLegend /> : null}
-      {moved && heatOn ? <button type="button" className="op-time glass" onClick={() => cams.forecast.setWhen({ plus: 0 })} aria-label={`Predicție pentru ${time.ts!.slice(11)}. Înapoi la acum.`}>
-        <Icon name="clock" size={16} stroke={2} /><span>{cams.forecast.err ? "Fără predicție" : "Predicție"} · {time.plus == null ? `${time.ts!.slice(8, 10)}.${time.ts!.slice(5, 7)}, ` : ""}{time.ts!.slice(11)}</span><b>Înapoi la acum</b>
-      </button> : null}
+      {heatOn ? <HeatPill f={cams.forecast} open={timing} onOpen={() => setTiming(!timing)} /> : null}
     </div>
     <div className="mp-bottom">
       <div className="op-ctrls">
@@ -155,7 +156,8 @@ function OpsMap({ tab }: { tab: MapTab }) {
       </div>
       <div className="mp-cardslot" ref={cardRef}>
         {s.notice ? <div className="op-notice"><Notice kind={s.notice.kind} icon={s.notice.icon} text={s.notice.text} action={<IconButton icon="close" label="Închide" size={28} iconSize={15} variant="plain" onClick={() => setState({ notice: null })} />} /></div> : null}
-        {mate ? <MateCard key={mate.id} s={s} p={mate} me={me} task={null} coordinator={false} onClose={() => setMap(tab, { mate: null })} />
+        {timing && heatOn ? <HeatCard f={cams.forecast} onClose={() => setTiming(false)} />
+          : mate ? <MateCard key={mate.id} s={s} p={mate} me={me} task={null} coordinator={false} onClose={() => setMap(tab, { mate: null })} />
           : tab === "cameras" ? <CamerasCard />
             : zone ? <ZoneCard zone={zone} onClose={() => look(tab, {})} />
               : tab === "incidents" && ui.draft ? <DraftCard at={ui.draft} onClose={() => setUi({ draft: null })} />

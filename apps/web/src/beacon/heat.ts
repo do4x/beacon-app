@@ -37,7 +37,7 @@ function withPolygons(base: SnapshotFile, now: Forecast): SnapshotFile {
   return { ...now, camere: now.camere.flatMap((c) => { const b = by.get(c.camera_id); return b ? [{ ...c, camp_vizual_detinut: b.camp_vizual_detinut, camp_vizual_detinut_complet: b.camp_vizual_detinut_complet }] : []; }) };
 }
 
-function drawHeat(plan: Plan, snap: SnapshotFile): Heat {
+export function drawHeat(plan: Plan, snap: SnapshotFile): Heat {
   const { coloane: cols, randuri: rows, celula_m: cell, celule } = plan.grid;
   const scale = densityScale(snap);
   const density = new Float32Array(cols * rows).fill(NaN);
@@ -66,15 +66,26 @@ function drawHeat(plan: Plan, snap: SnapshotFile): Heat {
   };
 }
 
+/** A moment without data: the scale stays, the crowd goes. */
+export const emptyHeat = (h: Heat): Heat => ({ ...h, people: 0, hotspots: [], image: null });
+
+export interface Crowd { plan: Plan; base: SnapshotFile }
+let crowd: Promise<Crowd> | null = null;
+/** The cameras' plan and the recorded snapshot (~3 MB), loaded once. */
+export function loadCrowd(): Promise<Crowd> {
+  crowd ??= Promise.all([
+    api<SceneFile>("/api/cameras/scene"), api<CamerasFile>("/api/cameras/cameras"), api<GridFile>("/api/cameras/grid"),
+    api<ReportFile>("/api/cameras/report"), api<SnapshotFile>("/api/cameras/snapshot"),
+  ]).then(([scene, cameras, grid, report, base]) => ({ plan: loadPlan(scene, cameras, grid, report), base }));
+  crowd.catch(() => { crowd = null; });
+  return crowd;
+}
+
 /** Keeps the crowd up to date; returns what stops it. Any failure keeps what is on the map. */
 export function loadHeat(onHeat: (h: Heat) => void) {
   let stopped = false, last = "", timer: ReturnType<typeof setInterval> | undefined;
   (async () => {
-    const [scene, cameras, grid, report, base] = await Promise.all([
-      api<SceneFile>("/api/cameras/scene"), api<CamerasFile>("/api/cameras/cameras"), api<GridFile>("/api/cameras/grid"),
-      api<ReportFile>("/api/cameras/report"), api<SnapshotFile>("/api/cameras/snapshot"),
-    ]);
-    const plan = loadPlan(scene, cameras, grid, report);
+    const { plan, base } = await loadCrowd();
     const update = async () => {
       if (document.hidden && last) return;
       const snap = await api<Forecast>("/api/cameras/forecast?plus=0").then((f) => withPolygons(base, f), () => base);

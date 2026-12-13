@@ -7,6 +7,8 @@ import { kindOf, kindMeta, deptMeta, ROLE_WORD, STATUS, STATUS_COLOR, firstName,
 import { getState, useStore, sel, actions, useScheme } from "../store.ts";
 import { cx, Icon, Button, IconButton, Chip, KindBadge, Avatar, Fig, Switch, Kicker } from "../ui.tsx";
 import { useOverlays } from "../useOverlays.ts";
+import { HeatCard, HeatControls, HeatPill, useHeatAt } from "../HeatTime.tsx";
+import type { ForecastCtl } from "../../lib/useForecast.ts";
 import { zoneAt, metres } from "../places.ts";
 import { MapView, MAP, heatClass } from "../MapView.tsx";
 import type { Person, Task, Route, Hotspot, Heat, State, StaffStatus, Point, MapFocus } from "../types.ts";
@@ -54,8 +56,12 @@ export function MapScreen() {
   const heatOn = map.heat;
   const teamOn = map.team;
   const focus = map.focus;
+  // `heat` is the crowd now: what the cards advise. `shown` is the moment picked for the map.
   const heat = s.heat;
+  const { forecast, heat: shown } = useHeatAt(heat, heatOn);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
+  const timing = timeOpen && heatOn;
 
   const { root, topRef, cardRef, pad } = useOverlays();
 
@@ -106,7 +112,7 @@ export function MapScreen() {
 
   // Hotspots worth a figure on the map, as in the app: the ones to watch (heat.json "watch", 3,5 pers/m²) and up.
   // The heat layer shows the rest by colour; more figures would only crowd the pins.
-  const hotspots = heat.hotspots.filter((h) => h.max >= heat.watch);
+  const hotspots = shown.hotspots.filter((h) => h.max >= shown.watch);
 
   // My other open tasks (coordinators often hold two): small pins; tap one to look at it here.
   const otherTasks = myTasks.filter((t) => t.id !== task?.id && t.x != null);
@@ -160,6 +166,7 @@ export function MapScreen() {
     const m = getState().map;
     if (m.focus !== 'auto' || m.mate) actions.setMap({ focus: 'auto', mate: null });
     setLayersOpen(false);
+    setTimeOpen(false);
   }, [s.meId, task?.id]);
   // Closing a card or the menu gives the keyboard focus back to what opened it (after the re-render).
   const refocus = (...sels: string[]) => setTimeout(() => {
@@ -170,6 +177,7 @@ export function MapScreen() {
   const openMate = (id: string, from: 'pin' | 'chip') => {
     openedFrom.current = from;
     setLayersOpen(false);
+    setTimeOpen(false);
     actions.setMap({ mate: id });
   };
   const closeMate = () => {
@@ -182,13 +190,19 @@ export function MapScreen() {
     setLayersOpen(false);
     if (inMenu) refocus('.mp-layers-wrap button');
   };
+  const closeTime = () => {
+    const inCard = cardRef.current?.contains(document.activeElement);
+    setTimeOpen(false);
+    if (inCard) refocus('.ht-pill');
+  };
   const onTap = () => {
     if (layersOpen) closeLayers();
+    else if (timing) closeTime();
     else if (mateId) closeMate();
   };
   useEffect(() => {
-    if (!layersOpen && !mateId) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (layersOpen) closeLayers(); else closeMate(); } };
+    if (!layersOpen && !timing && !mateId) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (layersOpen) closeLayers(); else if (timing) closeTime(); else closeMate(); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -217,10 +231,11 @@ export function MapScreen() {
             pressed={layersOpen}
             onClick={() => { setLayersOpen((o) => !o); }}
           />
-          {layersOpen ? <Layers heatOn={heatOn} teamOn={teamOn} teamCount={teamCount} /> : null}
+          {layersOpen ? <Layers heatOn={heatOn} teamOn={teamOn} teamCount={teamCount} forecast={forecast} /> : null}
         </div>
       </div>
-      {heatOn ? <Legend heat={heat} /> : null}
+      {heatOn ? <Legend heat={shown} /> : null}
+      {heatOn ? <HeatPill f={forecast} open={timing} onOpen={() => { setLayersOpen(false); setTimeOpen(!timing); }} /> : null}
     </div>
     <div className="mp-bottom">
       <div className="mp-ctrls">
@@ -235,7 +250,9 @@ export function MapScreen() {
         {myPos ? <IconButton icon="locate" label="Centrează pe mine" variant="glass" size={48} iconSize={22} onClick={() => reframe('me')} /> : null}
       </div>
       <div className="mp-cardslot" ref={cardRef}>
-        {mate
+        {timing
+          ? <HeatCard f={forecast} onClose={closeTime} />
+          : mate
           ? <MateCard key={mate.id} s={s} p={mate} me={me} task={task} coordinator={coordinator} onClose={closeMate} />
           : task
             ? <TaskCard key={task.id} task={task} route={route} coordinator={coordinator} crew={crew} onMate={(id) => openMate(id, 'chip')} />
@@ -246,8 +263,9 @@ export function MapScreen() {
                 crowd={crowd}
                 spot={spot}
                 myPos={myPos}
+                now={forecast.moved && heatOn}
                 onMe={() => reframe('me')}
-                onSpot={() => { actions.setMap({ heat: true }); reframe('spot'); }}
+                onSpot={() => { forecast.setWhen({ plus: 0 }); actions.setMap({ heat: true }); reframe('spot'); }}
               />
               : <div className="mp-card mp-note">
                 <span className="t-callout c-2 grow">Contul ales nu mai există pe server. Alege altul din profil.</span>
@@ -257,7 +275,7 @@ export function MapScreen() {
     </div>
     <MapView
       night={scheme === 'dark'}
-      heat={heatOn ? heat.image : null}
+      heat={heatOn ? shown.image : null}
       me={myPos}
       target={target}
       route={route?.points}
@@ -285,13 +303,14 @@ export function MapScreen() {
 }
 
 // ------------------------------------------------------------------ layers menu
-function Layers({ heatOn, teamOn, teamCount }: { heatOn: boolean; teamOn: boolean; teamCount: number }) {
+function Layers({ heatOn, teamOn, teamCount, forecast }: { heatOn: boolean; teamOn: boolean; teamCount: number; forecast: ForecastCtl }) {
   return <div className="mp-layers glass" role="group" aria-label="Straturi">
     <label className="mp-lyr" htmlFor="mp-lyr-heat">
       <span className="mp-lyr-ic k-aglomeratie"><Icon name="flame" size={19} stroke={2} /></span>
       <span className="grow"><span className="mp-lyr-t">Aglomerație</span><span className="mp-lyr-s">Densitatea mulțimii</span></span>
       <Switch id="mp-lyr-heat" checked={heatOn} label="Aglomerație" onChange={(v) => actions.setMap({ heat: v })} />
     </label>
+    {heatOn ? <div className="mp-lyr-time"><HeatControls f={forecast} /></div> : null}
     <label className="mp-lyr" htmlFor="mp-lyr-team">
       <span className="mp-lyr-ic k-me"><Icon name="users" size={19} stroke={2} /></span>
       <span className="grow">
@@ -396,7 +415,7 @@ function TaskCard({ task, route, coordinator, crew, onMate }: { task: Task; rout
 
 // Each crowd class in the signal colours (tokens.css k-classes), for icon tiles.
 const SIGNAL = { liber: 'ok', aerisit: 'ok', plin: 'warn', monitor: 'aglomeratie', risc: 'crit' };
-function IdleCard({ me, zone, crowd, spot, myPos, onMe, onSpot }: { me: Person; zone: Zone | null; crowd: ZoneCrowd | null; spot: Spot | null; myPos: Point | null; onMe: () => void; onSpot: () => void }) {
+function IdleCard({ me, zone, crowd, spot, myPos, now, onMe, onSpot }: { /** The map shows another moment: say that the card does not. */ now: boolean; me: Person; zone: Zone | null; crowd: ZoneCrowd | null; spot: Spot | null; myPos: Point | null; onMe: () => void; onSpot: () => void }) {
   const zoneName = zone?.name ?? me.zone_name;
   const near = spot?.m != null && spot.m < 60;
   const [sv, su] = fmtDist(spot?.m);
@@ -410,7 +429,7 @@ function IdleCard({ me, zone, crowd, spot, myPos, onMe, onSpot }: { me: Person; 
     >
       <span className="mp-row-ic k-me"><Icon name="locate" size={20} stroke={2} /></span>
       <span className="grow">
-        <span className="mp-row-t">{'Zona ta: '}{zoneName}</span>
+        <span className="mp-row-t">{now ? 'Zona ta acum: ' : 'Zona ta: '}{zoneName}</span>
         {crowd
           ? <span className="mp-row-s">
             <i className={`mp-dd d-${crowd.cls}`} />
@@ -428,7 +447,7 @@ function IdleCard({ me, zone, crowd, spot, myPos, onMe, onSpot }: { me: Person; 
       >
         <span className={`mp-row-ic k-${SIGNAL[heatClass(spot.max)]}`}><Icon name="flame" size={20} stroke={2} /></span>
         <span className="grow">
-          <span className="mp-row-t">{near ? 'Ești lângă' : 'Evită'}{' '}{spot.zone ?? 'zona aglomerată'}</span>
+          <span className="mp-row-t">{near ? 'Ești lângă' : now ? 'Evită acum' : 'Evită'}{' '}{spot.zone ?? 'zona aglomerată'}</span>
           <span className="mp-row-s">
             <i className={`mp-dd d-${heatClass(spot.max)}`} />
             {shortLabel(crowdLabel(heatClass(spot.max)))}

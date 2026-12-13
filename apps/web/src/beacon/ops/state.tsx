@@ -13,7 +13,7 @@ import { crowdTotals, rasterCanvas, useCameras, type CamerasCtl } from "../../li
 import { useLineupData, type LineupData } from "../../lib/useLineup.ts";
 import { useOpsData } from "../../lib/useOpsData.ts";
 import { serverNow } from "../clock.ts";
-import { SAMPLE_HEAT } from "../heat.ts";
+import { SAMPLE_HEAT, emptyHeat } from "../heat.ts";
 import { kindMeta, kindOf } from "../labels.ts";
 import { actions, useStore } from "../store.ts";
 import type { Heat, OpsTab, Ops as StaffOps, Point, Task } from "../types.ts";
@@ -180,7 +180,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   const alerts = useMemo(() => data.alerts.filter((a) => a.status !== "resolved"), [data.alerts]);
   const slow = Math.floor(Date.now() / 5000); // a new incident stops "assigning" by the clock
   const cases = useMemo(() => casesOf(incidents, staff.tasks, zoneName), [incidents, staff.tasks, zoneName, slow]);
-  const heat = useMemo(() => heatOf(cams), [cams.plan, cams.heat, cams.density, cams.scale, cams.crowd, cams.down]) ?? liveHeat; // eslint-disable-line react-hooks/exhaustive-deps
+  const heat = useMemo(() => heatOf(cams), [cams.plan, cams.heat, cams.density, cams.scale, cams.crowd, cams.down]) ?? (cams.forecast.missing ? emptyHeat(liveHeat) : liveHeat); // eslint-disable-line react-hooks/exhaustive-deps
   const step = Math.floor(serverNow() / 15_000);
   const lineup = useMemo(() => (lineupData ? buildLineup(lineupData.events, lineupData.pois, lineupData.artists, serverNow()) : []), [lineupData, step]);
 
@@ -193,7 +193,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
     use: (tab) => setUi({ tab }),
     open: (name, tab, id) => setUi({ sheet: { name, tab, id } }),
     close: () => setUi({ sheet: null }),
-    set3d: (tab) => { if (tab && tab !== "cameras") cams.setView("crowd"); setUi({ mode3d: tab }); },
+    set3d: (tab) => { if (tab && tab !== "cameras") { const { heat: on } = ui.maps[tab]; cams.setView("crowd"); cams.setLayers((l) => ({ ...l, heat: on })); } setUi({ mode3d: tab }); },
     reload: () => Promise.all([data.reload(), actions.refresh()]),
     chat: (id) => { setUi({ sheet: null }); void actions.lookInto(id); },
   };

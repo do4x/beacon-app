@@ -154,7 +154,8 @@ export function useCameras(enabled: boolean, heatFirst = true, keepHeat = false)
   const [file, setFile] = useState<SnapshotFile | null>(null);
   // Now, +10 / +20 / +30 min or another night, from the prediction server; without it, the snapshot file.
   const forecast = useForecast(enabled, file);
-  const snap = forecast.snap ?? file;
+  // The phone screens (keepHeat) leave the map empty when the chosen moment has no forecast.
+  const snap = forecast.snap ?? (keepHeat && forecast.missing ? null : file);
   const loading = useRef(false);
 
   // The plan files are large (~3 MB): load them the first time the camera layer is switched on.

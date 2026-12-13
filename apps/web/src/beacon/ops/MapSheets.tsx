@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { ARTIST_TYPE, duration, hhmm, inTime, stageColor, type StageLineup, type StageSlot } from "../../../../../packages/shared/lineup.ts";
 import { api } from "../../lib/api.ts";
 import { WINDOW_MIN } from "../../lib/opsLabels.ts";
-import { snapSource, STEP_MIN, addMin, firstStep, ms, timeControl } from "../../lib/useForecast.ts";
 import type { GridMode, Layers } from "../../lib/useCameras.ts";
 import { serverNow } from "../clock.ts";
+import { HeatControls } from "../HeatTime.tsx";
 import { deN, fmtNum } from "../labels.ts";
 import type { OpsTab } from "../types.ts";
 import { Button, Chip, Empty, Icon, List, Pills, Section, Segmented, Sheet, Switch, cx, useTick } from "../ui.tsx";
@@ -33,41 +33,25 @@ export function LayersSheet({ open, onClose, tab }: { open: boolean; onClose: ()
 function LayersBody({ tab }: { tab: MapTab }) {
   const { ui, setMap, setUi, set3d, cams, staff, demo, open } = useOps();
   const m = ui.maps[tab], is3d = ui.mode3d === tab;
-  const { layers, setLayers, snap, forecast } = cams;
-  const { plus, ts, night, pick } = timeControl(forecast);
+  const { layers, setLayers } = cams;
   const heat = tab === "cameras" ? layers.heat : m.heat;
   const plan: [Single, string, string][] = [["cams", "Toate camerele", "camera"], ["fov", "Teren acoperit", "eye"], ["blind", "Zone oarbe", "alert"],
     ...(is3d ? [["frustums", "Câmpul fiecărei camere", "signal"]] : [["suggestions", "Sugestii de camere", "plus"], ["obstacles", "Obstacole", "lock"], ["mounts", "Puncte de montare", "pin"]]) as [Single, string, string][]];
   return (
     <div className="op-sheet">
-      <div className="op-two">
+      <div className="card op-heat">
+        <Toggle icon="flame" kind="aglomeratie" title="Aglomerație" sub="Densitatea mulțimii" on={heat} set={(on) => { if (tab === "cameras" || is3d) setLayers((l) => ({ ...l, heat: on })); if (tab !== "cameras") setMap(tab, { heat: on }); }} />
+        {heat ? <div className="op-heat-time"><HeatControls f={cams.forecast} /></div> : null}
+      </div>
+      <div className="op-two" style={{ marginTop: 14 }}>
         <Segmented label="Tipul hărții" value={is3d ? "3d" : "2d"} onChange={(v) => set3d(v === "3d" ? tab : null)} options={[{ value: "2d", label: "2D" }, { value: "3d", label: "3D" }]} />
         {is3d ? null : <Segmented label="Fundal" value={ui.satellite ? "sat" : "map"} onChange={(v) => setUi({ satellite: v === "sat" })} options={[{ value: "map", label: "Ilustrație" }, { value: "sat", label: "Satelit" }]} />}
       </div>
-
-      <List style={{ marginTop: 16 }}>
-        <Toggle icon="flame" kind="aglomeratie" title="Aglomerație" sub="Densitatea mulțimii" on={heat} set={(on) => (tab === "cameras" ? setLayers((l) => ({ ...l, heat: on })) : setMap(tab, { heat: on }))} />
-        {is3d ? null : <>
-          <Toggle icon="signal" kind="warn" title="Presiune pe zone" sub={`Mesaje și incidente, ultimele ${WINDOW_MIN} minute`} on={m.zones} set={(zones) => setMap(tab, { zones })} />
-          <Toggle icon="music" kind="tehnic" title="Scene" sub="Cine cântă acum" on={m.stages} set={(stages) => setMap(tab, { stages })} />
-          <Toggle icon="users" kind="me" title="Echipă" sub={`${deN(staff.people.filter((p) => p.on_shift).length, "coleg", "colegi")} în tură`} on={m.team} set={(team) => setMap(tab, { team, ...(team ? {} : { mate: null }) })} />
-        </>}
-      </List>
-
-      <Section title="Ora aglomerației">
-        <div className="card op-pad">
-          <Pills label="Ora" value={plus == null ? "" : String(plus)} onChange={(v) => forecast.setWhen({ plus: Number(v) })} options={[0, 10, 20, 30].map((n) => ({ value: String(n), label: n ? `+${n} min` : "Acum" }))} />
-          {forecast.nights.length ? <label className="op-select"><span>Seara</span>
-            <select value={night?.noapte_id ?? ""} onChange={(e) => { const n = forecast.nights.find((x) => x.noapte_id === e.target.value); if (n) pick(n); else forecast.setWhen({ plus: 0 }); }}>
-              {night ? null : <option value="">Altă seară…</option>}
-              {forecast.nights.map((n) => <option key={n.noapte_id} value={n.noapte_id}>{n.data.slice(8)}.{n.data.slice(5, 7)} · {n.nume}</option>)}
-            </select><Icon name="down" size={16} stroke={2.2} />
-          </label> : null}
-          {night && ts ? <label className="op-range"><input type="range" aria-label="Ora" min={0} max={Math.floor((ms(night.inchidere) - ms(firstStep(night))) / 60_000 / STEP_MIN)}
-            value={Math.max(0, Math.round((ms(ts) - ms(firstStep(night))) / 60_000 / STEP_MIN))} onChange={(e) => forecast.setWhen({ ts: addMin(firstStep(night), Number(e.target.value) * STEP_MIN) })} /><b className="tnum">{ts.slice(11)}</b></label> : null}
-          <p className={cx("t-foot op-why", forecast.err ? "op-bad" : "c-2")}>{forecast.err ? `Predicția nu răspunde: ${forecast.err}` : snap ? `Ora ${snap.ts.slice(11, 16)}, ${snapSource(snap)} (simulat)` : "Se încarcă…"}</p>
-        </div>
-      </Section>
+      {is3d ? null : <List style={{ marginTop: 12 }}>
+        <Toggle icon="signal" kind="warn" title="Presiune pe zone" sub={`Mesaje și incidente, ultimele ${WINDOW_MIN} minute`} on={m.zones} set={(zones) => setMap(tab, { zones })} />
+        <Toggle icon="music" kind="tehnic" title="Scene" sub="Cine cântă acum" on={m.stages} set={(stages) => setMap(tab, { stages })} />
+        <Toggle icon="users" kind="me" title="Echipă" sub={`${deN(staff.people.filter((p) => p.on_shift).length, "coleg", "colegi")} în tură`} on={m.team} set={(team) => setMap(tab, { team, ...(team ? {} : { mate: null }) })} />
+      </List>}
 
       {tab === "cameras" ? <Section title="Planul de camere">
         <List>{plan.map(([k, title, icon]) => <Toggle key={k} icon={icon} kind="neutral" title={title} on={layers[k]} set={(on) => setLayers((l) => ({ ...l, [k]: on }))} />)}</List>
