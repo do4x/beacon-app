@@ -1,10 +1,11 @@
 // The night's concerts over the map: who plays at the chosen moment, who follows, who has finished; when each one starts
 // and ends. The same card on / and /operatiuni.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { duration, hhmm, inTime, shortStage, stageColor } from "../../../../packages/shared/lineup.ts";
+import { duration, hhmm, inTime, shortStage } from "../../../../packages/shared/lineup.ts";
 import { hourSteps, timeControl, type ForecastCtl } from "../lib/useForecast.ts";
 import { serverNow } from "./clock.ts";
 import { momentMs, nightOf, type Concert, type Program } from "./program.ts";
+import { stageVars } from "./stages.ts";
 import { Icon, IconButton, cx } from "./ui.tsx";
 
 export const stageName = (c: Concert) => (c.stage ? shortStage(c.stage.name) : c.event.venue_poi_id);
@@ -16,10 +17,10 @@ const byFame = (a: Concert, b: Concert) => big(b) - big(a) || (b.info?.artist_po
 export function ProgramLine({ program, at, onOpen }: { program: Program | null; at: number; onOpen: () => void }) {
   if (!program) return null;
   const { now, next } = nightOf(program, at), top = [...now].sort(byFame);
-  const said = top.length ? { k: "Cântă", t: top.slice(0, 2).map((c) => c.event.artist).join(", "), n: top.length - 2 } : next[0] ? { k: `La ${hhmm(next[0].start)}`, t: next[0].event.artist, n: 0 } : { k: "Niciun concert", t: "", n: 0 };
+  const said = top.length ? { k: "Cântă", t: top.slice(0, 2).map((c) => c.event.artist).join(", "), n: top.length - 2, who: top.slice(0, 2) } : next[0] ? { k: `La ${hhmm(next[0].start)}`, t: next[0].event.artist, n: 0, who: [next[0]] } : { k: "Niciun concert", t: "", n: 0, who: [] };
   return (
     <button type="button" className="pg-line" aria-label={`Programul serii. ${said.k} ${said.t}${said.n > 0 ? ` și încă ${said.n}` : ""}`} onClick={onOpen}>
-      <Icon name="music" size={17} stroke={2} /><span className="pg-line-k">{said.k}</span><b>{said.t}</b>{said.n > 0 ? <span className="pg-line-n">+{said.n}</span> : null}<span className="pg-line-go">Program<Icon name="right" size={14} stroke={2.2} /></span>
+      <Icon name="music" size={17} stroke={2} />{now.length ? null : <span className="pg-line-k">{said.k}</span>}<b>{said.who.map((c) => <span key={c.event.id} className="st" style={stageVars(c.event.venue_poi_id)}><i />{c.event.artist}</span>)}</b>{said.n > 0 ? <span className="pg-line-n">+{said.n}</span> : null}<span className="pg-line-go">Program<Icon name="right" size={14} stroke={2.2} /></span>
     </button>
   );
 }
@@ -52,7 +53,7 @@ export function ProgramCard({ program, at, moved, f, stage, picked, onStage, onP
     onPick(c);
   };
   const row = (c: Concert, state: "now" | "next" | "over") => (
-    <li key={c.event.id} className={cx("pg-row", state, c.event.id === picked && "picked")} style={{ "--s": stageColor(c.event.venue_poi_id) }}>
+    <li key={c.event.id} className={cx("st pg-row", state, c.event.id === picked && "picked")} style={stageVars(c.event.venue_poi_id)}>
       <button type="button" aria-pressed={c.event.id === picked} onClick={() => choose(c)}>
         <span className="pg-t"><b>{c.event.artist}</b><span className="pg-stage">{stageName(c)}</span></span>
         <span className="pg-s tnum"><span>{hhmm(c.start)} – {hhmm(c.end)}</span><span>{state === "now" ? `mai are ${duration(c.end - at)}` : state === "next" && !moved ? `începe ${inTime(c.start, at)}` : duration(c.end - c.start)}</span></span>
@@ -69,7 +70,7 @@ export function ProgramCard({ program, at, moved, f, stage, picked, onStage, onP
       </div>
       {stages.length > 1 ? <div className="pg-filter" role="group" aria-label="Scena">
         <button type="button" aria-pressed={!only} onClick={() => onStage(null)}>Toate</button>
-        {stages.map((c) => { const id = c.event.venue_poi_id; return <button key={id} type="button" aria-pressed={only === id} style={{ "--s": stageColor(id) }} onClick={() => onStage(only === id ? null : id)}><i />{stageName(c)}</button>; })}
+        {stages.map((c) => { const id = c.event.venue_poi_id; return <button key={id} type="button" className="st" aria-pressed={only === id} style={stageVars(id)} onClick={() => onStage(only === id ? null : id)}><i />{stageName(c)}</button>; })}
       </div> : null}
       <div className="pg-list" tabIndex={-1}>
         {!night || !list ? <p className="pg-none">Se încarcă programul…</p> : <>

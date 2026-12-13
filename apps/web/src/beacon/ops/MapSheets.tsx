@@ -1,10 +1,11 @@
 // What the map shows and when (layers), who plays on which stage, and the demo controls.
 import { useEffect, useState } from "react";
-import { ARTIST_TYPE, duration, hhmm, inTime, stageColor, type StageLineup, type StageSlot } from "../../../../../packages/shared/lineup.ts";
+import { ARTIST_TYPE, duration, hhmm, inTime, type StageLineup, type StageSlot } from "../../../../../packages/shared/lineup.ts";
 import { api } from "../../lib/api.ts";
 import { WINDOW_MIN } from "../../lib/opsLabels.ts";
 import type { GridMode, Layers } from "../../lib/useCameras.ts";
 import { serverNow } from "../clock.ts";
+import { stageVars } from "../stages.ts";
 import { deN, fmtNum } from "../labels.ts";
 import type { OpsTab } from "../types.ts";
 import { Button, Chip, Empty, Icon, List, Pills, Section, Segmented, Sheet, Switch, cx, useTick } from "../ui.tsx";
@@ -68,20 +69,20 @@ export function StageSheet({ id: what, open, onClose, tab }: { id?: string; open
   const now = momentOf(tab);
   const body = () => {
     if (!l || !slot) return <Empty icon="music" title="Niciun concert în următoarele ore" />;
-    const { event: e, info } = slot, color = stageColor(l.stage.id), live = slot.start <= now && now < slot.end;
+    const { event: e, info } = slot, live = slot.start <= now && now < slot.end;
     const facts: [string, string | null | undefined][] = [
       ["Gen", info?.gen_muzical ?? e.genre], ["Tip", info?.tip && (ARTIST_TYPE[info.tip] ?? info.tip)], ["Țara", info?.tara],
       ["Popularitate", info?.artist_popularitate == null ? null : `${info.artist_popularitate} / 100`], ["Vârsta medie a publicului", info?.varsta_medie_public == null ? null : `${info.varsta_medie_public} ani`],
     ];
     const at = l.stage;
     return (
-      <div className="op-sheet" style={{ "--s": color }}>
+      <div className="op-sheet st" style={stageVars(l.stage.id)}>
         <div className="op-act-k"><i />{at.name}{live ? <Chip label="Live acum" kind="crit" dot live /> : <Chip label={`Începe ${inTime(slot.start, now)}`} tone="plain" icon="clock" />}</div>
         <h3 className="t-title1 op-artist">{e.artist}</h3>
         {e.title !== e.artist ? <p className="t-callout c-2">{e.title}</p> : null}
         <div className="card op-pad" style={{ marginTop: 14 }}>
           <Figures items={[{ v: hhmm(slot.start), l: "start" }, { v: hhmm(slot.end), l: "final" }, { v: String(Math.round((slot.end - slot.start) / 60_000)), u: "min", l: "durată" }]} />
-          {live ? <><Bar value={(now - slot.start) / (slot.end - slot.start)} color={color} /><p className="t-foot c-2 op-why">Mai are {duration(slot.end - now)}</p></> : null}
+          {live ? <><Bar value={(now - slot.start) / (slot.end - slot.start)} color="var(--s)" /><p className="t-foot c-2 op-why">Mai are {duration(slot.end - now)}</p></> : null}
         </div>
         <dl className="card op-dl">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {e.description ? <p className="t-foot c-2 op-why">{e.description}{info?.fictiv ? " Artist fictiv." : info ? " Cifre estimate." : ""}</p> : null}

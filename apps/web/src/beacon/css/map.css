@@ -180,7 +180,9 @@
 .pg-line { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 44px; margin: 2px 0 0; padding: 0 4px; border: 0; border-radius: 22px; background: none; color: var(--text); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; transition: background-color .18s, box-shadow .18s; }
 .pg-line > .ic, .pg-line > svg { flex: none; color: var(--text-2); }
 .pg-line-k { flex: none; color: var(--text-2); font-weight: 500; }
-.pg-line b { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-line b { display: flex; gap: 9px; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.pg-line b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pg-line b i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: var(--s); }
 .pg-line-n { flex: none; color: var(--text-2); font-weight: 600; }
 .pg-line-go { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding-left: 6px; font-weight: 600; transition: opacity .18s; }
 .scr-map.sliding .pg-line-go { opacity: 0; }
@@ -194,23 +196,61 @@
 .pg-filter::-webkit-scrollbar { display: none; }
 .pg-filter button { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: var(--fill); color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pg-filter button::before { content: ""; position: absolute; inset: -5px 0; }
-.pg-filter button i, .pg-stage::before { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--s); }
+.pg-filter button i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--s); }
 .pg-filter button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
+.pg-filter .st[aria-pressed=true] { background: var(--s); color: var(--si); }
+.pg-filter .st[aria-pressed=true] i { background: currentColor; }
 .pg-list { flex: 1; min-height: 0; padding: 0 12px 12px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
 .pg-list h3, .pg-list summary { margin: 0; padding: 12px 4px 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-2); }
 .pg-list summary { display: flex; align-items: center; gap: 5px; min-height: 44px; list-style: none; cursor: pointer; }
 .pg-list summary::-webkit-details-marker { display: none; }
 .pg-list details[open] summary svg { transform: rotate(180deg); }
 .pg-list ul { margin: 0; padding: 0; list-style: none; }
-.pg-row { display: flex; align-items: center; gap: 2px; border-radius: 14px; }
+.pg-row { position: relative; display: flex; align-items: center; gap: 2px; border-radius: 12px; }
+.pg-row::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 4px; border-radius: 2px; background: var(--s); }
+.pg-row.now { background: color-mix(in srgb, var(--s) 9%, var(--card)); }
 .pg-row + .pg-row { margin-top: 2px; }
-.pg-row > button:first-child { flex: 1; min-width: 0; padding: 8px 8px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pg-row > button:first-child { flex: 1; min-width: 0; padding: 8px 8px 8px 14px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pg-t { display: flex; align-items: center; gap: 10px; }
 .pg-t b { flex: 1; min-width: 0; font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -0.014em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pg-stage { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 20px; font-weight: 600; }
-.pg-stage::before { content: ""; }
+/* The stage's label: filled while it plays, as on the map. */
+.pg-stage { flex: none; padding: 0 8px; border-radius: 10px; font-size: 13px; line-height: 20px; font-weight: 600; background: color-mix(in srgb, var(--s) 16%, var(--card)); color: var(--st); }
+.pg-row.now .pg-stage { background: var(--s); color: var(--si); }
 .pg-s { display: flex; justify-content: space-between; gap: 10px; margin-top: 2px; font-size: 14px; line-height: 19px; color: var(--text-2); }
 .pg-row.over { opacity: .72; }
-.pg-row.picked { background: var(--fill); }
+.pg-row.picked { box-shadow: inset 0 0 0 2px var(--s); }
 .pg-none { margin: 0; padding: 22px 4px 10px; text-align: center; color: var(--text-2); }
 .pg-note { margin: 12px 4px 0; font-size: 12.5px; line-height: 17px; color: var(--text-2); }
+
+/* A stage's colour (stages.ts): --s the mark, --st text, --si what is written on the mark. */
+.st { --s: var(--sl); --st: var(--tl); --si: var(--il); }
+.theme-dark .st { --s: var(--sd); --st: var(--td); --si: var(--id); }
+.st-areas g { transition: opacity .3s; }
+.st-areas g.dim { opacity: .3; }
+.st-areas polygon, .st-areas circle { fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: stroke-width .3s, stroke-opacity .3s, fill-opacity .3s; }
+.st-areas .glow { stroke: var(--s); stroke-width: 4; stroke-opacity: 0; fill: var(--s); fill-opacity: .1; }
+.st-areas .live .glow { stroke-width: 14; stroke-opacity: .34; fill-opacity: .24; }
+.st-areas .lit .glow { stroke-width: 20; stroke-opacity: .5; }
+.st-areas.clear .glow { fill-opacity: 0; }
+/* A light rim, so the line reads on the heat and on the map alike. */
+.st-areas .edge { stroke: #FFF; stroke-width: 2.5; stroke-opacity: .55; }
+.st-areas .live .edge, .st-areas .lit .edge { stroke-width: 7; stroke-opacity: .9; }
+.st-areas .line { stroke: var(--s); stroke-width: 1.5; stroke-opacity: .75; }
+.st-areas .live .line, .st-areas .lit .line { stroke-width: 4.5; stroke-opacity: 1; }
+.st-pin { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; height: 24px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; transform: translate(-50%, -50%); transition: opacity .3s; }
+.st-pin::after { content: ""; position: absolute; inset: -10px; }
+.st-pin i { width: 14px; height: 14px; border: 2px solid #FFF; border-radius: 50%; background: var(--s); box-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+.st-pin:has(span) i { display: none; }
+.st-pin span { display: inline-flex; align-items: center; gap: 5px; height: 24px; max-width: 250px; padding: 0 8px; border-radius: 12px; border: 1.5px solid #FFF; background: var(--s); color: var(--si); font-size: 12.5px; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); animation: spot-in .26s ease both; }
+.st-pin em { flex: none; font-style: normal; font-weight: 500; }
+/* The artist's label sits above its stage, clear of the crowd figure and of the alerts there. */
+.st-pin:has(b) { transform: translate(-50%, calc(-50% - 30px)); }
+.st-pin b { min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
+/* Zoomed out there is room for the artist only. */
+.map.far .st-pin b { max-width: 104px; }
+.map.far .st-pin span:has(b) em { display: none; }
+.map.far .st-pin span { height: 21px; padding: 0 7px; font-size: 11.5px; }
+.st-pin.dim { opacity: .35; }
+.mpin:has(.st-pin.live) { z-index: 2; }
+.mpin:has(.st-pin.lit) { z-index: 3; }
+@media (prefers-reduced-motion: reduce) { .st-areas *, .st-pin, .st-pin span { transition: none; animation: none; } }

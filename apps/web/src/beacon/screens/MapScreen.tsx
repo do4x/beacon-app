@@ -12,6 +12,7 @@ import { HeatPill, LayersPanel, useHeatAt } from "../HeatTime.tsx";
 import { zoneAt, metres } from "../places.ts";
 import { MapView, MAP, heatClass } from "../MapView.tsx";
 import { ProgramCard, ProgramLine } from "../ProgramCard.tsx";
+import { StageAreas, stageMarks } from "../Stages.tsx";
 import { momentMs, useProgram, type Concert } from "../program.ts";
 import { timeControl } from "../../lib/useForecast.ts";
 import type { Person, Task, Route, Hotspot, Heat, State, StaffStatus, Point, MapFocus } from "../types.ts";
@@ -66,6 +67,7 @@ export function MapScreen() {
   const layersOpen = !!panel;
   const setLayersOpen = (on: boolean) => setPanel(on ? 'layers' : false);
   const program = useProgram();
+  const [stagesOn, setStagesOn] = useState(false);
   const moved = heatOn && forecast.moved;
   const shownTs = moved ? timeControl(forecast).ts : null;
   const at = shownTs ? momentMs(shownTs) : serverNow();
@@ -150,6 +152,8 @@ export function MapScreen() {
   }, [heat, myPos?.x, myPos?.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the map frames: the walk to my task (default), me (locate), the festival (overview), a hotspot.
+  const showStages = stagesOn || panel === 'program';
+  const stageView = { program, at, lit: panel === 'program' ? concert?.event.venue_poi_id ?? stage : null };
   const placed = place?.key === map.frameKey ? place : null;
   const frame = useMemo((): Frame | undefined => {
     if (placed) return { pts: [placed.at], minBox: [760, 420], maxFit: 0.7, pad: placed.pad };
@@ -267,11 +271,12 @@ export function MapScreen() {
       </div>
       <div className="mp-cardslot" ref={cardRef}>
         {panel === 'program'
-          ? <ProgramCard program={program} at={at} moved={moved} f={forecast} stage={stage} picked={concert?.event.id ?? null} onStage={setStage} onPick={pickConcert} onBack={() => setPanel('layers')} onClose={closeLayers} />
+          ? <ProgramCard program={program} at={at} moved={moved} f={forecast} stage={stage} picked={concert?.event.id ?? null} onStage={(id) => { setStage(id); setConcert(null); }} onPick={pickConcert} onBack={() => setPanel('layers')} onClose={closeLayers} />
           : panel
           ? <LayersPanel line={<ProgramLine program={program} at={at} onOpen={() => openProgram()} />} f={forecast} motion={motion} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
             { key: 'heat', icon: 'flame', kind: 'aglomeratie', label: 'Aglomerație', on: heatOn, set: (heat) => actions.setMap({ heat }) },
             { key: 'team', icon: 'users', kind: 'me', label: teamCount ? `Echipă ${teamCount}` : 'Echipă', on: teamOn, set: (team) => actions.setMap({ team }) },
+            { key: 'stages', icon: 'music', kind: 'tehnic', label: 'Scene', on: stagesOn, set: setStagesOn },
           ]} />
           : mate
           ? <MateCard key={mate.id} s={s} p={mate} me={me} task={task} coordinator={coordinator} onClose={closeMate} />
@@ -305,7 +310,8 @@ export function MapScreen() {
       routes={crewRoutes}
       people={people}
       hotspots={hotspots}
-      marks={marks}
+      marks={showStages ? [...stageMarks(stageView, openProgram), ...marks] : marks}
+      under={showStages ? <StageAreas {...stageView} clear={heatOn} /> : null}
       selectedId={mateId}
       reveal={reveal}
       untitled

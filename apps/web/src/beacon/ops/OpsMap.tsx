@@ -3,7 +3,6 @@
 // the crowd's legend under it, round controls, one card at the bottom. Everything else opens in a sheet.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { pointInPolygon } from "../../../../../packages/shared/geo.ts";
-import { hhmm, shortStage, stagesOf } from "../../../../../packages/shared/lineup.ts";
 import { pressureColor } from "../../../../../packages/shared/pressure.ts";
 import { alertMeta } from "../../lib/opsLabels.ts";
 import { COL, REASON, VIEWS, camSpot, fmt, type CamView } from "../../lib/useCameras.ts";
@@ -12,6 +11,7 @@ import { STATUS, deptMeta } from "../labels.ts";
 import { HeatPill, LayersPanel, type LayerChip } from "../HeatTime.tsx";
 import { ProgramCard, ProgramLine } from "../ProgramCard.tsx";
 import type { Concert } from "../program.ts";
+import { StageAreas, stageMarks } from "../Stages.tsx";
 import { MAP, MapView, type Frame, type Pin, type Shape } from "../MapView.tsx";
 import { Legend, MateCard } from "../screens/MapScreen.tsx";
 import { sel, setState, useScheme, useStore } from "../store.ts";
@@ -89,10 +89,10 @@ function OpsMap({ tab }: { tab: MapTab }) {
   // ---------------------------------------------------------------- pins
   // Alerts and open cases on both maps (the other tab's are smaller and lead there), stages, cameras, the new incident.
   const marks: (Point & { key: string; node: ReactNode })[] = [];
-  if (m.stages && o.program) for (const st of stagesOf(o.program.events, o.program.pois, at0)) {
-    const said = st.current ? `acum ${st.current.artist}` : st.next ? `urmează ${st.next.artist} la ${hhmm(Date.parse(st.next.starts_at))}` : "pauză";
-    marks.push({ key: `s${st.poi.id}`, x: st.poi.x!, y: st.poi.y!, node: <button type="button" className={cx("op-stage", st.current && "live")} style={{ "--s": st.color }} aria-label={`${st.poi.name}: ${said}`} onClick={() => open("stage", tab, st.poi.id)}><i /><span>{shortStage(st.poi.name)}</span></button> });
-  }
+  const listing = panel === "program";
+  const stageView = { program: o.program, at: at0, lit: listing ? concert?.event.venue_poi_id ?? stage : null };
+  const showStages = m.stages || listing;
+  if (showStages) marks.push(...stageMarks(stageView, openProgram));
   if (tab !== "cameras") {
     for (const c of openCases) {
       const own = tab === "incidents";
@@ -192,7 +192,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
       </div>
       <div className="mp-cardslot" ref={cardRef}>
         {s.notice ? <div className="op-notice"><Notice kind={s.notice.kind} icon={s.notice.icon} text={s.notice.text} action={<IconButton icon="close" label="Închide" size={28} iconSize={15} variant="plain" onClick={() => setState({ notice: null })} />} /></div> : null}
-        {panel === "program" ? <ProgramCard program={o.program} at={at0} moved={heatOn && cams.forecast.moved} f={cams.forecast} stage={stage} picked={concert?.event.id ?? null} onStage={setStage} onPick={pickConcert} onInfo={(c) => open("stage", tab, `${c.event.venue_poi_id}|${c.event.id}`)} onBack={() => setPanel("layers")} onClose={closePanel} />
+        {panel === "program" ? <ProgramCard program={o.program} at={at0} moved={heatOn && cams.forecast.moved} f={cams.forecast} stage={stage} picked={concert?.event.id ?? null} onStage={(id) => { setStage(id); setConcert(null); }} onPick={pickConcert} onInfo={(c) => open("stage", tab, `${c.event.venue_poi_id}|${c.event.id}`)} onBack={() => setPanel("layers")} onClose={closePanel} />
           : panel ? <LayersPanel chips={chips} line={<ProgramLine program={o.program} at={at0} onOpen={() => openProgram()} />} f={cams.forecast} motion={cams.motion} heat={heatOn} more={{ label: "Mai multe: 3D, satelit, camere", open: () => open("layers", tab) }} onDrag={setDragging} onClose={closePanel} />
           : mate ? <MateCard key={mate.id} s={s} p={mate} me={me} task={null} coordinator={false} onClose={() => setMap(tab, { mate: null })} />
           : tab === "cameras" ? <CamerasCard />
@@ -216,7 +216,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
         marks={marks}
         routes={ways}
         shapes={shapes}
-        under={tab === "cameras" ? <CamLayer plan={plan} outage={cams.outage} covered={cams.covered} layers={layers} grid={cams.grid} selected={selected} down={down} cell={cams.cell} /> : null}
+        under={<>{showStages ? <StageAreas {...stageView} clear={heatOn} /> : null}{tab === "cameras" ? <CamLayer plan={plan} outage={cams.outage} covered={cams.covered} layers={layers} grid={cams.grid} selected={selected} down={down} cell={cams.cell} /> : null}</>}
         selectedId={m.mate}
         reveal={reveal}
         onPerson={(id) => setMap(tab, { mate: id === m.mate ? null : id })}
