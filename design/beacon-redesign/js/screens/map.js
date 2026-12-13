@@ -92,8 +92,11 @@
     return peak ? { peak, cls: B.heatClass(peak) } : { peak: null, cls: 'aerisit', under: heat.hotspot_limit ?? 2.5 };
   }
 
-  // ------------------------------------------------------------------ the screen
-  B.Screens.map = function MapScreen() {
+  // ------------------------------------------------------------------ what the map shows (phone and web)
+  // Everything either layout needs: who and what is on the map, what it frames, the open colleague, the layers
+  // menu. The phone screen below and the web page (js/web/map.js) lay the same parts out differently.
+  //   keys(e): optional guard for the Escape shortcut (the web page is one of several mounted pages).
+  function useMapModel({ keys } = {}) {
     const s = B.useStore((x) => x);
     const scheme = B.useScheme();
     const me = B.sel.me(s);
@@ -109,26 +112,9 @@
     const focus = map.focus ?? 'auto';
     const heat = heatData();
     const [layersOpen, setLayersOpen] = useState(false);
-
-    // Overlays measured, so framing keeps the route clear of the header, legend and bottom card.
+    // The layout's root and the slot that holds the bottom card (focus goes back and forth between them).
     const root = useRef(null);
-    const topRef = useRef(null);
     const cardRef = useRef(null);
-    const [pad, setPad] = useState({ top: 150, bottom: 230, side: 28 });
-    useLayoutEffect(() => {
-      const measure = () => {
-        const r = root.current?.getBoundingClientRect();
-        if (!r || !r.height) return; // hidden tab
-        const k0 = r.height / (root.current.clientHeight || r.height) || 1; // the phone frame may be scaled
-        const top = topRef.current ? (topRef.current.getBoundingClientRect().bottom - r.top) / k0 + 14 : 150;
-        const card = cardRef.current ? (r.bottom - cardRef.current.getBoundingClientRect().top) / k0 + 14 : 230;
-        setPad((p) => (Math.abs(p.top - top) < 2 && Math.abs(p.bottom - card) < 2 ? p : { top: Math.round(top), bottom: Math.round(card), side: 28 }));
-      };
-      measure();
-      const ro = new ResizeObserver(measure);
-      [root.current, topRef.current, cardRef.current].forEach((el) => el && ro.observe(el));
-      return () => ro.disconnect();
-    }, []);
 
     // People: the crew on my task always (part of the task), everyone else on shift with the team layer.
     const workers = (task?.assignees || []).filter((a) => a.role === 'worker' && a.staff_id !== s.meId);
@@ -234,6 +220,7 @@
       el?.focus({ preventScroll: true });
     }, 30);
     const openedFrom = useRef('pin');
+    // from: 'pin' | 'chip', or a function (id) => selector of whatever opened the card (the web's team list).
     const openMate = (id, from) => {
       openedFrom.current = from;
       setLayersOpen(false);
@@ -241,8 +228,9 @@
     };
     const closeMate = () => {
       const inCard = cardRef.current?.contains(document.activeElement);
+      const from = openedFrom.current;
       A.setMap({ mate: null });
-      if (inCard) refocus(openedFrom.current === 'chip' ? `.mp-crew-chip[data-mate="${mateId}"]` : `.mate-btn[data-id="${mateId}"]`, '.map');
+      if (inCard) refocus(typeof from === 'function' ? from(mateId) : from === 'chip' ? `.mp-crew-chip[data-mate="${mateId}"]` : `.mate-btn[data-id="${mateId}"]`, '.map');
     };
     const closeLayers = () => {
       const inMenu = root.current?.querySelector('.mp-layers')?.contains(document.activeElement);
@@ -255,7 +243,7 @@
     };
     useEffect(() => {
       if (!layersOpen && !mateId) return;
-      const onKey = (e) => { if (e.key === 'Escape') { if (layersOpen) closeLayers(); else closeMate(); } };
+      const onKey = (e) => { if (e.key === 'Escape' && (!keys || keys(e))) { if (layersOpen) closeLayers(); else closeMate(); } };
       window.addEventListener('keydown', onKey);
       return () => window.removeEventListener('keydown', onKey);
     }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -268,6 +256,39 @@
     const target = task && task.x != null ? { x: task.x, y: task.y, kind: k, urgent: task.priority === 'urgent', label: `Deschide sarcina: ${B.kindMeta(task.type).label}, ${task.zone_name}` } : null;
     const frameLabel = target ? (coordinator ? 'Arată incidentul și echipa' : 'Arată traseul până la sarcină') : 'Arată tot festivalul';
     const teamCount = (s.ops.people || []).filter((p) => p.id !== s.meId && p.on_shift !== false && p.status !== 'offline' && p.last_gps?.x != null).length;
+    const label = task ? `Harta festivalului: tu, ${coordinator ? 'incidentul pe care îl supervizezi' : 'traseul până la sarcină'}${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}` : `Harta festivalului: tu${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}`;
+
+    return {
+      s, scheme, me, myPos, task, coordinator, route, map, heatOn, teamOn, heat, crewIds, people, crew, crewRoutes, hotspots, marks,
+      myZone, crowd, spot, frame, reframe, mate, mateId, reveal, estimate, target, frameLabel, teamCount, label,
+      root, cardRef, layersOpen, setLayersOpen, openMate, closeMate, closeLayers, onTap,
+    };
+  }
+
+  // ------------------------------------------------------------------ the screen (phone)
+  B.Screens.map = function MapScreen() {
+    const m = useMapModel();
+    const { s, scheme, me, myPos, task, coordinator, route, map, heatOn, teamOn, heat, people, crew, crewRoutes, hotspots, marks } = m;
+    const { myZone, crowd, spot, frame, reframe, mate, mateId, reveal, estimate, target, frameLabel, teamCount } = m;
+    const { root, cardRef, layersOpen, setLayersOpen, openMate, closeMate, onTap } = m;
+
+    // Overlays measured, so framing keeps the route clear of the header, legend and bottom card.
+    const topRef = useRef(null);
+    const [pad, setPad] = useState({ top: 150, bottom: 230, side: 28 });
+    useLayoutEffect(() => {
+      const measure = () => {
+        const r = root.current?.getBoundingClientRect();
+        if (!r || !r.height) return; // hidden tab
+        const k0 = r.height / (root.current.clientHeight || r.height) || 1; // the phone frame may be scaled
+        const top = topRef.current ? (topRef.current.getBoundingClientRect().bottom - r.top) / k0 + 14 : 150;
+        const card = cardRef.current ? (r.bottom - cardRef.current.getBoundingClientRect().top) / k0 + 14 : 230;
+        setPad((p) => (Math.abs(p.top - top) < 2 && Math.abs(p.bottom - card) < 2 ? p : { top: Math.round(top), bottom: Math.round(card), side: 28 }));
+      };
+      measure();
+      const ro = new ResizeObserver(measure);
+      [root.current, topRef.current, cardRef.current].forEach((el) => el && ro.observe(el));
+      return () => ro.disconnect();
+    }, []);
 
     // The overlays come before the map in the DOM, so the keyboard reaches them before the many pins.
     return html`<div class="scr-map" ref=${root}>
@@ -328,7 +349,7 @@
         overscroll=${{ top: Math.max(0, pad.top - 14), bottom: Math.max(0, pad.bottom - 14) }}
         maxFit=${0.95}
         minBox=${[340, 300]}
-        label=${task ? `Harta festivalului: tu, ${coordinator ? 'incidentul pe care îl supervizezi' : 'traseul până la sarcină'}${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}` : `Harta festivalului: tu${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}`}
+        label=${m.label}
       />
     </div>`;
   };
@@ -498,4 +519,7 @@
       </div>
     </div>`;
   }
+
+  // The same parts, for the web layout (js/web/map.js).
+  B.MapParts = { useMapModel, Layers, Legend, TaskCard, IdleCard, MateCard, metres, zoneAt };
 })();
