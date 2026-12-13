@@ -61,8 +61,12 @@
     const cy0 = (box.y0 + box.y1) / 2;
     const view = clampView({ s, tx: l + (w - l - r) / 2 - cx0 * s, ty: pad.top + (h - pad.top - pad.bottom) / 2 - cy0 * s }, w, h, ins);
     // room: the scale the clear rectangle has space for. Below view.s the box does not fit in it even at the
-    // farthest zoom, and part of it stays under the overlays.
-    return { view, room: fit };
+    // farthest zoom, and part of it stays under the overlays. miss: how far (px) the box's centre lands outside
+    // the rectangle, when the sheet's edges stop the map short of it.
+    const px = cx0 * view.s + view.tx;
+    const py = cy0 * view.s + view.ty;
+    const miss = Math.max(0, l - px, px - (w - r)) + Math.max(0, pad.top - py, py - (h - pad.bottom));
+    return { view, room: fit, miss };
   }
   const boxOf = (pts) => ({ x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) });
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -89,7 +93,8 @@
    * Optional, for the web layout (panels float beside the map):
    *   pad may carry left / right (instead of side), and may be a list of pads: each one a clear rectangle between
    *     the overlays. Framing takes the first the box fits in, unless a later one shows it clearly larger (12 %);
-   *     when it fits in none (the map cannot zoom out that far), the roomiest. Reveal is content with any of them.
+   *     when it fits in none (the map cannot zoom out that far), the roomiest; one the sheet's edge keeps the box
+   *     out of is passed over. Reveal is content with any of them.
    *   overscroll may carry left / right as well (the sheet's side edges then get .map-edge-x elements)
    *   api: a ref that receives { zoomBy(factor), panBy(dx, dy), untouched() } (zoom buttons, page-level keys);
    *     untouched() is true until the user moves the map after the last framing
@@ -157,11 +162,17 @@
 
     useEffect(() => {
       if (!size) return;
-      // Of several clear rectangles: the first, unless a later one shows the box clearly larger. A rectangle the
-      // box does not fit in (the map cannot zoom out that far) only counts when none has room: then the roomiest.
+      // Of several clear rectangles: the first, unless a later one shows the box clearly larger. One the map
+      // cannot bring the box into (near the sheet's edge) or the box does not fit in (the map cannot zoom out that
+      // far) only counts when no other will do: then the one that reaches it, and of those the roomiest.
       const fits = pads.map((p) => fitBox(box, size.w, size.h, frame?.pad ? { ...p, ...frame.pad } : p, fitMax, fitMin, insRef.current));
-      const roomy = fits.filter((f) => f.room >= f.view.s * 0.98);
-      const fit = roomy.length ? roomy.reduce((best, f) => (f.view.s > best.view.s * 1.12 ? f : best)) : fits.reduce((best, f) => (f.room > best.room * 1.02 ? f : best));
+      const reach = fits.filter((f) => f.miss < 1);
+      const roomy = reach.filter((f) => f.room >= f.view.s * 0.98);
+      const fit = roomy.length
+        ? roomy.reduce((best, f) => (f.view.s > best.view.s * 1.12 ? f : best))
+        : reach.length
+          ? reach.reduce((best, f) => (f.room > best.room * 1.02 ? f : best))
+          : fits.reduce((best, f) => (f.miss < best.miss - 1 ? f : best));
       animateTo(fit.view, framed.current ? 520 : 0);
       framed.current = true;
       touched.current = false;

@@ -170,8 +170,9 @@
   .wt-chat-unread { display: none; }
 }
 
-/* Other tasks: two lines of description are enough to tell them apart. */
-.wt .wt-s-other .row-s { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* A row's second line is meant to stop at two lines (clamp2), but the kit's inline display:block switches the
+   clamp off; here it holds, so a long description in "Alte sarcini" does not make a row six lines tall. */
+.wt .row-s.clamp2 { display: -webkit-box !important; }
 
 /* ------------------------------------------------------------------ pointer: hover, cursors */
 @media (hover: hover) {

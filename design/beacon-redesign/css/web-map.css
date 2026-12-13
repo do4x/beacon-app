@@ -46,10 +46,10 @@
 .web-page-map .wm-team .search input { font-size: 15px; }
 /* Department filter: one row that scrolls sideways. Where there is more it fades out under a small arrow
    (.more-start / .more-end, set by the page as the row scrolls). */
-.web-page-map .wm-team-pills { position: relative; margin: 0 -14px; --wm-fade-a: 14px; --wm-fade-b: 14px; }
-.web-page-map .wm-team-pills.more-start { --wm-fade-a: 58px; }
-.web-page-map .wm-team-pills.more-end { --wm-fade-b: 58px; }
-.web-page-map .wm-team .pills { margin: 0; padding: 5px 14px; gap: 6px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--wm-fade-a), #000 calc(100% - var(--wm-fade-b)), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 var(--wm-fade-a), #000 calc(100% - var(--wm-fade-b)), transparent 100%); scroll-padding: 0 48px; }
+.web-page-map .wm-team-pills { position: relative; margin: 0 -14px; --wm-a0: 0px; --wm-a1: 14px; --wm-b0: 0px; --wm-b1: 14px; }
+.web-page-map .wm-team-pills.more-start { --wm-a0: 36px; --wm-a1: 64px; }
+.web-page-map .wm-team-pills.more-end { --wm-b0: 36px; --wm-b1: 64px; }
+.web-page-map .wm-team .pills { margin: 0; padding: 5px 14px; gap: 6px; -webkit-mask-image: linear-gradient(to right, transparent var(--wm-a0), #000 var(--wm-a1), #000 calc(100% - var(--wm-b1)), transparent calc(100% - var(--wm-b0))); mask-image: linear-gradient(to right, transparent var(--wm-a0), #000 var(--wm-a1), #000 calc(100% - var(--wm-b1)), transparent calc(100% - var(--wm-b0))); scroll-padding: 0 48px; }
 .web-page-map .wm-pills-nav { position: absolute; z-index: 1; top: 50%; left: 10px; width: 28px; height: 28px; margin-top: -14px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--card); color: var(--text); box-shadow: var(--shadow-card), var(--card-ring); cursor: pointer; transition: transform .12s var(--ease-out), background-color .15s; animation: wm-nav-in .16s ease; }
 .web-page-map .wm-pills-nav.end { left: auto; right: 10px; }
 .web-page-map .wm-pills-nav::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
@@ -125,14 +125,14 @@
 .web-page-map .wm .mpin.sel .mate-btn::after { display: none; }
 
 /* ------------------------------------------------------------------ the shell's notice on this page */
-/* "Raport trimis…" (the shell's .web-snack) sits bottom centre, where this page has its card and controls. While
-   the map is the page shown it moves to the free strip at the top, between the header and the team list. */
-.web-main:has(> .web-page-map:not([hidden])) > .web-snack { top: 23px; bottom: auto; left: calc(252px + (100% - 252px - 184px) / 2); max-width: calc(100% - 252px - 184px - 8px); animation-name: wm-snack; }
-.web-main:has(> .web-page-map:not([hidden]) .wm.team-open) > .web-snack { left: calc(252px + (100% - 252px - 376px) / 2); max-width: calc(100% - 252px - 376px - 8px); }
-@keyframes wm-snack { from { opacity: 0; transform: translate(-50%, -12px); } }
+/* "Raport trimis…" (the shell's .web-snack, top centre): while the map is the page shown it is centred on the
+   free strip between the header and the team list (or the team pill), through the shell's own --web-snack-shift. */
+.web-main:has(> .web-page-map:not([hidden])) { --web-snack-shift: 34px; }
+.web-main:has(> .web-page-map:not([hidden])) > .web-snack { max-width: min(520px, calc(100% - 452px)); }
+.web-main:has(> .web-page-map:not([hidden]) .wm.team-open) { --web-snack-shift: -62px; }
+.web-main:has(> .web-page-map:not([hidden]) .wm.team-open) > .web-snack { max-width: min(520px, calc(100% - 644px)); }
 
 @media (prefers-reduced-motion: reduce) {
-  .web-main:has(> .web-page-map:not([hidden])) > .web-snack { animation: none; }
   .web-page-map .wm-team, .web-page-map .wm .mp-layers { animation: none; }
   .web-page-map .wm-ctrls { transition: none; }
 }

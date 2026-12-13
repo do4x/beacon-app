@@ -152,12 +152,12 @@
           const [dv, du] = B.dist(dist);
           const sel = p.id === mateId;
           return html`<button key=${p.id} type="button" class=${cx('wm-person', crew && 'crew', crew && kind && `k-${kind}`)} data-id=${p.id} aria-pressed=${String(sel)} tabindex=${p.id === stop ? 0 : -1} onFocus=${() => setCur(p.id)}
-              aria-label=${`${p.name}, ${[role, zone].filter(Boolean).join(', ')}, ${(B.STATUS[st]?.label ?? st).toLowerCase()}${dist != null ? `, la ${dv} ${du}` : ''}${crew ? `, ${(lead ? 'Coordonatorul tău' : crewWord).toLowerCase()}` : ''}. ${sel ? 'Ascunde detaliile.' : 'Arată pe hartă.'}`}
+              aria-label=${`${p.name}, ${[role, zone].filter(Boolean).join(', ')}, ${(B.STATUS[st]?.label ?? st).toLowerCase()}${dist != null ? `, la ${dv} ${du}` : ''}${crew ? `, ${(lead ? 'Te coordonează' : crewWord).toLowerCase()}` : ''}. ${sel ? 'Ascunde detaliile.' : 'Arată pe hartă.'}`}
               onClick=${() => onPick(p.id)}>
             <${Avatar} name=${p.name} dept=${p.department} size=${40} status=${st} />
             <span class="grow">
               <span class="wm-person-n ellipsis">${p.name}</span>
-              <span class="wm-person-s ellipsis">${[crew ? (lead ? 'Coordonatorul tău' : crewWord) : role, zone].filter(Boolean).join(' · ')}</span>
+              <span class="wm-person-s ellipsis" title=${zone ?? undefined}>${[crew ? (lead ? 'Te coordonează' : crewWord) : role, zone].filter(Boolean).join(' · ')}</span>
             </span>
             ${dist != null ? html`<span class="wm-person-d"><${Fig} v=${dv} u=${du} /></span>` : null}
           </button>`;
@@ -177,8 +177,15 @@
   W.Pages.map = function MapPage({ active }) {
     const activeRef = useRef(active);
     activeRef.current = active;
-    // Escape belongs to this page only while it is the one shown and no dialog is open.
-    const m = P.useMapModel({ keys: () => activeRef.current && !B.getState().sheet });
+    // Escape belongs to this page only while it is the one shown and nothing lies over it: a dialog or the demo
+    // menu takes the key first (noted before they close, so one press closes one thing).
+    const covered = useRef(false);
+    useEffect(() => {
+      const note = (e) => { if (e.key === 'Escape') covered.current = !!B.getState().sheet || !!document.querySelector('.web-pop'); };
+      window.addEventListener('keydown', note, true);
+      return () => window.removeEventListener('keydown', note, true);
+    }, []);
+    const m = P.useMapModel({ keys: () => activeRef.current && !covered.current && !B.getState().sheet });
     const { s, scheme, me, myPos, task, coordinator, route, map, heatOn, teamOn, heat, people, crew, crewRoutes, hotspots, marks } = m;
     const { myZone, crowd, spot, frame, reframe, mate, mateId, reveal, estimate, target, frameLabel, teamCount } = m;
     const { root, cardRef, layersOpen, setLayersOpen, openMate, closeMate, closeLayers, onTap } = m;

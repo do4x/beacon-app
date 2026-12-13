@@ -423,7 +423,7 @@
       ? null
       : task && myTasks.length > 1
         ? html`<div class="wt-switch" role="group" aria-label="Sarcinile tale">
-            ${myTasks.map((t) => html`<button key=${t.id} type="button" class=${B.cx('pill', `k-${B.kind(t.type)}`)} aria-pressed=${String(t.id === task.id)} onClick=${() => A.focus(t.id)}>
+            ${myTasks.map((t) => html`<button key=${t.id} type="button" class=${B.cx('pill', `k-${B.kind(t.type)}`)} aria-pressed=${String(t.id === task.id)} title=${`${B.kindMeta(t.type).label} · ${t.zone_name}`} onClick=${() => A.focus(t.id)}>
               <i class="wt-switch-dot" aria-hidden="true"></i><span class="ellipsis">${B.kindMeta(t.type).label} · ${t.zone_name}</span>
             </button>`)}
           </div>`
