@@ -13,6 +13,7 @@ import { TaskPage } from "./TaskPage.tsx";
 import { MapPage } from "./MapPage.tsx";
 import { ChatPage } from "./ChatPage.tsx";
 import { AssistantPage } from "./AssistantPage.tsx";
+import { DialogExtras } from "./dialogs.tsx";
 
 const PAGES: Record<TabKey, ComponentType<{ active: boolean }>> = { task: TaskPage, map: MapPage, chat: ChatPage, assistant: AssistantPage };
 
@@ -99,6 +100,7 @@ export function WebShell({ tabs, sheets, link }: { tabs: Tab<TabKey>[]; sheets: 
         </main>
         {sheets}
         <Toast />
+        <DialogExtras />
       </div>
     </WebMode.Provider>
   );

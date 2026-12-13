@@ -10,7 +10,7 @@ import type { Person, Turn, State, Receipt as ReceiptData } from "../types.ts";
 
 const UNAVAILABLE = 'Asistentul AI nu e disponibil'; // how the server's answer starts without its API key
 const UNAVAILABLE_NOTICE = 'Asistentul nu e pornit pe server: lipsește cheia ANTHROPIC_API_KEY. Restul aplicației merge normal.';
-const COPY = {
+export const COPY = {
   introTitle: 'Cu ce te pot ajuta, {firstName}?',
   placeholder: 'Întreabă sau cere ceva…',
   newConversation: 'Conversație nouă',
@@ -146,11 +146,11 @@ function Receipt({ a }: { a: ReceiptData }) {
     : <div className={cx('as-act', !a.ok && 'is-fail')}>{inner}</div>;
 }
 
-function Mark() {
+export function Mark() {
   return <span className="orb as-mark" aria-hidden="true"><Icon name="spark" size={14} stroke={1.6} /></span>;
 }
 
-function TurnView({ t }: { t: Turn }) {
+export function TurnView({ t }: { t: Turn }) {
   if (t.role === 'user') return <div className="as-turn as-me selectable"><span className="as-sr">{'Tu: '}</span>{t.text}</div>;
   if (t.error) return <div className="as-turn"><Notice kind="crit" icon="alert" text={t.text || COPY.timeout} /></div>;
   if (t.text?.startsWith(UNAVAILABLE)) return <div className="as-turn"><Notice kind="warn" icon="server" text={UNAVAILABLE_NOTICE} /></div>;
@@ -164,7 +164,7 @@ function TurnView({ t }: { t: Turn }) {
 }
 
 // While it works: the orb breathes and a shimmering line says what it is looking at.
-function Typing({ q }: { q: string }) {
+export function Typing({ q }: { q: string }) {
   const label = statusFor(q);
   // No live region of its own: the log around it announces it once.
   return <div className="as-turn as-ai as-typing">
@@ -173,7 +173,7 @@ function Typing({ q }: { q: string }) {
   </div>;
 }
 
-function Intro({ onPick, off }: { onPick: (q: string, e: MouseEvent) => void; off: boolean }) {
+export function Intro({ onPick, off }: { onPick: (q: string, e: MouseEvent) => void; off: boolean }) {
   const s = useStore((x) => x);
   const me = sel.me(s);
   const cards = suggestions(s, me);
@@ -193,13 +193,14 @@ function Intro({ onPick, off }: { onPick: (q: string, e: MouseEvent) => void; of
 }
 
 // Glass pill above the tab bar: grows to five lines, Enter sends, Shift+Enter breaks the line.
-function Composer({ busy, onSend, boxRef, inputRef }: { busy: boolean; onSend: (q: string) => void; boxRef: RefObject<HTMLFormElement | null>; inputRef: RefObject<HTMLTextAreaElement | null> }) {
+// maxHeight: how tall the box may grow (the web page gives it more room than the phone).
+export function Composer({ busy, onSend, boxRef, inputRef, maxHeight = 124 }: { busy: boolean; onSend: (q: string) => void; boxRef?: RefObject<HTMLFormElement | null>; inputRef: RefObject<HTMLTextAreaElement | null>; maxHeight?: number }) {
   const [text, setText] = useState('');
   const fit = () => {
     const el = inputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(124, el.scrollHeight)}px`;
+    el.style.height = `${Math.min(maxHeight, el.scrollHeight)}px`;
   };
   useEffect(fit, [text]);
   const disabled = !text.trim() || busy;
@@ -226,30 +227,21 @@ function Composer({ busy, onSend, boxRef, inputRef }: { busy: boolean; onSend: (
 }
 
 // The same state glow as the Sarcină tab.
-const glowOf = (x: State) => {
+export const glowOf = (x: State) => {
   const me = sel.me(x);
   const t = sel.task(x);
   return !me ? 'neutral' : t ? kindOf(t.type) : me.status === 'liber' && me.on_shift ? 'ok' : me.status === 'ocupat' ? 'warn' : 'neutral';
 };
 
-export function AssistantScreen() {
+// The conversation's behaviour, shared by the phone screen and the web page (web/AssistantPage.tsx): what to show,
+// following the newest turn, the buzz when an action went through, asking and starting over.
+//   sc: the scrolling element, input: the composer's textarea, dep: re-run the follow when this changes (the
+//   composer's height), focusOnAsk: put the caret back in the composer after every question (web).
+export function useConversation({ sc, input, dep, focusOnAsk = false }: { sc: RefObject<HTMLElement | null>; input: RefObject<HTMLTextAreaElement | null>; dep?: unknown; focusOnAsk?: boolean }) {
   const s = useStore((x) => ({ turns: x.assistant.turns, busy: x.assistant.busy, visible: x.tab === 'assistant', off: x.assistantOffline, glow: glowOf(x) }));
-  const sc = useRef<HTMLDivElement | null>(null);
-  const box = useRef<HTMLFormElement | null>(null);
-  const input = useRef<HTMLTextAreaElement | null>(null);
   const stick = useRef(true);
   const shown = useRef('');
   const cheer = useRef(false); // I asked here: buzz once the action in the answer has gone through
-  const [boxH, setBoxH] = useState(56);
-
-  // Room for the composer, whatever its height.
-  useEffect(() => {
-    const el = box.current;
-    if (!el || !window.ResizeObserver) return undefined;
-    const ro = new ResizeObserver(() => setBoxH(Math.round(el.offsetHeight) || 56));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const { turns } = s;
   // Follow the conversation while the reader is at the bottom; a new question always scrolls.
@@ -267,7 +259,7 @@ export function AssistantScreen() {
     shown.current = sig;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: first || reduce ? 'auto' : 'smooth' }));
-  }, [sig, s.visible, boxH]);
+  }, [sig, s.visible, dep]);
   useEffect(() => {
     if (!turns.length) cheer.current = false;
     if (!cheer.current || s.busy || last?.role !== 'assistant') return;
@@ -285,7 +277,7 @@ export function AssistantScreen() {
     cheer.current = true;
     stick.current = true;
     void actions.ask(q);
-    if (e && e.detail === 0) input.current?.focus(); // keyboard users keep typing; a tap does not pop the keyboard
+    if (focusOnAsk || (e && e.detail === 0)) input.current?.focus(); // keyboard users keep typing; a tap does not pop the keyboard
   };
   const reset = () => {
     buzz('select');
@@ -295,8 +287,26 @@ export function AssistantScreen() {
     actions.resetAssistant();
     if (sc.current) sc.current.scrollTop = 0;
   };
-  const has = turns.length > 0;
   const lastUser = [...turns].reverse().find((t) => t.role === 'user');
+  return { s, turns, last, lastUser, has: turns.length > 0, ask, reset, onScroll };
+}
+
+export function AssistantScreen() {
+  const sc = useRef<HTMLDivElement | null>(null);
+  const box = useRef<HTMLFormElement | null>(null);
+  const input = useRef<HTMLTextAreaElement | null>(null);
+  const [boxH, setBoxH] = useState(56);
+
+  // Room for the composer, whatever its height.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !window.ResizeObserver) return undefined;
+    const ro = new ResizeObserver(() => setBoxH(Math.round(el.offsetHeight) || 56));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const { s, turns, lastUser, has, ask, reset, onScroll } = useConversation({ sc, input, dep: boxH });
   // IconButton's look, plus disabled: clearing the conversation while an answer is on its way would orphan it.
   const newChat = (bar: boolean) => <button
     type="button"
