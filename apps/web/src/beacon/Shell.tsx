@@ -1,5 +1,5 @@
 "use client";
-// The home page: the team's four phone screens and their sheets.
+// The home page: the team's four phone screens and their sheets; on a laptop, the web layout (web/WebShell.tsx).
 import { Frame, type Tab } from "./Frame.tsx";
 import { actions, sel, setState, useStore } from "./store.ts";
 import { AssistantScreen } from "./screens/AssistantScreen.tsx";
@@ -9,6 +9,7 @@ import { TaskScreen } from "./screens/TaskScreen.tsx";
 import { ProfileSheet } from "./sheets/ProfileSheet.tsx";
 import { ReportSheet } from "./sheets/ReportSheet.tsx";
 import type { TabKey } from "./types.ts";
+import { WebShell } from "./web/WebShell.tsx";
 
 const TABS: Tab<TabKey>[] = [
   { key: "task", label: "Sarcină", icon: "task", hash: "#sarcina", Screen: TaskScreen },
@@ -42,6 +43,7 @@ export default function Shell() {
       toastOn="task"
       pulse={s.pulse}
       link={{ href: "/operatiuni", label: "Alerte, camere și semnale" }}
+      web={<WebShell tabs={TABS} sheets={<Sheets />} link={{ href: "/operatiuni", label: "Alerte, camere și semnale", short: "Operațiuni" }} />}
     />
   );
 }

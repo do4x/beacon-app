@@ -9,6 +9,7 @@ import { useStore, sel, actions } from "../store.ts";
 import { cx, Icon, Button, Chip, KindBadge, Avatar, List, Row, Segmented, Notice, Sheet, useTick } from "../ui.tsx";
 import { buzz } from "../buzz.ts";
 import type { Person, State, ThemeMode, Scheme } from "../types.ts";
+import { useWeb } from "../web/kit.tsx";
 
 // The identities the demo script uses (README): a medic, a guard, a zone coordinator, the head coordinator.
 const DEMO_IDS = ['stf-021', 'stf-008', 'stf-003', 'stf-001'];
@@ -19,8 +20,9 @@ const HINT: Record<string, string> = {
   pauza: 'În pauză nu primești sarcini noi. Colegii din zonă le preiau.',
 };
 
-const themeHint = (mode: ThemeMode, scheme: Scheme) =>
-  mode === 'light' ? 'Mereu luminos, indiferent de telefon.' : mode === 'dark' ? 'Mereu întunecat, indiferent de telefon.' : `Urmează setarea telefonului (acum ${scheme === 'dark' ? 'întunecat' : 'luminos'}).`;
+// On the web the system is a computer's, not a phone's.
+const themeHint = (mode: ThemeMode, scheme: Scheme, web = false) =>
+  mode === 'light' ? `Mereu luminos, indiferent de ${web ? 'sistem' : 'telefon'}.` : mode === 'dark' ? `Mereu întunecat, indiferent de ${web ? 'sistem' : 'telefon'}.` : `Urmează setarea ${web ? 'sistemului' : 'telefonului'} (acum ${scheme === 'dark' ? 'întunecat' : 'luminos'}).`;
 
 const THEMES: { value: ThemeMode; label: string; icon: string }[] = [
   { value: 'system', label: 'Sistem', icon: 'phone' },
@@ -315,6 +317,7 @@ function Accounts({ people, meId, onClose }: { people: Person[]; meId: string; o
 
 // ------------------------------------------------------------------ the sheet
 export function ProfileSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const web = useWeb();
   const s = useStore((x) => ({ meId: x.meId, people: x.ops.people, tasks: x.ops.tasks, zones: x.ops.zones, themeMode: x.themeMode, systemScheme: x.systemScheme, online: x.online }));
   const people = s.people;
   const me = people.find((p) => p.id === s.meId) ?? null;
@@ -373,14 +376,14 @@ export function ProfileSheet({ open, onClose }: { open: boolean; onClose: () => 
         : null}
       <h3 className="sh-sec">Aspect</h3>
       <div className="card sh-pad">
-        <Segmented label="Aspect" value={s.themeMode ?? 'system'} options={THEMES} onChange={(v) => actions.setTheme(v)} />
-        <p className="sh-hint">{themeHint(s.themeMode, s.systemScheme)}</p>
+        <Segmented label="Aspect" value={s.themeMode ?? 'system'} options={web ? THEMES.map((t) => (t.value === 'system' ? { ...t, icon: 'monitor' } : t)) : THEMES} onChange={(v) => actions.setTheme(v)} />
+        <p className="sh-hint">{themeHint(s.themeMode, s.systemScheme, web)}</p>
       </div>
       <h3 className="sh-sec">Cont de test</h3>
       <Accounts people={people} meId={s.meId} onClose={onClose} />
       <h3 className="sh-sec">Demo</h3>
       <List>
-        <Row icon="bell" neutral title="Trimite-mi o sarcină nouă" sub="Banner, vibrație și tabul Sarcină" chevron={false} onClick={sendMeTask} />
+        <Row icon="bell" neutral title="Trimite-mi o sarcină nouă" sub={web ? 'Banner și pagina Sarcină' : 'Banner, vibrație și tabul Sarcină'} chevron={false} onClick={sendMeTask} />
       </List>
       <h3 className="sh-sec">Ecrane</h3>
       <List>

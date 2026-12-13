@@ -45,6 +45,9 @@ export const ICONS: Record<string, IconPart[]> = {
   queue: [{ d: 'M4.5 6.5h15M4.5 12h15M4.5 17.5h9' }],
   sun: [{ circle: [12, 12, 4] }, { d: 'M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4 7 7M17 17l1.6 1.6M5.4 18.6 7 17M17 7l1.6-1.6' }],
   moon: [{ d: 'M19.8 14.6A7.9 7.9 0 0 1 9.4 4.2a7.9 7.9 0 1 0 10.4 10.4Z' }],
+  // web: "Sistem" in Profil → Aspect is a computer there; the map's zoom out button
+  monitor: [{ d: 'M5 4.8h14c.8 0 1.4.6 1.4 1.4v8.4c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4V6.2c0-.8.6-1.4 1.4-1.4Z' }, { d: 'M12 16v3.6M8.6 19.6h6.8' }],
+  minus: [{ d: 'M5.2 12h13.6' }],
   phone: [{ d: 'M7.6 3.6h8.8c.8 0 1.4.6 1.4 1.4v14c0 .8-.6 1.4-1.4 1.4H7.6c-.8 0-1.4-.6-1.4-1.4V5c0-.8.6-1.4 1.4-1.4Z' }, { d: 'M10.6 17.4h2.8' }],
 
   // operations

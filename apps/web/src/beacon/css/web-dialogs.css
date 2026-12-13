@@ -1,0 +1,91 @@
+/* Web dialogs: the phone's sheets (Profil, Raportează, Mesaj nou) as centred dialogs. The frame (size, position,
+   entrance) is in css/web.css under ".app.web > .sheet"; this file fits what is inside to that size: wider side
+   padding, a thin scrollbar, fades where content runs under an edge, the kind grid, and pointer states (hover),
+   which the phone does not have. Every selector sits under .app.web, so the phone prototype is untouched. */
+
+.app.web > .sheet { --dlg-pad: 24px; --dlg-bar: var(--wd-bar, 0px); --dlg-hover: color-mix(in srgb, var(--fill) 58%, var(--card)); }
+
+/* In the dark the dialog and the dimmed page behind it are close in tone: a firmer hairline draws its edge. */
+.app.web.theme-dark > .sheet { box-shadow: 0 40px 100px -30px var(--scrim), inset 0 0 0 1px var(--line-strong); }
+
+/* ------------------------------------------------------------------ frame: head, scrolling body, footer */
+.app.web > .sheet .sheet-head { padding: 16px 16px 10px; }
+.app.web > .sheet .sheet-head h2 { font-size: 17px; line-height: 22px; }
+/* A thin scrollbar that always has its place, so nothing shifts when the body starts to overflow. Its width differs
+   between browsers (and is 0 where scrollbars overlay), so js/web/assistant.js measures it on .wd-probe and sets
+   --wd-bar: the right inset gives that much back and both sides stay at --dlg-pad. */
+.app.web > .sheet .sheet-body { padding: 6px calc(var(--dlg-pad) - var(--dlg-bar)) 24px var(--dlg-pad); overflow-y: scroll; scrollbar-width: auto; }
+.wd-probe { position: absolute; top: -99px; left: 0; width: 60px; height: 60px; overflow-y: scroll; visibility: hidden; }
+.app.web > .sheet .sheet-body::-webkit-scrollbar, .wd-probe::-webkit-scrollbar { display: block; width: 10px; }
+.app.web > .sheet .sheet-body::-webkit-scrollbar-track { background: transparent; margin: 2px 0 24px; }
+.app.web > .sheet .sheet-body::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: var(--line-strong); background-clip: content-box; }
+.app.web > .sheet .sheet-body::-webkit-scrollbar-thumb:hover { background: var(--text-3); background-clip: content-box; }
+@supports not selector(::-webkit-scrollbar) {
+  .app.web > .sheet .sheet-body, .wd-probe { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+}
+.app.web > .sheet .sheet-foot { padding: 14px var(--dlg-pad) 20px; }
+/* A dialog is not a drawer: the phone's pull-down-to-close on the title bar is off here (a stray drag on the title
+   would slide the dialog away). The bar lets the pointer through; its buttons still take it. Close with the X,
+   Escape or a click outside. */
+.app.web > .sheet > div:first-child { pointer-events: none; }
+.app.web > .sheet > div:first-child .sheet-head > div > * { pointer-events: auto; }
+
+/* The fades that hide content sliding under the title reach the dialog's edges at the new padding. */
+.app.web .sh-profile .sh-topfade, .app.web .sh-report .sh-topfade { margin: -6px calc(var(--dlg-bar) - var(--dlg-pad)) -14px calc(-1 * var(--dlg-pad)); }
+.app.web .sh-newdm .nd-search { margin: -6px calc(var(--dlg-bar) - var(--dlg-pad)) 0 calc(-1 * var(--dlg-pad)); padding: 6px calc(var(--dlg-pad) - var(--dlg-bar)) 8px var(--dlg-pad); }
+.app.web .sh-report-foot::before { left: calc(-1 * var(--dlg-pad)); right: calc(-1 * var(--dlg-pad)); top: -38px; }
+/* Dialogs without a footer end in the rounded bottom edge: fade the list out there instead of slicing it. */
+.app.web > .sheet:has(> .sheet-body > .sh-profile)::after,
+.app.web > .sheet:has(> .sheet-body > .sh-newdm)::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 30px; border-radius: 0 0 var(--r-sheet) var(--r-sheet); background: linear-gradient(to top, var(--bg) 0, var(--bg) 20%, color-mix(in srgb, var(--bg) 0%, transparent)); pointer-events: none; }
+.app.web .sh-profile { padding-bottom: 10px; }
+.app.web .sh-newdm { padding-bottom: 10px; }
+
+/* ------------------------------------------------------------------ Profil */
+.app.web .sh-profile .sh-who { padding: 8px 8px 24px; }
+.app.web .sh-profile .sh-role { max-width: 380px; }
+.app.web .sh-profile .sh-sec { margin-top: 28px; }
+
+/* ------------------------------------------------------------------ Raportează */
+/* As tall as its form (the phone's sheet is full height): the button sits right under the last field. */
+.app.web > .sheet.tall:has(> .sheet-body > .sh-report) { height: auto; }
+.app.web .sheet-body:has(> .sh-report) { padding-bottom: 14px; }
+.app.web .sh-report .sh-kinds { gap: 10px; margin-top: 14px; }
+.app.web .sh-report .sh-kind { min-height: 86px; gap: 8px; padding: 12px 8px 11px; }
+.app.web .sh-report .sh-kind:focus-visible { outline-offset: 3px; }
+.app.web .sh-report .sh-sec { margin-top: 22px; }
+.app.web .sh-report .sh-desc { min-height: 78px; }
+.app.web .sh-report .sh-list { margin-top: 12px; }
+/* Cmd/Ctrl+Enter sends (js/web/assistant.js). */
+.app.web .sh-report-foot::after { content: "Ctrl + Enter trimite raportul"; display: block; margin-top: 10px; text-align: center; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.is-mac .app.web .sh-report-foot::after { content: "\2318  + Enter trimite raportul"; }
+
+/* ------------------------------------------------------------------ pointer: hover states */
+@media (hover: hover) {
+  .app.web > .sheet .sheet-head .ibtn { transition: transform .12s var(--ease-out), background-color .15s; }
+  .app.web > .sheet .sheet-head .ibtn:hover { background: var(--fill-press); }
+  .app.web > .sheet button.row:hover:not(:active), .app.web .sh-report .sh-urgent:hover { background: var(--dlg-hover); }
+  .app.web > .sheet .seg button:hover { color: var(--text); }
+  .app.web > .sheet .btn-primary { transition: transform .12s var(--ease-out), opacity .2s, background-color .15s; }
+  .app.web > .sheet .btn-primary:hover:not([disabled]) { background: color-mix(in srgb, var(--ink) 84%, var(--bg)); }
+  .app.web > .sheet .btn-secondary:hover:not([disabled]) { background: var(--fill-press); }
+  .app.web > .sheet .sw:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 7%, transparent); }
+
+  .app.web .sh-report .sh-kind:hover:not([aria-checked=true]) { transform: translateY(-1px); }
+  .app.web.theme-light .sh-report .sh-kind:hover:not([aria-checked=true]) { box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 26px -14px color-mix(in srgb, var(--ink) 24%, transparent); }
+  .app.web.theme-dark .sh-report .sh-kind:hover:not([aria-checked=true]) { background: var(--card-2); }
+  .app.web .sh-report .sh-kind.dim:hover .sh-kind-l { color: var(--text); }
+  .app.web .sh-report .sh-kind:active { transform: scale(.97); }
+}
+
+/* ------------------------------------------------------------------ short windows */
+@media (max-height: 700px) {
+  .app.web .sh-report .sh-kind { min-height: 76px; gap: 6px; padding: 9px 6px 8px; }
+  .app.web .sh-report .sh-kinds { gap: 8px; margin-top: 12px; }
+  .app.web .sh-report .sh-sec { margin-top: 18px; }
+  .app.web > .sheet .sheet-foot { padding-top: 12px; padding-bottom: 16px; }
+  .app.web .sh-report-foot::after { margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app.web .sh-report .sh-kind:hover:not([aria-checked=true]) { transform: none; }
+}

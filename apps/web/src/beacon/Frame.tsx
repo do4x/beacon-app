@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ComponentType, type CSSProperties, ty
 import { actions, startLive, useScheme, useStore } from "./store.ts";
 import type { ToastInfo } from "./types.ts";
 import { Chip, Icon, KindBadge, cx } from "./ui.tsx";
+import { MIN_WIDTH as WEB_MIN_WIDTH } from "./web/kit.tsx";
 
 export interface Tab<K extends string> { key: K; label: string; icon: string; hash: string; Screen: ComponentType; /** A full-screen map: no fade under the tab bar. */ map?: boolean }
 interface Props<K extends string> {
@@ -26,6 +27,8 @@ interface Props<K extends string> {
   /** Four phones: the one a link has just jumped to. */
   pulse?: { tab: K; n: number } | null;
   link: { href: string; label: string };
+  /** A laptop-sized window shows this instead of the four phones (the web layout of `/`). */
+  web?: ReactNode;
 }
 
 /** Floating glass bar with a lens that springs to the active tab. */
@@ -49,7 +52,7 @@ function TabBar<K extends string>({ tabs, tab, onTab, badges }: Pick<Props<K>, "
 }
 
 /** A new task for me. Drops from the top edge and leaves the same way: flick it up to put it away, tap to open the task. */
-function Toast() {
+export function Toast() {
   const toast = useStore((x) => x.toast);
   const [on, setOn] = useState(false);
   const [shown, setShown] = useState<ToastInfo | null>(null);
@@ -157,9 +160,10 @@ function Wall<K extends string>({ scale, ...p }: Props<K> & { scale: number }) {
   );
 }
 
-type Layout = { kind: "page" } | { kind: "phone" | "wall"; scale: number };
-function layoutNow(): Layout {
+type Layout = { kind: "page" } | { kind: "web" } | { kind: "phone" | "wall"; scale: number };
+function layoutNow(web: boolean): Layout {
   const w = window.innerWidth, h = window.innerHeight;
+  if (web && w >= WEB_MIN_WIDTH) return { kind: "web" };
   if (w >= 1000 && h >= 500) return { kind: "wall", scale: Math.min(1, (h - 84) / 868, (w - 48) / (4 * 414 + 3 * 24)) };
   if (w >= 560 && h >= 600) return { kind: "phone", scale: Math.min(1, (h - 40) / 868) };
   return { kind: "page" };
@@ -167,7 +171,8 @@ function layoutNow(): Layout {
 
 export function Frame<K extends string>(p: Props<K>) {
   const { tabs, tab } = p;
-  const [layout, setLayout] = useState(layoutNow);
+  const web = p.web != null;
+  const [layout, setLayout] = useState(() => layoutNow(web));
   const scheme = useScheme();
   const s = useStore((x) => ({ ready: x.ready, online: x.online }));
   useEffect(startLive, []);
@@ -175,7 +180,7 @@ export function Frame<K extends string>(p: Props<K>) {
   const latest = useRef(p);
   latest.current = p;
   useEffect(() => {
-    const resize = () => setLayout(layoutNow());
+    const resize = () => setLayout(layoutNow(latest.current.web != null));
     const hash = () => {
       const to = latest.current.tabs.find((t) => t.hash === location.hash)?.key;
       if (to && to !== latest.current.tab) (latest.current.onUse ?? latest.current.onTab)(to);
@@ -193,6 +198,7 @@ export function Frame<K extends string>(p: Props<K>) {
   }, [tabs, tab, single]);
 
   if (!s.ready) return <div className="stage"><p className="boot">{s.online === false ? "Serverul nu răspunde. Încercăm din nou…" : "Se încarcă Beacon…"}</p></div>;
+  if (layout.kind === "web") return <>{p.web}</>;
   if (layout.kind === "wall") return <Wall {...p} scale={layout.scale} />;
   if (layout.kind === "page") return <div className="stage bare"><App {...p} /></div>;
   return <div className="stage"><Device scale={layout.scale}><App {...p} /></Device></div>;
