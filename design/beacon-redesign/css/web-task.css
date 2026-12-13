@@ -2,10 +2,9 @@
    .web-page-task / .wt; the parts themselves are styled by app.css and task.css. */
 
 .web-page-task .wt-page { container-type: inline-size; container-name: wtpage; }
-.web-page-task .web-head { align-items: flex-end; }
 /* The page is at least as tall as the window, so a short view (idle) fills it instead of ending mid-screen. */
 .web-page-task .web-wrap { min-height: 100%; display: flex; flex-direction: column; padding-bottom: 32px; }
-.web-page-task .web-head { flex: none; }
+.web-page-task .web-head { flex: none; align-items: flex-end; }
 .wt-meta { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 2px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
 
 /* Several tasks at once: black-pill switcher in the header. */
@@ -49,10 +48,8 @@
 }
 
 /* The phone's stacking margins are the grid's gap here. */
-.wt .mt12 { margin-top: 0; }
-.wt .wt-s > .mt12, .wt .wt-s > div > .mt12 { margin-top: 0; }
+.wt .wt-s > .mt12 { margin-top: 0; }
 .wt .sec { margin: 8px 4px 12px; }
-.wt .task-hero .mt12, .wt .idle .mt12 { margin-top: 12px; }
 .wt-sec-t { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Team and history side by side when there is room for two readable cards (the page is the container, so
