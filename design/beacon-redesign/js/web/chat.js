@@ -57,6 +57,20 @@
       return () => cancelAnimationFrame(id);
     }, [open, active]);
 
+    // "Mesaj nou" on a computer: the dialog opens with the cursor in its search field, ready for a name (the
+    // sheet itself takes the focus first; a touch screen keeps it there so the keyboard does not jump up).
+    const newDm = B.useStore((x) => x.sheet?.name === 'newdm');
+    useEffect(() => {
+      if (!newDm || !finePointer()) return undefined;
+      const t = setTimeout(() => {
+        const field = document.querySelector('.app.web .sheet .sh-newdm .search input');
+        const sheet = field?.closest('.sheet');
+        const ae = document.activeElement;
+        if (field && (!ae || ae === document.body || ae === sheet || !sheet.contains(ae))) field.focus({ preventScroll: true });
+      }, 140);
+      return () => clearTimeout(t);
+    }, [newDm]);
+
     return html`<div class="wc scr-chat" ref=${root}>
       <${ListPane} open=${open} />
       <section class="wc-main">
@@ -79,7 +93,10 @@
     const head = useRef(null);
     const [stuck, setStuck] = useState(false);
     const onScroll = (e) => {
-      const on = e.currentTarget.scrollTop > (head.current?.offsetHeight ?? 80) - 2;
+      const el = e.currentTarget;
+      // The list only ever scrolls up and down (a script or a focus jump could still nudge it sideways).
+      if (el.scrollLeft) el.scrollLeft = 0;
+      const on = el.scrollTop > (head.current?.offsetHeight ?? 80) - 2;
       if (on !== stuck) setStuck(on);
     };
     return html`<aside class="wc-list" aria-label="Conversații">
@@ -91,7 +108,7 @@
         </header>
         <div class=${cx('wc-tools', stuck && 'stuck')}>
           <div class="grow"><${Search} value=${ui.query} onInput=${(v) => set({ query: v })} placeholder="Caută în conversații" label="Caută conversații" /></div>
-          <${IconButton} icon="compose" label="Mesaj nou" variant="card" size=${44} iconSize=${20} class="wc-compose" onClick=${() => A.openSheet('newdm')} />
+          <span class="wc-compose-tip" title="Mesaj nou"><${IconButton} icon="compose" label="Mesaj nou" variant="card" size=${44} iconSize=${20} class="wc-compose" onClick=${() => A.openSheet('newdm')} /></span>
         </div>
         <${PillRow}>
           <${Pills} options=${m.options} value=${m.filter} label="Filtrează conversațiile" onChange=${(v) => set({ filter: m.pickFilter(v) })} />
@@ -101,7 +118,8 @@
     </aside>`;
   }
 
-  // The filter pills stay on one line; with a mouse, the wheel or the arrow at the edge reaches the rest.
+  // The filter pills stay on one line; the arrow at the edge (or a sideways swipe) reaches the rest. The wheel is
+  // left alone: over this row it scrolls the list like anywhere else in the pane.
   function PillRow({ children }) {
     const box = useRef(null);
     const [edge, setEdge] = useState({ l: false, r: false });
@@ -117,17 +135,22 @@
       const el = row();
       if (!el) return undefined;
       measure();
-      const wheel = (e) => {
-        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
-        const before = el.scrollLeft;
-        el.scrollLeft += e.deltaY;
-        if (el.scrollLeft !== before) e.preventDefault();
+      // A pill reached with Tab comes fully into view, clear of the arrows. Keyboard focus only: moving the row
+      // under a pointer between press and release would lose the click.
+      const reveal = (e) => {
+        const pill = e.target.closest?.('.pill');
+        if (!pill || !pill.matches(':focus-visible') || el.scrollWidth <= el.clientWidth) return;
+        const r = pill.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const pad = 76;
+        if (r.left < box.left + pad) el.scrollLeft -= box.left + pad - r.left;
+        else if (r.right > box.right - pad) el.scrollLeft += r.right - (box.right - pad);
       };
       el.addEventListener('scroll', measure, { passive: true });
-      el.addEventListener('wheel', wheel, { passive: false });
+      el.addEventListener('focusin', reveal);
       const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
       ro?.observe(el);
-      return () => { el.removeEventListener('scroll', measure); el.removeEventListener('wheel', wheel); ro?.disconnect(); };
+      return () => { el.removeEventListener('scroll', measure); el.removeEventListener('focusin', reveal); ro?.disconnect(); };
     }, []);
     useEffect(measure);
     const go = (d) => row()?.scrollBy({ left: d * 180, behavior: 'smooth' });

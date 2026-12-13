@@ -72,7 +72,7 @@
         <${DemoMenu} rail=${rail} />
         <button type="button" class="web-me" aria-label=${me ? `Profil: ${me.name}, ${B.STATUS[st]?.label}` : 'Profil'} title=${rail ? 'Profil' : undefined} onClick=${() => A.openSheet('profile')}>
           <${Avatar} name=${me?.name ?? '?'} dept=${me?.department} size=${40} status=${st} ring />
-          ${rail ? null : html`<span class="grow"><span class="web-me-t ellipsis">${me?.name ?? 'Alege un cont'}</span><span class="web-me-s ellipsis">${[role, me?.zone_name].filter(Boolean).join(' · ')}</span></span>`}
+          ${rail ? null : html`<span class="grow"><span class="web-me-t ellipsis">${me?.name ?? 'Alege un cont'}</span><span class="web-me-s">${[role, me?.zone_name].filter(Boolean).join(' · ')}</span></span>`}
         </button>
       </div>
     </aside>`;

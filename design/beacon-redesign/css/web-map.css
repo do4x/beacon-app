@@ -44,16 +44,24 @@
 .web-page-map .wm-team-tools { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 10px; }
 .web-page-map .wm-team .search { background: var(--wm-soft); }
 .web-page-map .wm-team .search input { font-size: 15px; }
-/* Department filter: one row that scrolls sideways, fading out where there is more. */
-.web-page-map .wm-team-pills { margin: 0 -14px; }
-.web-page-map .wm-team .pills { margin: 0; padding: 5px 14px; gap: 6px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); scroll-padding: 0 36px 0 14px; }
-.web-page-map .wm-team .pills::after { content: ""; flex: none; width: 22px; }
+/* Department filter: one row that scrolls sideways. Where there is more it fades out under a small arrow
+   (.more-start / .more-end, set by the page as the row scrolls). */
+.web-page-map .wm-team-pills { position: relative; margin: 0 -14px; --wm-fade-a: 14px; --wm-fade-b: 14px; }
+.web-page-map .wm-team-pills.more-start { --wm-fade-a: 58px; }
+.web-page-map .wm-team-pills.more-end { --wm-fade-b: 58px; }
+.web-page-map .wm-team .pills { margin: 0; padding: 5px 14px; gap: 6px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--wm-fade-a), #000 calc(100% - var(--wm-fade-b)), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 var(--wm-fade-a), #000 calc(100% - var(--wm-fade-b)), transparent 100%); scroll-padding: 0 48px; }
+.web-page-map .wm-pills-nav { position: absolute; z-index: 1; top: 50%; left: 10px; width: 28px; height: 28px; margin-top: -14px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--card); color: var(--text); box-shadow: var(--shadow-card), var(--card-ring); cursor: pointer; transition: transform .12s var(--ease-out), background-color .15s; animation: wm-nav-in .16s ease; }
+.web-page-map .wm-pills-nav.end { left: auto; right: 10px; }
+.web-page-map .wm-pills-nav::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+.web-page-map .wm-pills-nav:hover { background: var(--card-2); transform: scale(1.08); }
+.web-page-map .wm-pills-nav:active { transform: scale(.94); }
+@keyframes wm-nav-in { from { opacity: 0; } }
 .web-page-map .wm-team .pill { height: 34px; padding: 0 13px; background: var(--wm-soft); box-shadow: none; font-size: 14px; }
 .web-page-map .wm-team .pill:hover { background: var(--wm-soft-2); }
 .web-page-map .wm-team .pill[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
 
 .web-page-map .wm-team-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 6px 8px 10px; border-top: 1px solid var(--line); }
-.web-page-map .wm-person { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px 8px 10px; border: 0; border-radius: 18px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .12s; }
+.web-page-map .wm-person { scroll-margin: 6px 0; position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px 8px 10px; border: 0; border-radius: 18px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .12s; }
 .web-page-map .wm-person:hover { background: var(--wm-soft); }
 .web-page-map .wm-person:active { background: var(--wm-soft-2); }
 .web-page-map .wm-person:focus-visible { outline: 3px solid var(--me); outline-offset: -3px; }
@@ -116,7 +124,15 @@
 .web-page-map .wm .mate-btn:hover::after, .web-page-map .wm .mate-btn:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .2s; }
 .web-page-map .wm .mpin.sel .mate-btn::after { display: none; }
 
+/* ------------------------------------------------------------------ the shell's notice on this page */
+/* "Raport trimis…" (the shell's .web-snack) sits bottom centre, where this page has its card and controls. While
+   the map is the page shown it moves to the free strip at the top, between the header and the team list. */
+.web-main:has(> .web-page-map:not([hidden])) > .web-snack { top: 23px; bottom: auto; left: calc(252px + (100% - 252px - 184px) / 2); max-width: calc(100% - 252px - 184px - 8px); animation-name: wm-snack; }
+.web-main:has(> .web-page-map:not([hidden]) .wm.team-open) > .web-snack { left: calc(252px + (100% - 252px - 376px) / 2); max-width: calc(100% - 252px - 376px - 8px); }
+@keyframes wm-snack { from { opacity: 0; transform: translate(-50%, -12px); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .web-main:has(> .web-page-map:not([hidden])) > .web-snack { animation: none; }
   .web-page-map .wm-team, .web-page-map .wm .mp-layers { animation: none; }
   .web-page-map .wm-ctrls { transition: none; }
 }

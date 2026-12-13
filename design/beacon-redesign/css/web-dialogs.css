@@ -24,6 +24,11 @@
   .app.web > .sheet .sheet-body, .wd-probe { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 }
 .app.web > .sheet .sheet-foot { padding: 14px var(--dlg-pad) 20px; }
+/* A dialog is not a drawer: the phone's pull-down-to-close on the title bar is off here (a stray drag on the title
+   would slide the dialog away). The bar lets the pointer through; its buttons still take it. Close with the X,
+   Escape or a click outside. */
+.app.web > .sheet > div:first-child { pointer-events: none; }
+.app.web > .sheet > div:first-child .sheet-head > div > * { pointer-events: auto; }
 
 /* The fades that hide content sliding under the title reach the dialog's edges at the new padding. */
 .app.web .sh-profile .sh-topfade, .app.web .sh-report .sh-topfade { margin: -6px calc(var(--dlg-bar) - var(--dlg-pad)) -14px calc(-1 * var(--dlg-pad)); }

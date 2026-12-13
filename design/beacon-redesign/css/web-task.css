@@ -36,11 +36,14 @@
   .wt-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: stretch; max-width: none; margin: 0; }
   .wt-col { display: flex; flex-direction: column; gap: var(--web-gap); min-width: 0; }
   .wt-s { order: 0; }
-  /* The map takes up the difference in height between the columns, within limits. */
-  .wt-s-map { flex: 1 1 auto; display: flex; flex-direction: column; max-height: clamp(380px, calc(100vh - 330px), 640px); }
+  /* With a task the columns keep their own height, and the shorter one stays in view while the longer one
+     scrolls on: it stops with its end 32px (the page's bottom padding) above the window's, so both columns
+     finish on the same line; one much shorter than the window just stays where it is, under the header.
+     --wt-col-h is each column's height, kept by js/web/task.js. */
+  .wt-task .wt-col { align-self: start; position: sticky; top: min(96px, calc(100vh - var(--wt-col-h, 100vh) - 32px)); }
   /* Idle: both columns end on the same line. The map fills the right one; the shift card stretches on the left,
      with the spare room shared above the ring and above the button. */
-  .wt-idle .wt-s-map { max-height: none; }
+  .wt-idle .wt-s-map { flex: 1 1 auto; display: flex; flex-direction: column; }
   .wt-idle .wt-s-hero { flex: 1 1 auto; display: flex; }
   .wt-idle .idle { flex: 1 1 auto; display: flex; flex-direction: column; }
   .wt-idle .idle .idle-ring { margin-top: auto; padding-top: 20px; }
@@ -62,8 +65,18 @@
 
 /* ------------------------------------------------------------------ hero */
 .wt .task-hero, .wt .idle { padding: 24px; }
-.wt .task-hero h2 { text-wrap: balance; }
+/* app.css resets heading margins, so the phone's mt20 / mt12 on these titles never applied; here they get their air. */
+.wt .task-hero h2 { margin-top: 16px; text-wrap: balance; }
+.wt .idle h2 { margin-top: 12px; }
 .wt .task-hero > p { max-width: 62ch; }
+/* A figure with a unit makes a taller line than one without ("3" in "în echipă"): one height, so the three
+   labels under them sit on the same line. */
+.wt .stat-v { min-height: 34px; }
+/* The "Tu" chip is 12px on the phone; the web keeps to 13px. */
+.wt .row-t .chip { font-size: 13px !important; }
+/* "Tot (8)" beside a section title: a 44px target around the words. */
+.wt .sec .link { position: relative; }
+.wt .sec .link::after { content: ""; position: absolute; inset: -11px -10px; }
 .wt .idle { padding-top: 22px; padding-bottom: 24px; }
 .wt .idle-ring { margin: 20px 0 18px; }
 .wt .idle-body { max-width: 360px; margin: 2px auto 0; text-wrap: pretty; }
@@ -82,7 +95,9 @@
 .wt-map { position: relative; flex: 1 1 auto; height: 440px; min-height: clamp(300px, calc(100vh - 470px), 440px); }
 .wt-idlemap .wt-map { height: 340px; min-height: clamp(240px, calc(100vh - 560px), 340px); }
 @container wtpage (min-width: 890px) {
-  .wt-map, .wt-idlemap .wt-map { height: auto; }
+  /* Beside the task: as tall as the window allows, so the card and its footer stay above the fold. */
+  .wt-task .wt-map { height: clamp(300px, calc(100vh - 400px), 560px); min-height: 0; }
+  .wt-idlemap .wt-map { height: auto; }
 }
 .wt-map .map { border-radius: 0; }
 .wt-map::after { content: ""; position: absolute; z-index: 3; inset: auto 0 0 0; height: 1px; background: var(--line); pointer-events: none; }
@@ -90,6 +105,7 @@
 .wt-map-ctrls { position: absolute; z-index: 4; top: 14px; right: 14px; display: flex; flex-direction: column; gap: 8px; }
 .wt-map-ctrls > span { display: block; }
 .wt-map-ctrls .ibtn { color: var(--text); }
+.wt-map-ctrls .ibtn[disabled] { opacity: .5; }
 .wt-map-legend { position: absolute; z-index: 4; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 14px; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--glass-strong); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--glass-line); box-shadow: var(--shadow-float); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); pointer-events: none; }
 .wt-map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .wt-lg { width: 10px; height: 10px; border-radius: 50%; flex: none; }
@@ -119,6 +135,12 @@
 .wt .hot-monitor, .wt .hot-plin, .wt .hot-aerisit, .wt .hot-liber { background: var(--card); color: var(--text); border-color: var(--dc); }
 .wt .hot-monitor::before, .wt .hot-plin::before, .wt .hot-aerisit::before, .wt .hot-liber::before { background: var(--dc); opacity: 1; }
 
+/* The chosen account is gone: the phone's notice, as a card in the middle of the page. */
+.wt-nome { align-self: center; width: 100%; max-width: 520px; margin: clamp(24px, 12vh, 120px) 0 auto; padding: 12px 24px 20px; }
+.wt-nome .empty .t-callout { max-width: none !important; }
+.wt-nome .empty { padding: 36px 24px 24px; }
+.wt-nome .btn { margin-top: 12px; }
+
 /* No exact location: the same words as on the phone, in the map's place. */
 .wt-noloc { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; flex: none; min-height: 280px; padding: 36px 24px; }
 .wt .wt-s-map:has(> .wt-noloc) { flex: none; }
@@ -142,6 +164,14 @@
 .wt-msg-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--text-2); }
 .wt-chat-empty { padding: 22px 18px 18px; }
 .wt-chat-foot { display: flex; align-items: center; gap: 12px; padding: 12px 16px 14px 18px; border-top: 1px solid var(--line); }
+.wt-chat-count { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* In a narrow column the count stays on one line; the unread number is already beside the title. */
+@container wtpage (min-width: 890px) and (max-width: 1139px) {
+  .wt-chat-unread { display: none; }
+}
+
+/* Other tasks: two lines of description are enough to tell them apart. */
+.wt .wt-s-other .row-s { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ------------------------------------------------------------------ pointer: hover, cursors */
 @media (hover: hover) {

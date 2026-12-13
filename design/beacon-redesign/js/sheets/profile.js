@@ -24,8 +24,10 @@
   const themeHint = (mode, scheme) =>
     mode === 'light' ? `Mereu luminos, indiferent de ${WEB ? 'sistem' : 'telefon'}.` : mode === 'dark' ? `Mereu întunecat, indiferent de ${WEB ? 'sistem' : 'telefon'}.` : `Urmează setarea ${WEB ? 'sistemului' : 'telefonului'} (acum ${scheme === 'dark' ? 'întunecat' : 'luminos'}).`;
 
+  // On the web "Sistem" is a computer's setting: it shows a screen, not a phone (same parts format as js/icons.js).
+  if (WEB && !window.BEACON_ICONS.monitor) Object.assign(window.BEACON_ICONS, { monitor: [{ d: 'M5 4.8h14c.8 0 1.4.6 1.4 1.4v8.4c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4V6.2c0-.8.6-1.4 1.4-1.4Z' }, { d: 'M12 16v3.6M8.6 19.6h6.8' }] });
   const THEMES = [
-    { value: 'system', label: 'Sistem', icon: 'phone' },
+    { value: 'system', label: 'Sistem', icon: WEB ? 'monitor' : 'phone' },
     { value: 'light', label: 'Luminos', icon: 'sun' },
     { value: 'dark', label: 'Întunecat', icon: 'moon' },
   ];

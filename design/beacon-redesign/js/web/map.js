@@ -30,7 +30,7 @@
   // ------------------------------------------------------------------ team panel
   // Everyone on shift who is on the map, nearest first. Picking one is the same as tapping their pin.
   function Team({ m, onPick, onClose }) {
-    const { s, myPos, mateId, crewIds, task, teamCount } = m;
+    const { s, myPos, mateId, crewIds, task, coordinator, teamCount } = m;
     const [q, setQ] = useState('');
     const [dept, setDept] = useState('all');
     const listRef = useRef(null);
@@ -59,18 +59,54 @@
       listRef.current?.querySelector(rowSel(mateId))?.scrollIntoView({ block: 'nearest' });
     }, [mateId]);
 
-    // The filter row scrolls sideways: a mouse wheel moves it, as a trackpad would.
+    // Another search, filter or identity is another list: it starts from the top.
+    useLayoutEffect(() => {
+      if (listRef.current) listRef.current.scrollTop = 0;
+    }, [needle, active, s.meId]);
+
+    // The filter row scrolls sideways. With a mouse: the wheel moves it, as a trackpad would, and an arrow at
+    // either end shows there is more and steps through it.
+    const [more, setMore] = useState({ start: false, end: false });
+    const pillRow = () => pillsRef.current?.querySelector('.pills');
     useEffect(() => {
-      const el = pillsRef.current?.querySelector('.pills');
+      const el = pillRow();
       if (!el) return undefined;
+      const sync = () => {
+        const start = el.scrollLeft > 6;
+        const end = el.scrollLeft < el.scrollWidth - el.clientWidth - 6;
+        setMore((v) => (v.start === start && v.end === end ? v : { start, end }));
+      };
       const onWheel = (e) => {
         if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
         el.scrollLeft += e.deltaY;
         e.preventDefault();
       };
+      sync();
+      el.addEventListener('scroll', sync, { passive: true });
       el.addEventListener('wheel', onWheel, { passive: false });
-      return () => el.removeEventListener('wheel', onWheel);
-    }, []);
+      const ro = new ResizeObserver(sync);
+      ro.observe(el);
+      return () => { el.removeEventListener('scroll', sync); el.removeEventListener('wheel', onWheel); ro.disconnect(); };
+    }, [depts.length > 1]);
+    const stepPills = (dir) => {
+      const el = pillRow();
+      if (!el) return;
+      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollBy({ left: dir * Math.max(140, el.clientWidth * 0.6), behavior: calm ? 'auto' : 'smooth' });
+    };
+    // The chosen filter is never left half under an arrow.
+    useEffect(() => {
+      const el = pillRow();
+      const on = el?.querySelector('.pill[aria-pressed=true]');
+      if (!on) return;
+      const box = el.getBoundingClientRect();
+      const r = on.getBoundingClientRect();
+      const x0 = r.left - box.left + el.scrollLeft;
+      const lo = x0 + r.width + 48 - el.clientWidth; // scrolled at least this far, its end is clear
+      const hi = x0 - 48; // at most this far, its start is
+      if (el.scrollLeft < lo) el.scrollLeft = lo;
+      else if (el.scrollLeft > hi) el.scrollLeft = Math.max(0, hi);
+    }, [active]);
 
     // One stop for Tab (the row last used, else the picked one, else the first); arrows, Home and End walk the list.
     const [cur, setCur] = useState(null);
@@ -85,6 +121,8 @@
     };
 
     const kind = task ? B.kind(task.type) : null;
+    // As on the colleague's card: a coordinator's crew is on "my incident", a worker's on "my task".
+    const crewWord = coordinator ? 'Pe incidentul tău' : 'Pe sarcina ta';
     return html`<aside class="wm-team glass" aria-label="Echipa în tură">
       <div class="wm-team-head">
         <div class="grow">
@@ -98,9 +136,11 @@
           <${Search} value=${q} onInput=${setQ} placeholder="Caută un coleg sau o zonă" label="Caută în echipă" />
         </div>
         ${depts.length > 1
-          ? html`<div class="wm-team-pills" ref=${pillsRef}>
+          ? html`<div class=${cx('wm-team-pills', more.start && 'more-start', more.end && 'more-end')} ref=${pillsRef}>
               <${Pills} label="Departament" value=${active} onChange=${setDept}
                 options=${[{ value: 'all', label: 'Toți' }, ...depts.map((d) => ({ value: d, label: DEPT_PILL[d] ?? B.deptMeta(d).name }))]} />
+              ${more.start ? html`<button type="button" class="wm-pills-nav" tabindex="-1" aria-hidden="true" onClick=${() => stepPills(-1)}><${Icon} name="left" size=${15} stroke=${2.3} /></button>` : null}
+              ${more.end ? html`<button type="button" class="wm-pills-nav end" tabindex="-1" aria-hidden="true" onClick=${() => stepPills(1)}><${Icon} name="right" size=${15} stroke=${2.3} /></button>` : null}
             </div>`
           : null}
       </div>
@@ -108,15 +148,16 @@
         ${shown.map(({ p, zone, role, m: dist }) => {
           const st = p.status ?? 'offline';
           const crew = crewIds.has(p.id);
+          const lead = crew && B.sel.roleOn(task, p.id) === 'coordinator';
           const [dv, du] = B.dist(dist);
           const sel = p.id === mateId;
           return html`<button key=${p.id} type="button" class=${cx('wm-person', crew && 'crew', crew && kind && `k-${kind}`)} data-id=${p.id} aria-pressed=${String(sel)} tabindex=${p.id === stop ? 0 : -1} onFocus=${() => setCur(p.id)}
-              aria-label=${`${p.name}, ${[role, zone].filter(Boolean).join(', ')}, ${(B.STATUS[st]?.label ?? st).toLowerCase()}${dist != null ? `, la ${dv} ${du}` : ''}${crew ? ', pe sarcina ta' : ''}. ${sel ? 'Ascunde detaliile.' : 'Arată pe hartă.'}`}
+              aria-label=${`${p.name}, ${[role, zone].filter(Boolean).join(', ')}, ${(B.STATUS[st]?.label ?? st).toLowerCase()}${dist != null ? `, la ${dv} ${du}` : ''}${crew ? `, ${(lead ? 'Coordonatorul tău' : crewWord).toLowerCase()}` : ''}. ${sel ? 'Ascunde detaliile.' : 'Arată pe hartă.'}`}
               onClick=${() => onPick(p.id)}>
             <${Avatar} name=${p.name} dept=${p.department} size=${40} status=${st} />
             <span class="grow">
               <span class="wm-person-n ellipsis">${p.name}</span>
-              <span class="wm-person-s ellipsis">${[crew ? 'Pe sarcina ta' : role, zone].filter(Boolean).join(' · ')}</span>
+              <span class="wm-person-s ellipsis">${[crew ? (lead ? 'Coordonatorul tău' : crewWord) : role, zone].filter(Boolean).join(' · ')}</span>
             </span>
             ${dist != null ? html`<span class="wm-person-d"><${Fig} v=${dv} u=${du} /></span>` : null}
           </button>`;

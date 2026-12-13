@@ -57,7 +57,7 @@
     if (t) {
       const role = B.sel.roleOn(t, s.meId);
       const step = Math.min(B.STEPS.length - 1, B.sel.step(s, t));
-      const where = role === 'coordinator' ? 'supervizezi incidentul' : `pasul ${step + 1} din ${B.STEPS.length}, ${B.STEPS[step].label.toLowerCase()}`;
+      const where = role === 'coordinator' ? 'supervizezi' : `pasul ${step + 1} din ${B.STEPS.length}, ${B.STEPS[step].label.toLowerCase()}`;
       const rest = c.mine.length - 1;
       const line = [t.priority === 'urgent' ? 'urgentă' : null, where, rest > 0 ? (rest === 1 ? 'încă una' : `încă ${rest}`) : null].filter(Boolean).join(' · ');
       out.push({
@@ -118,9 +118,9 @@
       const cls = B.heatClass ? B.heatClass(top.max) : null;
       out.push({
         key: 'crowd', icon: 'flame', kind: HEAT_KIND[cls] ?? null,
-        title: html`<span class="tnum">${B.num(top.max, 1)}</span><span class="wa-unit">pers/m²</span>`,
-        say: `${B.num(top.max, 1)} persoane pe metru pătrat`,
-        sub: [`Vârf la ${shortZone(top.zone?.name ?? 'centrul festivalului')}`, P.HEAT_LABEL[cls]].filter(Boolean).join(' · '),
+        title: html`Vârf de <span class="tnum">${B.num(top.max, 1)}</span><span class="wa-unit">pers/m²</span>`,
+        say: `Vârf de ${B.num(top.max, 1)} persoane pe metru pătrat`,
+        sub: [shortZone(top.zone?.name ?? 'Centrul festivalului'), P.HEAT_LABEL[cls]].filter(Boolean).join(' · '),
         q: 'Unde e cel mai aglomerat?',
       });
     }

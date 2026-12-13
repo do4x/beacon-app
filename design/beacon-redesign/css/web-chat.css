@@ -2,18 +2,22 @@
    window a details column joins them. The root is <div class="wc scr-chat">, so the phone's rules for rows,
    bubbles, announcement cards and the composer (css/chat.css, under .scr-chat) apply as they are; this file lays
    them out for a wide screen and adds what a pointer needs (hover, selected row, scrollbars).
-   Every selector is scoped under .wc (one exception, marked: where the shell's snackbar sits on this page).
+   Every selector is scoped under .wc.
    Colours only through tokens.css. */
 
 /* ------------------------------------------------------------------ frame */
-.web-page-chat .wc { position: absolute; inset: 0; display: grid; grid-template-columns: 380px minmax(0, 1fr); background: var(--bg); --wc-col: 760px; }
-.app.web:has(> .web-side.rail) .wc { grid-template-columns: 340px minmax(0, 1fr); }
+/* The list is as wide as its cards plus the page gutter on both sides, so its title starts where every other
+   page's title does (css/web.css, .web-wrap). */
+.web-page-chat .wc { position: absolute; inset: 0; display: grid; grid-template-columns: 396px minmax(0, 1fr); background: var(--bg); --wc-col: 760px; }
+.app.web:has(> .web-side.rail) .wc { grid-template-columns: 348px minmax(0, 1fr); }
 .wc ::selection { background: color-mix(in srgb, var(--me) 28%, transparent); }
 
 /* ------------------------------------------------------------------ left: the list */
 .wc .wc-list { position: relative; min-width: 0; min-height: 0; overflow: hidden; overflow: clip; border-right: 1px solid var(--line); }
-.wc .wc-list-scroll { --pl: 20px; --pr: max(8px, calc(20px - var(--wc-sb, 0px))); position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scrollbar-gutter: stable; padding: 0 var(--pr) 36px var(--pl); }
-.wc .wc-glow { left: -30%; right: -30%; height: 360px; background: radial-gradient(64% 64% at 50% 0%, color-mix(in srgb, var(--k) calc(var(--glow-strength) * .85), transparent) 0%, color-mix(in srgb, var(--k-2) 9%, transparent) 48%, transparent 76%); }
+.wc .wc-list-scroll { --pl: var(--web-gutter); --pr: max(8px, calc(var(--web-gutter) - var(--wc-sb, 0px))); position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scrollbar-gutter: stable; padding: 0 var(--pr) 36px var(--pl); }
+/* The glow keeps to the pane's width (anything wider would give the list a sideways scroll range) and fades out
+   before the line between the panes. */
+.wc .wc-glow { left: 0; right: 0; height: 360px; background: radial-gradient(72% 64% at 44% 0%, color-mix(in srgb, var(--k) calc(var(--glow-strength) * .85), transparent) 0%, color-mix(in srgb, var(--k-2) 9%, transparent) 48%, transparent 76%); }
 .wc .wc-list-head, .wc .wc-pills, .wc .wc-items { position: relative; z-index: 1; }
 .wc .wc-list-head { padding: 30px 0 4px; }
 
@@ -22,16 +26,18 @@
 .wc .wc-tools::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; background: linear-gradient(to bottom, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .wc .wc-tools.stuck { background: var(--bg); }
 .wc .wc-tools.stuck::after { opacity: 1; }
+.wc .wc-compose-tip { flex: none; display: flex; }
 .wc .wc-compose { transition: transform .12s var(--ease-out), background-color .15s; }
 .wc .wc-compose:hover { transform: translateY(-1px); }
 
-/* Filters: one line; the rest is a wheel turn or an arrow away. */
+/* Filters: one line; the rest is an arrow (or a sideways swipe) away. */
 .wc .wc-pills { margin: -6px calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); }
 .wc .wc-pills .pills { margin: 0; padding: 4px var(--pr) 12px var(--pl); scroll-padding: 0 44px; }
 /* The row fades out at the edge it continues past (a mask: black = shown, not a colour on screen). */
-.wc .wc-pills.more-r .pills { -webkit-mask-image: linear-gradient(to left, transparent 14px, black 92px); mask-image: linear-gradient(to left, transparent 14px, black 92px); }
-.wc .wc-pills.more-l .pills { -webkit-mask-image: linear-gradient(to right, transparent 14px, black 92px); mask-image: linear-gradient(to right, transparent 14px, black 92px); }
-.wc .wc-pills.more-l.more-r .pills { -webkit-mask-image: linear-gradient(to right, transparent 14px, black 92px, black calc(100% - 92px), transparent calc(100% - 14px)); mask-image: linear-gradient(to right, transparent 14px, black 92px, black calc(100% - 92px), transparent calc(100% - 14px)); }
+.wc .wc-pills { --fade-a: var(--pl); --fade-b: calc(var(--pl) + 64px); }
+.wc .wc-pills.more-r .pills { -webkit-mask-image: linear-gradient(to left, transparent var(--fade-a), black var(--fade-b)); mask-image: linear-gradient(to left, transparent var(--fade-a), black var(--fade-b)); }
+.wc .wc-pills.more-l .pills { -webkit-mask-image: linear-gradient(to right, transparent var(--fade-a), black var(--fade-b)); mask-image: linear-gradient(to right, transparent var(--fade-a), black var(--fade-b)); }
+.wc .wc-pills.more-l.more-r .pills { -webkit-mask-image: linear-gradient(to right, transparent var(--fade-a), black var(--fade-b), black calc(100% - var(--fade-b)), transparent calc(100% - var(--fade-a))); mask-image: linear-gradient(to right, transparent var(--fade-a), black var(--fade-b), black calc(100% - var(--fade-b)), transparent calc(100% - var(--fade-a))); }
 .wc .wc-pills-go { position: absolute; z-index: 2; top: 6px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--text); box-shadow: var(--shadow-card), var(--card-ring), 0 0 0 1px var(--line); cursor: pointer; transition: transform .12s var(--ease-out); }
 .wc .wc-pills-go::before { content: ""; position: absolute; inset: -6px; }
 .wc .wc-pills-go.l { left: calc(var(--pl) - 6px); }
@@ -56,6 +62,10 @@
 .wc .ch-prev { font-size: 14.5px; }
 
 .wc .ch-pin { transition: background-color .15s; }
+/* The foot runs the card's full width (as on the announcement cards in the thread), so the hint stays on one line
+   beside "Am citit" in the narrower list too. */
+.wc .ch-pin-foot { padding-left: 18px; }
+.wc .ch-pin-more { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc .ch-pin:has(.ch-pin-main:hover) { background: color-mix(in srgb, var(--k-tint) 38%, var(--card)); }
 .wc .ch-pin.sel { background: color-mix(in srgb, var(--k-tint) 52%, var(--card)); }
 .theme-light .wc .ch-pin.sel { box-shadow: var(--shadow-card), 0 0 0 2px color-mix(in srgb, var(--k) 52%, transparent); }
@@ -76,7 +86,7 @@
 /* Header: no back button here (the list is always there); an incident adds a line about its task. */
 .wc .th-head { display: block; min-height: 0; padding: 0; }
 /* The header's content, the messages and the composer share one centred column (--wc-inset: its side margin). */
-.wc .wc-thread { --wc-inset: max(var(--web-gutter), calc((100% - var(--wc-sb, 0px) - var(--wc-col)) / 2)); }
+.wc .th { --wc-inset: max(var(--web-gutter), calc((100% - var(--wc-sb, 0px) - var(--wc-col)) / 2)); }
 .wc .wc-head-row { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 calc(var(--wc-inset) + var(--wc-sb, 0px)) 0 var(--wc-inset); }
 .wc .th-title { -webkit-line-clamp: 1; font-size: 18px; line-height: 23px; letter-spacing: -0.015em; }
 .wc .th-sub { margin-top: 1px; font-size: 14px; line-height: 19px; }
@@ -89,8 +99,9 @@
 /* Messages: a readable column in the middle of the pane, bubbles no wider than a comfortable line. */
 .wc .th-scroll { padding: calc(var(--th-head, 72px) + 10px) var(--web-gutter) 18px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scrollbar-gutter: stable; }
 .wc .th-list { max-width: var(--wc-col); margin: 0 auto; }
-.wc .th-bc { --wc-col: 680px; }
-.wc .msg-col, .wc .msg.mine .msg-col, .wc .msg.dm .msg-col { max-width: min(78%, 560px); }
+/* Announcements read as cards: a narrower column, which the header and the composer follow. */
+.wc .th.th-bc { --wc-col: 680px; }
+.wc .msg-col, .wc .msg.mine .msg-col, .wc .msg.dm .msg-col { max-width: min(84%, 560px); }
 .wc .msg-av { width: 34px; }
 .wc .sys-t { max-width: 540px; }
 .wc .msg-alert { padding: 14px 16px 15px 14px; }
@@ -151,12 +162,6 @@
 .wc .wc-info .row { min-height: 60px; padding: 10px 16px; }
 .wc .wc-info .row-t { font-size: 15px; line-height: 20px; }
 .wc .wc-info .row-s { font-size: 13px; line-height: 18px; }
-
-/* ------------------------------------------------------------------ the shell's snackbar on this page
-   css/web.css puts it at the bottom centre of the page area, which here is on top of the composer: while Chat is
-   shown it sits above the composer, centred on the conversation pane. */
-.web-main:has(> .web-page-chat:not([hidden])) > .web-snack { left: calc(50% + 190px); bottom: 94px; width: max-content; max-width: min(560px, calc(100% - 380px - 48px)); }
-.app.web:has(> .web-side.rail) .web-main:has(> .web-page-chat:not([hidden])) > .web-snack { left: calc(50% + 170px); max-width: min(560px, calc(100% - 340px - 48px)); }
 
 /* ------------------------------------------------------------------ short windows */
 @media (max-height: 700px) {
