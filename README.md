@@ -1,147 +1,184 @@
-# NIBIRU Live Copilot
+<div align="center">
 
-AI ops layer for the NIBIRU resort (HACKSTAGE 2026 · Live & Festivals), for the **staff**:
+# Beacon
 
-- **Staff dashboard** (`/`, desktop; phone apps: Beacon in `crowd-ops-mobile` and the Expo app in `apps/mobile`): live map (2D / 3D with the official buildings) with
-  incidents, crowd pressure per zone, AI alerts, auto-assigned tasks, staff chat + AI assistant, and the **CCTV layer**
-  (simulated camera plan: coverage, blind zones, camera-down simulation, crowd density heatmap).
-- **Signals:** fan messages (from the simulator, or external agents through the MCP endpoint's tools) are classified
-  (intent, zone, urgency); spikes per zone raise alerts for the ops team.
-- The fan app (`/app`, visitor chat + fan map) was removed on 12 Dec: the staff side has its own AI assistant.
+**See the crush coming. Send the team first.**
 
+AI crowd-safety copilot for festival staff, built for NIBIRU 2026 (HACKSTAGE 2026 · Live & Festivals).
+A live crowd heatmap with forecasts, incidents that assign themselves to the nearest qualified person,
+team chat and a Claude assistant, on a laptop and on a phone.
+
+[Live demo](https://beacon.andreitutea.com) (password protected: ask the team) · [Architecture](docs/ARCHITECTURE.md) · [Demo script](docs/DEMO.md) · [For AI agents](AGENTS.md)
+
+![Node 22.18+](https://img.shields.io/badge/node-%E2%89%A522.18-3c873a) ![Next.js 16](https://img.shields.io/badge/Next.js-16-000) ![Express 5](https://img.shields.io/badge/Express-5-444) ![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-1b1f23) ![LightGBM](https://img.shields.io/badge/forecast-LightGBM-9c27b0) ![Claude](https://img.shields.io/badge/AI-Claude-d97757) ![Simulated data](https://img.shields.io/badge/data-simulated-orange)
+
+<img src="docs/media/laptop-map.jpg" alt="Beacon on a laptop: the festival map with the crowd heatmap, 81,000 people, a 6.2 people/m² peak at the Central Stage, and the nearest staff listed by walking distance" width="100%">
+
+</div>
+
+## Why
+
+Dangerous crowds build up over minutes, and control rooms usually find out from a radio call when it is already late.
+Beacon gives the staff on the ground the same picture as the control room: where it is getting full **now**, where it
+**will be** full in 10 to 30 minutes, and who is closest to help. Every case becomes a task for the right people,
+with a chat, a walking route and a deadline, without anyone dispatching it by hand.
+
+> **Everything here runs on simulated data**: the cameras, the crowd, the staff (51 mock people) and the forecast models.
+> The app says so on every screen ("Date simulate"). No real people, phones or GPS are tracked.
+
+## What it does
+
+| Feature | How | Status |
+|---|---|---|
+| **Crowd heatmap** | 120 simulated cameras on the official 2026 map, density in people/m², five levels from *liber* to *risc* (5+) | Built, simulated |
+| **Forecast** | LightGBM predicts the heatmap at +10 / +20 / +30 min or any hour of a festival night up to 14 days ahead, from the programme, ticket sales, artist popularity and the latest camera reading. Drag the slider and the heat follows. | Built, models trained on simulated nights |
+| **Crowding becomes action** | A camera reading ≥ 5 people/m² opens an incident that is assigned at once. A forecast opens an alert with **Trimite echipa** (send a team). | Built |
+| **Auto-dispatch** | Every incident becomes a task for the nearest free person with the right department and skills, scored by real walking distance. Urgent cases get 3 people plus the zone coordinator. Queue, escalation after 5–10 min, safe under concurrent reports. | Built, tested (`npm run staff:demo`) |
+| **Staff chat** | Channels per incident, zone, department and DM, plus broadcasts with read receipts | Built |
+| **Staff assistant** | Claude (`claude-sonnet-5-5`) with tools: my tasks, colleagues, messages, report, resolve, pause | Built |
+| **Fan signals** | Fan messages are classified by Claude Haiku (intent, urgency, zone). Spikes per zone raise alerts. | Built, messages from the simulator |
+| **Programme of the night** | Concerts per stage with start and end times, stages coloured on the map | Built |
+| **CCTV planner** | Coverage %, blind zones, camera-down simulation | Built, simulated camera plan |
+| **MCP endpoint** | `POST /api/mcp` lets outside agents query the schedule, places and rules and file reports. A visitor agent for Claude Managed Agents is in `agents/nibiru-visitor/`. | Built |
+| **People counting in video** | ZIP (a zero-inflated crowd-counting neural network) in `beacon-model/`, tested on public crowd video | Exists, **not connected** to the app |
+
+## Screens
+
+| Laptop: Sarcină (your task) | Phone: Hartă | `/operatiuni`: control room |
+|---|---|---|
+| <img src="docs/media/laptop-task.jpg" alt="Laptop task page: shift ring, status, shortcuts and a live map" width="420"> | <img src="docs/media/phone-map.jpg" alt="Phone map with the heatmap and the nearest crowd risk" width="160"> | <img src="docs/media/operatiuni.jpg" alt="Four phone screens: alerts, incidents, cameras and signals" width="420"> |
+
+- **`/`** is the staff app. On a laptop (≥ 900 px wide) it is a website with a side menu; on a phone it is one full-screen app with four tabs: **Sarcină** (task), **Hartă** (map), **Chat**, **Asistent** (assistant).
+- **`/operatiuni`** is the control room: four phone screens, **Alerte**, **Incidente**, **Camere**, **Semnale**.
+- The UI is Romanian first, with an English toggle.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Inputs
+    CAM[Simulated cameras<br/>people/m²]
+    FAN[Fan messages<br/>simulator or MCP]
+    STAFF[Staff reports<br/>app or assistant]
+  end
+  subgraph Server["apps/server · Express 5"]
+    CROWD[Crowd watch<br/>every 30 s]
+    SIG[Signal engine<br/>rules + Haiku copy]
+    DISP[Dispatcher<br/>walking distance, queue,<br/>escalation, lock]
+    ASSIST[Staff assistant<br/>Claude Sonnet + tools]
+    MCP[MCP endpoint]
+  end
+  PRED[beacon-model/predictie<br/>LightGBM forecast :8770]
+  DB[(Supabase<br/>Postgres + Realtime)]
+  WEB["apps/web · Next.js 16<br/>/ and /operatiuni"]
+  PHONE[Expo apps<br/>crowd-ops-mobile, apps/mobile]
+
+  CAM --> CROWD
+  PRED --> CROWD
+  CROWD -->|incident / alert| DISP
+  FAN --> SIG --> DB
+  STAFF --> DISP
+  MCP --> DISP
+  ASSIST --> DISP
+  DISP --> DB
+  DB --> WEB
+  Server <-->|/api| WEB
+  Server <-->|/api| PHONE
 ```
-apps/web             Next.js 16 (App Router) + TS + Tailwind v4 + react-leaflet + three.js (3D test)   (Netlify)
-apps/server          Node + Express 5 + TS, runs .ts directly (Node type stripping)                    (Railway)
-packages/shared      types, geometry, zone pressure, A* routing (plain TS, imported by relative path)
-supabase/migrations  SQL schema (tables, FTS search_kb(), RLS, Realtime)
-data/                pois.json, zones.json, events.json, kb/*.md (seed sources), walkgrid.bin (routing grid)
-scripts/             dev runner, map stitcher, walk-grid builder, mock schedule generator
-docs/                ARCHITECTURE.md (design decisions), DEMO.md (golden path), PLAN-camera-analytics.md (next feature, plan only)
+
+Rules decide **whether** to alert and **who** goes. The language models only classify free text, write alert copy and
+power the assistant, so every alert and assignment can be explained and tested. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Quick start
+
+Requires **Node ≥ 22.18** (Node runs the server's TypeScript directly). Python 3.11+ only for the forecast.
+
+```bash
+npm install
+cp .env.example .env        # optional: keys for Supabase and Anthropic, see below
+npm run predict:setup       # optional, once: Python packages for the forecast server
+npm run dev                 # server :8787, web :5173, forecast :8770 (if set up)
 ```
 
-## Status (handoff)
+Check: <http://localhost:5173/api/health> returns `"ok": true`, and <http://127.0.0.1:8770/> answers when the forecast is running.
 
-**Done and verified locally**
-- All 9 build phases, plus: Vite replaced by Next.js 16, walking routes along the alleys, experimental 3D map
-  (category filter bar with names, place-name labels), ← home button on `/map3d`. The `/admin/pois` editor was removed.
-- Live chat agent (`claude-sonnet-5-5`) with the real API key: parallel tool calls, streaming through the Next `/api` rewrite, map cards with routes.
-- Haiku classification call works; keyword fallbacks for chat, classification and alert copy.
-- Staff dashboard, signal engine and the full 3-minute simulator (verified with the in-memory store and polling).
-
-**Not yet verified / open items**
-1. ~~Supabase migration not run~~ **Done (12 Dec):** migration run, `npm run seed` loaded 12 zones / 182 POIs / 48 events / 36 KB chunks.
-   Verified against the real project: `search_kb()` full-text ranking, anon read allowed / anon write refused (RLS), Realtime
-   (fan_messages, incidents, alerts) on the anon key, and the full simulator (76/76 messages, 3 alerts with Haiku-written copy).
-2. **POI positions** are estimates from the screenshots. To fix one, edit its `x`/`y` (image pixels) in `data/pois.json`, then run `npm run seed`.
-3. **Deploy** (Netlify + Railway) is configured but has never been run.
-4. **3D view** is a test: tested on desktop Chrome only, not on phones (shadows + ~10k instanced meshes may be heavy).
-5. Chat latency: ~7–8 s to the first tool call with `effort: "low"`; worth watching on stage.
-6. **Rotate the Anthropic and Supabase service-role keys** after the hackathon: they were shared in a chat transcript. `.env` is gitignored and was never committed.
-
-## Setup
-
-1. **Node >= 22.18** (Node's built-in TypeScript type stripping; tested on Node 24). Python 3 + Pillow + numpy only for the map scripts.
-2. `npm install`
-3. **Supabase:** create a project, open the SQL editor and run `supabase/migrations/*.sql` (or `supabase db push` with the CLI).
-   Project Settings → API: copy the URL, the `anon` key and the `service_role` key.
-4. `cp .env.example .env` (single file at the repo root, read by both apps) and fill in:
-   - `ANTHROPIC_API_KEY` (server only)
-   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (server only)
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (browser, read-only via RLS)
-5. `npm run seed` loads zones, POIs, events and the KB into Supabase.
-6. `npm run dev` starts the server on :8787 and the web app on :5173 (Next rewrites `/api` to the server).
-
-Pages at <http://localhost:5173>:
-
-| path | what |
+| Open | What |
 |---|---|
-| `/` | ops dashboard · `/?demo=1` adds the hidden simulator panel · `/?tab=cameras` opens the CCTV layer (old `/staff` links redirect here) |
-| `/embed/ops` | the ops map (with the CCTV layer) for the mobile app's WebView |
-| `/map3d` | standalone 3D map test with a route picker |
+| <http://localhost:5173/> | The staff app (laptop or phone layout) |
+| `/?scenarii=1` | Same, with a demo menu of scenarios that run on the live server data |
+| `/operatiuni` | Control room · `/operatiuni?demo=1` adds the simulator (layers button, then "Mai multe") |
+| `/embed/ops` | The ops map for the Expo app's WebView |
+| `/map3d` | Experimental 3D map |
 
-The dashboard uses the design of Beacon, the phone app: colours and type in `apps/web/src/app/globals.css` (light / dark), pieces in
-`components/ui.tsx` and `components/Icon.tsx`.
+**Works without keys.** No Supabase: data comes from `data/*.json` and writes stay in server memory. No `ANTHROPIC_API_KEY`:
+classification uses keyword rules, alert copy uses templates, and the assistant says it is off. No forecast server:
+the heatmap uses the fixed camera snapshot.
 
-Without Supabase the dashboard works from `data/*.json` (writes go to server memory). Without an Anthropic key classification runs on keyword rules and the staff assistant is off.
+Environment variables are listed with comments in [`.env.example`](.env.example). Server-only: `ANTHROPIC_API_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`. The browser only gets `NEXT_PUBLIC_*` (read-only through row-level security).
 
-## Scripts
+## Commands
 
-| command | what |
+| Command | What |
 |---|---|
-| `npm run dev` | server + web in watch mode |
-| `npm run typecheck` / `npm run build` | typecheck both, `next build` the web app (`apps/web/.next`) |
-| `npm run seed` | upsert `data/` into Supabase (idempotent) |
-| `npm run simulate` | start the scripted demo timeline on the running server (`-- --speed 2 --reset`) |
-| `python scripts/build-walkgrid.py` | rebuild `data/walkgrid.bin` from the map image (`--preview out.png --route x1,y1,x2,y2` to check routes) |
-| `python scripts/gen-events.py` | regenerate the mock schedule `data/events.json` |
-| `python scripts/gen-staff.py` | regenerate the mock staff `data/staff/{coordinators,employees}.json` |
-| `npm run predict` / `predict:setup` | crowd prediction server / its one-time Python install |
-| `npm run staff:demo` | staff chat + task dispatch scenarios (in memory, demo clock, assertions); API in `docs/ARCHITECTURE.md` → "Staff chat & dispatch" |
+| `npm run dev` | Server, web and forecast server in watch mode |
+| `npm run typecheck && npm run build` | Checks to run before every commit |
+| `npm run seed` | Load zones, places, events and the knowledge base into Supabase |
+| `npm run simulate -- --speed 2 --reset` | Scripted 3-minute fan-message timeline on the running server |
+| `npm run staff:demo` | Dispatch and staff chat scenarios with assertions (in memory) |
+| `npm run predict` | Forecast server alone |
+| `npm run cameras:build` / `cameras:snapshot` | Rebuild the camera plan / the heatmap snapshot (with checks) |
+| `python scripts/build-walkgrid.py` | Rebuild the walking grid after the map image changes |
 
-## CCTV planner and the official 3D buildings
-`/?tab=cameras` (the **Camere** tab; **Camere** in the mobile app's map): a SIMULATED camera plan on the official map:
-coverage, blind zones, camera-down simulation and the crowd density heatmap. Data in `data/cameras/`, code in
-`packages/shared/cameras/`; `npm run cameras:build` rebuilds the plan, `npm run cameras:snapshot` the heatmap (with checks).
-The official map geometry (`data/cameras/scene.json`) also gives every 3D map its buildings, planets and trees at their
-real size (`apps/web/src/components/officialBuildings3D.ts`); the cubes guessed from the map image are only the fallback.
-
-## Crowd counting and prediction (`beacon-model/`)
-Python code imported from [do4x/beacon-model](https://github.com/do4x/beacon-model), branch `predictie-lightgbm`.
-`beacon-model/predictie` predicts crowd heatmaps with LightGBM, from `timetables/` (programme + ticket sales), `artists/`
-(popularity) and the latest camera snapshot. The models and the demo camera feed are SIMULATED.
+## Repository map
 
 ```
-npm run predict:setup     # once per computer (Python 3.11+): lightgbm, numpy, pandas, scikit-learn, scipy
-npm run dev               # now also starts the prediction server on 127.0.0.1:8770 (or alone: npm run predict)
+apps/web               Next.js 16 + React 19. src/beacon/ = the staff app (/), src/beacon/ops/ = /operatiuni,
+                       src/beacon/web/ = the laptop layout. Leaflet and Tailwind only for /embed/ops and /map3d
+apps/server            Express 5, TypeScript run directly by Node. staff/ (dispatch, chat, assistant), signals/
+                       (fan rules, crowd watch), agent/tools.ts (shared tools), mcp.ts, demo/simulator.ts
+packages/shared        Types, geometry, A* walking routes, zone pressure, camera coverage. Used by both apps
+crowd-ops-mobile       Beacon phone app (use this one), Expo / React Native, native screens (Sarcină, Hartă, Chat, Asistent)
+apps/mobile            Older Expo app: staff screens with the ops map in a WebView. Both are outside the npm workspaces
+beacon-model           Python, imported from do4x/beacon-model: predictie/ (LightGBM forecast server),
+                       beacon/ (ZIP people counting, not connected). Update with git subtree, see below
+data                   Mock and seed data: zones, places, events, staff, cameras, kb/*.md, walking grid
+timetables, artists    Programme, ticket sales and artist popularity the forecast reads
+supabase/migrations    SQL schema, full-text search, row-level security, Realtime
+agents/nibiru-visitor  Visitor assistant definition for Claude Managed Agents (uses the MCP endpoint)
+design/beacon-redesign Clickable HTML prototype and DESIGN.md: the design reference for the app
+docs                   ARCHITECTURE.md, DEMO.md, PLAN-camera-analytics.md, media/ (README images)
+crowd-ops              Earlier standalone dashboard prototype (Vite), not used by the app
+scripts                Dev runner, map and walking-grid builders, mock data generators, camera tools
 ```
 
-- `/` → **Aglomerație** on the map (on by default): Acum, +10 / +20 / +30 min, or any hour of a festival night up to 14 days ahead.
-- Cameras measure ≥ 5 people/m² → incident, auto-assigned. Predicted only → alert with **Trimite echipa** (`apps/server/src/signals/crowd.ts`).
-- Without the prediction server the app works as before, with the fixed snapshot. Hosted elsewhere: `FORECAST_URL`.
-- The demo night is Saturday 15 August 2026. An older `.env` needs `DEMO_CLOCK=2026-08-15T22:30:00+03:00`, and an already
-  seeded Supabase needs `npm run seed` for the new event dates.
-- People counting in video (`beacon/video.py`) is not connected.
+## What it could become
 
-Make changes in the `beacon-model` repo, then update this copy:
-`git subtree pull --prefix=beacon-model https://github.com/do4x/beacon-model.git predictie-lightgbm --squash`
+Ideas the heatmap makes possible. **None of these is built yet.**
 
-## Mobile app (Expo)
-`apps/mobile`: the whole site as a phone app (fan + staff), Expo SDK 58. `cd apps/mobile && npm install && npx expo start`, then scan the QR code with Expo Go. Details in `apps/mobile/README.md`.
+- **Real cameras.** Connect the ZIP counter in `beacon-model/` to camera streams, so the heatmap and the forecast run on measured density instead of simulated readings.
+- **Incidents that report themselves.** Detect sudden changes on the map (a crowd backing away, a flow reversing), open the incident, assign it and predict its severity.
+- **Staffing ahead of time.** Use the 14-day forecast to plan how many people each zone needs, and when.
+- **Other venues.** The map is just an image with pixel coordinates, so any venue with a map and camera positions can run it.
+
+## Known limits
+
+- All crowd, camera, staff and forecast data is simulated. The forecast models are trained on 60 simulated nights.
+- Place positions on the map are estimated, and distances are approximate (0.338 m per map pixel).
+- Chat history and staff state live in server memory and are lost on restart.
+- `/map3d` and the demo endpoints have no login. The MCP endpoint is open unless `MCP_TOKEN` is set.
+- The 3D map is tested on desktop Chrome only.
 
 ## Deploy
 
-- **Railway (server):** root = repo, start command `npm run start`; set the server env vars and `CORS_ORIGINS=https://<your-site>.netlify.app`.
-  The signal engine and simulator need this long-running process (that's why the API isn't Next serverless routes).
-- **Netlify (web):** `netlify.toml` builds `apps/web` (Next.js is detected automatically). Set `NEXT_PUBLIC_SUPABASE_*` and either
-  `NEXT_PUBLIC_API_URL=https://<railway-app>.up.railway.app` (browser calls Railway directly, CORS) or `API_PROXY_TARGET` (same-origin `/api` via the rewrite).
+- **Server (Railway or any VPS):** `npm run start`, with the server variables and `CORS_ORIGINS`. It must be a long-running process (signal engine, simulator, dispatcher).
+- **Web (Netlify):** `netlify.toml` builds `apps/web`. Set `NEXT_PUBLIC_SUPABASE_*` and either `NEXT_PUBLIC_API_URL` (direct) or `API_PROXY_TARGET` (same-origin `/api`).
+- **Forecast:** run `beacon-model/predictie/server.py` next to the server, or set `FORECAST_URL`.
 
-## Demo
+Changes to the Python code go to [do4x/beacon-model](https://github.com/do4x/beacon-model) first, then:
+`git subtree pull --prefix=beacon-model https://github.com/do4x/beacon-model.git predictie-lightgbm --squash`
 
-`docs/DEMO.md` has the golden-path checklist. Open `/?demo=1` for the simulator panel (start / pause / reset / speed / clock),
-or run `npm run simulate -- --speed 2 --reset` against a running server.
+## Credits
 
-## Resilience and known limits
-
-- **Offline fallback:** with no `ANTHROPIC_API_KEY`, or if the API call fails mid-demo, the chat answers through a keyword router over the
-  same tools (same map cards, same incident reports). Classification falls back to keyword rules, and alert copy to templates.
-- **No Supabase:** the fan app reads `data/*.json` and keeps messages, incidents and alerts in server memory; the dashboard polls instead of using Realtime.
-- **No auth on `/map3d` and the demo endpoints.** Fine for a hackathon; don't share those URLs. Fan message text is readable with the anon key (RLS `select` for the dashboard).
-- Chat history lives in server memory per session (lost on restart).
-- Routes come from the map image's colours, so a few go along the street outside the tree line (e.g. Str. Emil Costinescu on the east side).
-
-## The map
-
-The base map is the official NIBIRU 2026 map from nibiru.net/harta (v2), saved as
-`apps/web/public/map/nibiru-map-2026.webp` (3840×2016). Leaflet uses `CRS.Simple`; POIs and zones are stored as image
-pixels `x,y` (origin top-left) and converted to `[-y, x]` for Leaflet. `assets/` keeps the old app screenshots for reference only.
-Distances are walking distances along the route grid × `PX_TO_M` (default 0.338 m/px, rough).
-
-The 3D view (`apps/web/src/components/Map3D.tsx`) is generated from the same image: the map is draped on the ground,
-pink/purple stall areas are extruded into buildings and tree areas into instanced trees. It is not the official OMNIS 3D model.
-By default it highlights only the route and the destination chosen in the chat; a filter bar (icon + name, RO/EN) shows
-other categories, and place names appear as labels (overlapping or far-away labels are hidden; zoom in for more).
-
-## Next feature (planned)
-
-AI crowd analytics from camera feeds: see `docs/PLAN-camera-analytics.md` (Option C, decisions log in §0). Not implemented;
-waiting for the footage hand-over.
+Built during the 24-hour HACKSTAGE 2026 hackathon, with Claude Code. The base map is the official NIBIRU 2026
+festival map (© NIBIRU), used for the hackathon.

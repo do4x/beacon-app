@@ -1,5 +1,8 @@
 # Beacon (React Native)
 
+> **What:** the Beacon staff app for phones. **Status:** built, on simulated demo data. **Entry points:** `App.js`,
+> `src/session.js`, `src/screens/`. The same design runs in the browser at `/` (`apps/web/src/beacon/`).
+
 Beacon is the staff phone app for NIBIRU 2026, built with Expo. It talks to the same Express server as the web app
 (`apps/server`, port 8787): tasks from the dispatcher, the staff chat (incident, zone, department and DM channels,
 broadcasts with read receipts) and the AI assistant. Staff, tasks and the crowd heatmap are **simulated demo data**;

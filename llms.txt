@@ -1,0 +1,28 @@
+# Beacon
+
+> Crowd-safety copilot for festival staff, built for NIBIRU 2026 at the HACKSTAGE 2026 hackathon. It shows a live crowd heatmap (people/m²) with a LightGBM forecast up to 14 days ahead, turns crowding into incidents, assigns each one to the nearest suitable staff member by walking distance, and gives staff a chat and a Claude assistant, on a laptop and on a phone. All data is simulated.
+
+Stack: Next.js 16 + React 19 (apps/web), Express 5 with Node type stripping (apps/server), shared TypeScript (packages/shared), Supabase Postgres + Realtime (optional), Expo apps (crowd-ops-mobile, apps/mobile), Python LightGBM forecast (beacon-model/predictie). Claude Sonnet runs the staff assistant; Claude Haiku classifies fan messages and writes alert copy. Rules, not models, decide alerts and assignments. Default branch: nibiru-staff-mobile.
+
+## Docs
+
+- [README](README.md): what Beacon does, feature status, screens, quick start, repository map, limits
+- [AGENTS.md](AGENTS.md): where each feature lives in the code, how to run and check, rules that break the build, Romanian UI glossary
+- [CLAUDE.md](CLAUDE.md): binding code conventions
+- [Architecture](docs/ARCHITECTURE.md): design decisions, signal rules, crowd watch, dispatch algorithm, concurrency, staff chat, assistant tools, MCP endpoint
+- [Demo script](docs/DEMO.md): a 90-second walkthrough of the running app
+- [Design rules](design/beacon-redesign/DESIGN.md): colours, type, components of the Beacon design
+
+## Parts
+
+- [Forecast](beacon-model/predictie/README.md): LightGBM crowd prediction server and training (Romanian)
+- [Crowd engine](beacon-model/README.md): people counting from video with ZIP, a zero-inflated crowd-counting network (not connected to the app)
+- [Beacon phone app](crowd-ops-mobile/README.md): Expo / React Native staff app (the current one)
+- [Older Expo app](apps/mobile/README.md): staff screens with the ops map in a WebView
+- [Visitor agent](agents/nibiru-visitor/agent.md): Claude Managed Agent that uses the app's MCP endpoint
+
+## Optional
+
+- [Camera analytics plan](docs/PLAN-camera-analytics.md): the original plan for camera-based crowd analytics
+- [3D map](apps/web/src/map3d/README.md): experimental three.js map
+- [Environment variables](.env.example)

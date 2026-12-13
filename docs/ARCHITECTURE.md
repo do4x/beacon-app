@@ -1,27 +1,35 @@
 # Architecture
 
-> **12 Dec:** the fan app (`/app`) and its visitor chat (`POST /api/chat`, `agent/chat.ts`) were removed. The staff
-> dashboard is the product; its AI assistant is `staff/assistant.ts`. The tool set in `agent/tools.ts` stays (MCP endpoint +
-> staff assistant). Fan messages now come from the simulator (`recordFanMessage`). The diagram below still shows the old fan side.
+> **What changed on 12–13 Dec:** the fan app (`/app`) and its visitor chat were removed. Staff are the users: the staff app
+> is `/` (`apps/web/src/beacon/`), the control room is `/operatiuni`. Fan messages now come from the simulator or from
+> outside agents through the MCP endpoint, and the visitor assistant lives outside the app (`agents/nibiru-visitor/`).
+> The tool set in `agent/tools.ts` stays, shared by the MCP endpoint and the staff assistant. The sections on fan questions
+> below describe those tools.
 
 ```
- Fan (mobile web /app)                      Staff (desktop /)     
-   |        apps/web: Next.js 16, client-rendered views (Leaflet / three.js)
-   |  POST /api/chat (SSE stream)              ^  Supabase Realtime (incidents, alerts, fan_messages)
-   |  (Next rewrites /api -> Express)          |  (polling /api/staff/state when Realtime is unavailable)
-   v                                           |
- +------------------------- apps/server (Express) --------------------------+
- | Chat agent    claude-sonnet-5-5, tool use, streaming                      |
- |   tools: search_events, whats_on_now, get_poi, find_nearest,              |
- |          search_pois, search_kb, show_on_map, report_incident             |
- | Classifier    claude-haiku-5-5 -> fan_messages(intent, urgency, zone)     |
- | Signal engine every 30 s, 5-min window: rules -> Haiku copy -> alerts     |
- | Routing       A* on a walk grid derived from the map image                |
- | Demo simulator (scripted timeline)                                        |
- +-------------------------------------+------------------------------------+
-                                       v
-                Supabase Postgres: zones, pois, events, kb_chunks,
-                                   fan_messages, incidents, alerts
+ Simulated cameras ──> Crowd watch ──┐        Forecast server (beacon-model/predictie, LightGBM, :8770)
+ Fan messages (simulator / MCP) ─┐   │                  │  now, +10/+20/+30 min, any hour
+ Staff reports (app / assistant) │   │                  v
+                                 v   v
+ +------------------------------ apps/server (Express 5) -------------------------------+
+ | Classifier      claude-haiku-5-5 -> fan_messages(intent, urgency, zone)               |
+ | Signal engine   every 30 s, 5-min window: rules -> Haiku copy -> alerts                |
+ | Crowd watch     camera >= 5 pers/m2 -> incident; forecast -> alert "Trimite echipa"    |
+ | Dispatcher      incident -> task -> nearest eligible staff (walking distance), queue,  |
+ |                 escalation, one lock for all writes                                    |
+ | Staff chat      incident / zone / department / DM channels, broadcasts with receipts   |
+ | Staff assistant claude-sonnet-5-5, tool use, acts as the signed-in person              |
+ | MCP endpoint    /api/mcp: schedule, places, KB, report_incident for outside agents     |
+ | Routing         A* on a walk grid derived from the map image                           |
+ | Demo simulator  scripted fan-message timeline                                          |
+ +--------------------------------------+------------------------------------------------+
+            |  JSON API under /api (Next rewrites /api -> Express)
+            v
+ apps/web (Next.js 16): / staff app (phone tabs, or the laptop layout >= 900 px), /operatiuni control room,
+ /embed/ops (map for the Expo app's WebView), /map3d.   Expo apps: crowd-ops-mobile (Beacon), apps/mobile.
+            |
+ Supabase Postgres + Realtime: zones, pois, events, kb_chunks, fan_messages, incidents, alerts
+ (optional: without it the server reads data/*.json and keeps writes in memory)
 ```
 
 ## Decision: tool use over structured data, light RAG only for free text
@@ -89,10 +97,10 @@ A place = 5 m cells at or above `prag_alerta_pers_m2` (5), at least 100 m².
 - `GET /api/cameras/forecast?plus=|ts=` and `/forecast/status` feed the heatmap's time control (503 when the server is off).
 
 ### Model settings
-- Chat: `claude-sonnet-5-5`, manual streaming tool loop (`apps/server/src/agent/chat.ts`), `effort: "low"`, server-side
-  refusal fallback (`fallbacks: "default"`), prompt caching, per-session history in server memory. Tool inputs are zod-validated.
+- Staff assistant: `claude-sonnet-5-5`, tool loop in `apps/server/src/staff/assistant.ts`, `effort: "low"`, server-side
+  refusal fallback (`fallbacks: "default"`), prompt caching, per-person history in server memory.
 - Classification and alert copy: `claude-haiku-5-5`, structured output (zod), thinking off, `effort: "low"`.
-- Offline fallback: a keyword router over the same tools (`agent/fallback.ts`) answers when there is no key or the API fails.
+- Without a key or when the API fails: keyword rules classify, templates write alert copy, the assistant reports that it is off.
 
 ## Map
 `CRS.Simple` + the stitched official 2D map as an `ImageOverlay`. Coordinates are image pixels and nothing is
@@ -119,11 +127,10 @@ or > 1500 units away hidden).
 
 ## Staff chat & dispatch
 
-JSON API under `/api/staff/*` (`apps/server/src/routes/staffchat.ts`). UI on `/staff` (`apps/web/src/components/StaffChat.tsx`,
-`apps/web/src/lib/staffChat.ts`, polling every 2–4 s): **Sarcini** tab (auto-assigned tasks, assignees with walking distance,
-concurrency / escalation / queue badges, resolve), **Chat** tab (pick who you write as; channels with unread counts, DMs,
-broadcast "Am citit" receipts; non-members can read any channel), staff dots on the map (colour = department) with dashed
-lines from each worker to their task, and a "Chat incident" link on every incident card.
+JSON API under `/api/staff/*` (`apps/server/src/routes/staffchat.ts`). UI: the staff app at `/` (`apps/web/src/beacon/`:
+**Sarcină** with the current task and its steps, **Hartă** with staff and the route, **Chat** with channels, unread counts,
+DMs and broadcast "Am citit" receipts, **Asistent**), and the cases on `/operatiuni` (**Incidente**: assignees, queue and
+escalation badges, Preia / Deleagă / Rezolvă). `store.ts` polls the server every few seconds.
 Runtime state lives in server memory (`apps/server/src/staff/`), seeded from MOCK files in `data/staff/`
 (`coordinators.json`, `employees.json` from `python scripts/gen-staff.py`, plus `departments.json`, `routing-rules.json`,
 `zone-aliases.json`). No Supabase tables; a debounced debug snapshot goes to `data/staff/runtime-state.json` (gitignored,
@@ -205,13 +212,11 @@ nobody suitable is free. An open incident whose task was lost in a restart gets 
 
 ### Staff chatbot ("Asistent staff")
 `POST /api/staff/assistant {staff_id, session_id, message}` → `{reply, actions[]}` (`apps/server/src/staff/assistant.ts`;
-UI pinned at the top of the **Chat** tab on the dashboard, `/`). claude-sonnet-5-5 with tool use, acting as the person picked in
-"Scrii ca": `my_status`, `list_tasks`, `get_task`, `create_task` (place/zone name → position, then the normal
+UI: the **Asistent** tab or page of `/`). claude-sonnet-5-5 with tool use, acting as the signed-in person (profile → test account to switch): `my_status`, `list_tasks`, `get_task`, `create_task` (place/zone name → position, then the normal
 dispatcher), `resolve_task` (assignees or coordinators only), `set_my_status`, `find_staff` (walking distance, like the
 dispatcher), `read_messages`, `send_message` (membership and broadcast rules enforced by `postMessage`),
 `queue_and_report`, `search_procedures` (the KB). Writes go through the same functions as the JSON API, so they take
-the dispatch lock. History is in memory per `staff_id:session_id` (4 h idle TTL); the browser keeps its copy in
-sessionStorage.
+the dispatch lock. History is in memory per `staff_id:session_id` (4 h idle TTL).
 
 ## MCP endpoint for external agents
 
@@ -223,6 +228,11 @@ MCP callers have no user position, so location-based tools take image-pixel `x, 
 If `MCP_TOKEN` is set, clients must send `Authorization: Bearer <MCP_TOKEN>`; otherwise the endpoint is open,
 and `report_incident` from it creates real (fan_report) incidents.
 
-## Planned: camera sensor
-AI crowd analytics from camera feeds (density, speed, bottleneck alerts into this signal engine) is planned in
-`docs/PLAN-camera-analytics.md`. Nothing of it is implemented yet.
+## Cameras: what is built and what is not
+- **Built:** a simulated plan of 120 cameras on the official map (`data/cameras/`, `packages/shared/cameras/`): coverage,
+  blind zones, camera-down simulation, and a simulated density snapshot that feeds the heatmap. The forecast server
+  (`beacon-model/predictie`) predicts the heatmap from the programme, ticket sales, artist popularity and the latest
+  reading (with `--live-simulat`, a simulated reading every 10 minutes). Crowd watch turns readings and forecasts into
+  incidents and alerts (above).
+- **Not connected:** counting people in real video. `beacon-model/beacon/` has a ZIP head counter tested on public crowd
+  datasets; it is not wired to the app. The original plan is `docs/PLAN-camera-analytics.md`.

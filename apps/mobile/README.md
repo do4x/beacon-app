@@ -1,4 +1,7 @@
-# NIBIRU Live Copilot: mobile app (Expo)
+# Beacon ops: older Expo app
+
+> **What:** staff screens on a phone, with the ops map in a WebView. **Status:** works, but the main phone app is now
+> Beacon in [`crowd-ops-mobile/`](../../crowd-ops-mobile/README.md). **Entry points:** `App.tsx`, `src/screens/`, `src/components/MapWebView.tsx`.
 
 Expo SDK 58 / React Native 0.88. The **staff** dashboard on phones: ops map with the CCTV layer and crowd heatmap,
 AI alerts, incidents, auto-assigned tasks, staff chat + AI assistant, fan signals.
