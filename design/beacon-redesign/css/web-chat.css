@@ -1,0 +1,162 @@
+/* Web page: Chat (js/web/chat.js). Two panes: the conversation list and the open conversation; on a very wide
+   window a details column joins them. The root is <div class="wc scr-chat">, so the phone's rules for rows,
+   bubbles, announcement cards and the composer (css/chat.css, under .scr-chat) apply as they are; this file lays
+   them out for a wide screen and adds what a pointer needs (hover, selected row, scrollbars).
+   Every selector is scoped under .wc. Colours only through tokens.css. */
+
+/* ------------------------------------------------------------------ frame */
+.web-page-chat .wc { position: absolute; inset: 0; display: grid; grid-template-columns: 380px minmax(0, 1fr); background: var(--bg); --wc-col: 760px; }
+.app.web:has(> .web-side.rail) .wc { grid-template-columns: 340px minmax(0, 1fr); }
+.wc ::selection { background: color-mix(in srgb, var(--me) 28%, transparent); }
+
+/* ------------------------------------------------------------------ left: the list */
+.wc .wc-list { position: relative; min-width: 0; min-height: 0; overflow: hidden; overflow: clip; border-right: 1px solid var(--line); }
+.wc .wc-list-scroll { --pl: 20px; --pr: max(8px, calc(20px - var(--wc-sb, 0px))); position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scrollbar-gutter: stable; padding: 0 var(--pr) 36px var(--pl); }
+.wc .wc-glow { left: -30%; right: -30%; height: 360px; background: radial-gradient(64% 64% at 50% 0%, color-mix(in srgb, var(--k) calc(var(--glow-strength) * .85), transparent) 0%, color-mix(in srgb, var(--k-2) 9%, transparent) 48%, transparent 76%); }
+.wc .wc-list-head, .wc .wc-pills, .wc .wc-items { position: relative; z-index: 1; }
+.wc .wc-list-head { padding: 30px 0 4px; }
+
+/* Search and "Mesaj nou" stay at the top of the pane while the list scrolls under them. */
+.wc .wc-tools { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; margin: 0 calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); padding: 14px var(--pr) 14px var(--pl); transition: background-color .15s, box-shadow .15s; }
+.wc .wc-tools.stuck { background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+.wc .wc-compose { transition: transform .12s var(--ease-out), background-color .15s; }
+.wc .wc-compose:hover { transform: translateY(-1px); }
+
+/* Filters: one line; the rest is a wheel turn or an arrow away. */
+.wc .wc-pills { margin: -6px calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); }
+.wc .wc-pills .pills { margin: 0; padding: 4px var(--pr) 12px var(--pl); scroll-padding: 0 44px; }
+.wc .wc-pills::before, .wc .wc-pills::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 8px; width: 72px; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.wc .wc-pills::before { left: 0; background: linear-gradient(to right, var(--bg) 34%, color-mix(in srgb, var(--bg) 0%, transparent)); }
+.wc .wc-pills::after { right: 0; background: linear-gradient(to left, var(--bg) 34%, color-mix(in srgb, var(--bg) 0%, transparent)); }
+.wc .wc-pills.more-l::before, .wc .wc-pills.more-r::after { opacity: 1; }
+.wc .wc-pills-go { position: absolute; z-index: 2; top: 6px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--text); box-shadow: var(--shadow-card), var(--card-ring), 0 0 0 1px var(--line); cursor: pointer; transition: transform .12s var(--ease-out); }
+.wc .wc-pills-go::before { content: ""; position: absolute; inset: -6px; }
+.wc .wc-pills-go.l { left: calc(var(--pl) - 6px); }
+.wc .wc-pills-go.r { right: calc(var(--pr) - 2px); }
+.wc .wc-pills-go:hover { transform: scale(1.08); }
+.wc .pill:hover:not([aria-pressed=true]) { background: var(--card-2); transform: translateY(-1px); }
+.theme-dark .wc .pill:hover:not([aria-pressed=true]) { background: var(--fill); }
+
+.wc .wc-items > :first-child { margin-top: 4px; }
+.wc .wc-items > div:first-child > .sec { margin-top: 12px; }
+.wc .wc-items .sec { margin-left: 6px; margin-right: 6px; }
+
+/* Rows: a rounded plate inside the card shows hover and the open conversation. */
+.wc .ch-row { isolation: isolate; min-height: 74px; padding: 13px 16px; }
+.wc .ch-row::after { content: ""; position: absolute; z-index: -1; inset: 4px; border-radius: 20px; background: transparent; transition: background-color .12s; }
+.wc .ch-row:hover::after { background: color-mix(in srgb, var(--fill) 62%, transparent); }
+.wc .ch-row.sel::after { background: var(--fill); }
+.wc .ch-row:active { background: transparent; }
+.wc .ch-row:active::after { background: var(--fill-press); }
+.wc .ch-row:hover::before, .wc .ch-row:hover + .ch-row::before, .wc .ch-row.sel::before, .wc .ch-row.sel + .ch-row::before { opacity: 0; }
+.wc .ch-row.sel .ch-title { font-weight: 650; }
+.wc .ch-prev { font-size: 14.5px; }
+
+.wc .ch-pin { transition: background-color .15s; }
+.wc .ch-pin-main:hover { background: color-mix(in srgb, var(--k-tint) 46%, transparent); }
+.wc .ch-pin.sel { background: color-mix(in srgb, var(--k-tint) 52%, var(--card)); }
+.theme-light .wc .ch-pin.sel { box-shadow: var(--shadow-card), 0 0 0 2px color-mix(in srgb, var(--k) 52%, transparent); }
+.theme-dark .wc .ch-pin.sel { box-shadow: 0 0 0 2px color-mix(in srgb, var(--k) 60%, transparent); }
+.wc .ch-fold { padding: 0 10px; margin: 0 -4px; width: calc(100% + 8px); transition: background-color .12s; }
+.wc .ch-fold:hover:not([disabled]) { background: var(--fill); }
+.wc .link { cursor: pointer; transition: color .12s; }
+.wc .link:hover { color: var(--text); }
+
+/* ------------------------------------------------------------------ right: the conversation */
+.wc .wc-main { position: relative; min-width: 0; min-height: 0; }
+.wc .wc-conv { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.wc .wc-conv.has-info { grid-template-columns: minmax(0, 1fr) 340px; }
+.wc .wc-thread { position: relative; min-width: 0; min-height: 0; }
+.wc .th { animation: wc-in .2s ease both; }
+@keyframes wc-in { from { opacity: 0; } }
+
+/* Header: no back button here (the list is always there); an incident adds a line about its task. */
+.wc .th-head { display: block; min-height: 0; padding: 0; }
+.wc .wc-head-row { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 var(--web-gutter); }
+.wc .th-title { -webkit-line-clamp: 1; font-size: 18px; line-height: 23px; letter-spacing: -0.015em; }
+.wc .th-sub { margin-top: 1px; font-size: 14px; line-height: 19px; }
+.wc .wc-ctx { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 var(--web-gutter); border-top: 1px solid var(--line); }
+.wc .wc-ctx-d { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text); }
+.wc .wc-ctx-crew { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+.wc .wc-ctx-crew .av + .av { margin-left: -7px; }
+
+/* Messages: a readable column in the middle of the pane, bubbles no wider than a comfortable line. */
+.wc .th-scroll { padding: calc(var(--th-head, 72px) + 10px) var(--web-gutter) 18px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scrollbar-gutter: stable; }
+.wc .th-list { max-width: var(--wc-col); margin: 0 auto; }
+.wc .th-bc { --wc-col: 680px; }
+.wc .msg-col, .wc .msg.mine .msg-col, .wc .msg.dm .msg-col { max-width: min(78%, 560px); }
+.wc .msg-av { width: 34px; }
+.wc .sys-t { max-width: 540px; }
+.wc .msg-alert { padding: 14px 16px 15px 14px; }
+.wc .ann { padding: 18px 20px 12px; }
+.wc .bubble, .wc .ann-text, .wc .al-d { cursor: text; }
+.wc .th-jump { right: calc(var(--web-gutter) + var(--wc-sb, 0px)); bottom: 14px; transition: transform .12s var(--ease-out); }
+.wc .th-jump:hover { transform: translateY(-2px); }
+
+/* Composer: the same field, in the same column as the messages. */
+.wc .th-foot { padding: 6px calc(var(--web-gutter) + var(--wc-sb, 0px)) 22px var(--web-gutter); }
+.wc .cmp, .wc .cmp-note { max-width: var(--wc-col); margin: 0 auto; }
+.wc .cmp-field { min-height: 52px; padding: 0 8px 0 20px; border-radius: 26px; }
+.wc .cmp-input { height: 52px; padding: 15px 0; }
+.wc .cmp-send { margin-bottom: 8px; }
+.wc .cmp-send:hover:not([disabled]) { transform: scale(1.07); }
+.wc .cmp-note { min-height: 52px; border-radius: 26px; }
+
+/* Pointer feedback on the phone's controls. */
+.wc .btn { transition: transform .12s var(--ease-out), opacity .2s, background-color .15s; }
+.wc .btn-secondary:hover:not([disabled]) { background: var(--fill-press); }
+.wc .btn-tinted:hover:not([disabled]) { background: color-mix(in srgb, var(--k) 16%, var(--k-tint)); }
+.wc .btn-primary:hover:not([disabled]) { opacity: .88; }
+.wc .sys-more { transition: background-color .12s; }
+.wc .sys-more:hover { background: var(--fill-press); color: var(--text); }
+.wc .meta-btn:hover { text-decoration-thickness: 2px; }
+.wc .search .ibtn:hover { background: var(--fill-press); }
+
+/* ------------------------------------------------------------------ right: nothing open */
+.wc .wc-empty { position: absolute; inset: 0; display: grid; place-items: center; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 32px var(--web-gutter); }
+.wc .wc-empty-in { width: min(100%, 440px); display: flex; flex-direction: column; align-items: center; text-align: center; animation: wc-in .24s ease both; }
+.wc .wc-empty-in > .kb { margin-bottom: 18px; }
+.wc .wc-empty-in > p { margin-top: 6px; }
+.wc .wc-short { width: 100%; margin-top: 26px; text-align: left; }
+.wc .wc-short .row { min-height: 68px; }
+.wc .wc-short .row:hover, .wc .wc-info .row:not(.static):hover { background: color-mix(in srgb, var(--fill) 62%, transparent); }
+.wc .wc-short .row:active { background: var(--fill-press); }
+.wc .wc-short .row:focus-visible { outline-offset: -4px; border-radius: 20px; }
+
+/* ------------------------------------------------------------------ far right: details (wide windows) */
+.wc .wc-info { min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 20px 20px 36px; border-left: 1px solid var(--line); animation: wc-in .24s ease both; }
+.wc .wc-info-card { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+.wc .wc-info-top { display: flex; align-items: center; gap: 12px; }
+.wc .wc-info-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wc .wc-info-chips:empty { display: none; }
+.wc .wc-info-chips.center { justify-content: center; margin-top: 8px; }
+.wc .wc-info-d { font-size: 16px; line-height: 23px; color: var(--text); text-wrap: pretty; }
+.wc .wc-info-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 2px; }
+.wc .wc-info-steps .step-l { font-size: 13px; }
+.wc .wc-info-btn { height: 48px; }
+.wc .wc-info-person { align-items: center; gap: 4px; padding-top: 28px; text-align: center; }
+.wc .wc-info-person > .av, .wc .wc-info-person > .ring, .wc .wc-info-person > .kb { margin-bottom: 14px; }
+.wc .wc-info-person > .av.ringed { box-shadow: 0 0 0 3px var(--card), 0 0 0 5.5px var(--status, var(--text-3)); }
+.wc .wc-info-facts { width: 100%; margin: 16px 0 -8px; border-top: 1px solid var(--line); text-align: left; }
+.wc .wc-info-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; }
+.wc .wc-info-facts > div + div { border-top: 1px solid var(--line); }
+.wc .wc-info-facts dt { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text-2); }
+.wc .wc-info-facts dd { margin: 0; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--text); text-align: right; }
+.wc .wc-info .sec { margin: 26px 6px 10px; }
+.wc .wc-info .row { min-height: 60px; padding: 10px 16px; }
+.wc .wc-info .row-t { font-size: 15px; line-height: 20px; }
+.wc .wc-info .row-s { font-size: 13px; line-height: 18px; }
+
+/* ------------------------------------------------------------------ short windows */
+@media (max-height: 700px) {
+  .wc .wc-list-head { padding-top: 22px; }
+  .wc .wc-head-row { height: 64px; }
+  .wc .wc-ctx { height: 46px; }
+  .wc .th-foot { padding-bottom: 16px; }
+  .wc .wc-empty-in > .kb { margin-bottom: 12px; }
+  .wc .wc-short { margin-top: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc .th, .wc .wc-empty-in, .wc .wc-info { animation: none; }
+}

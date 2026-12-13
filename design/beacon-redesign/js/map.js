@@ -46,17 +46,20 @@
     content <= view - a - b ? a + (view - a - b - content) / 2 : Math.min(a, Math.max(view - b - content, t));
   const clampView = (v, w, h, ins) => {
     const s = Math.min(MAX_SCALE, Math.max(minScale(w, h), v.s));
-    return { s, tx: clampAxis(v.tx, w, W * s), ty: clampAxis(v.ty, h, H * s, ins?.top || 0, ins?.bottom || 0) };
+    return { s, tx: clampAxis(v.tx, w, W * s, ins?.left || 0, ins?.right || 0), ty: clampAxis(v.ty, h, H * s, ins?.top || 0, ins?.bottom || 0) };
   };
-  // Scale and offset that show the box inside the view, leaving room for overlays at the top and bottom.
+  // Scale and offset that show the box inside the view, leaving room for overlays: at the top and bottom, and (on
+  // a wide screen, where panels float beside the map) on the left and right. pad.left / pad.right default to pad.side.
   function fitBox(box, w, h, pad, maxS = 0.75, minBox = [1100, 800], ins) {
+    const l = pad.left ?? pad.side ?? 0;
+    const r = pad.right ?? pad.side ?? 0;
     const bw = Math.max(minBox[0], box.x1 - box.x0);
     const bh = Math.max(minBox[1], box.y1 - box.y0);
-    const fit = Math.min(maxS, (w - pad.side * 2) / bw, (h - pad.top - pad.bottom) / bh);
+    const fit = Math.min(maxS, (w - l - r) / bw, (h - pad.top - pad.bottom) / bh);
     const s = Math.min(MAX_SCALE, Math.max(minScale(w, h), fit));
     const cx0 = (box.x0 + box.x1) / 2;
     const cy0 = (box.y0 + box.y1) / 2;
-    return clampView({ s, tx: w / 2 - cx0 * s, ty: pad.top + (h - pad.top - pad.bottom) / 2 - cy0 * s }, w, h, ins);
+    return clampView({ s, tx: l + (w - l - r) / 2 - cx0 * s, ty: pad.top + (h - pad.top - pad.bottom) / 2 - cy0 * s }, w, h, ins);
   }
   const boxOf = (pts) => ({ x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) });
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -80,8 +83,15 @@
    *   untitled: hide the poster title printed on the map; declutter: colleagues that would cover another pin
    *     become dots; routeDashed: my route is an estimate (straight line), drawn dashed;
    *   reveal {x, y, key}: pan just enough to bring that point out from under the overlays (an opened card)
+   * Optional, for the web layout (panels float beside the map):
+   *   pad may carry left / right (instead of side), and may be a list of pads: each one a clear rectangle between
+   *     the overlays. Framing takes the one that shows the box largest; reveal is content with any of them.
+   *   overscroll may carry left / right as well (the sheet's side edges then get .map-edge-x elements)
+   *   api: a ref that receives { zoomBy(factor), panBy(dx, dy), untouched() } (zoom buttons, page-level keys);
+   *     untouched() is true until the user moves the map after the last framing
+   *   onZoomEdge(-1 | 0 | 1): the map reached its farthest / closest zoom (to disable a zoom button)
    */
-  B.MapView = function MapView({ night, heat, me, target, route, routes, people = [], hotspots = [], marks, interactive = true, pad = { top: 64, bottom: 48, side: 36 }, frameKey, frame, overscroll, maxFit = 0.75, minBox, onPerson, onTarget, onTap, selectedId, untitled, declutter, routeDashed, reveal, children, label = 'Harta oficială NIBIRU 2026' }) {
+  B.MapView = function MapView({ night, heat, me, target, route, routes, people = [], hotspots = [], marks, interactive = true, pad = { top: 64, bottom: 48, side: 36 }, frameKey, frame, overscroll, maxFit = 0.75, minBox, onPerson, onTarget, onTap, selectedId, untitled, declutter, routeDashed, reveal, api, onZoomEdge, children, label = 'Harta oficială NIBIRU 2026' }) {
     const ref = useRef(null);
     const [size, setSize] = useState(null);
     const [v, setV] = useState({ s: 0.2, tx: 0, ty: 0 });
@@ -91,6 +101,9 @@
     const goal = useRef(null); // where the running animation ends, so a reveal can aim from there
     const stop = () => { cancelAnimationFrame(anim.current); goal.current = null; };
     const framed = useRef(false);
+    const touched = useRef(false); // the user moved the map since it was last framed
+    const pads = Array.isArray(pad) ? pad : [pad];
+    const padKey = pads.map((p) => `${p.top},${p.bottom},${p.left ?? ''},${p.right ?? ''}`).join('|');
     const ins = overscroll && interactive ? overscroll : null;
     const insRef = useRef(ins);
     insRef.current = ins;
@@ -140,15 +153,19 @@
 
     useEffect(() => {
       if (!size) return;
-      const fit = fitBox(box, size.w, size.h, frame?.pad ? { ...pad, ...frame.pad } : pad, fitMax, fitMin, insRef.current);
+      // Of several clear rectangles, the one that shows the box largest (the first one on a tie).
+      const fit = pads
+        .map((p) => fitBox(box, size.w, size.h, frame?.pad ? { ...p, ...frame.pad } : p, fitMax, fitMin, insRef.current))
+        .reduce((best, f) => (f.s > best.s + 1e-4 ? f : best));
       animateTo(fit, framed.current ? 520 : 0);
       framed.current = true;
+      touched.current = false;
     }, [size?.w, size?.h, boxKey, frameKey]); // eslint-disable-line react-hooks/exhaustive-deps
     // Overlays that shrink (a shorter card, the legend hidden) take their overscroll with them: re-clamp, no re-frame.
     useEffect(() => {
       if (!size || !framed.current) return;
       setV((c) => clampView(c, size.w, size.h, insRef.current));
-    }, [ins?.top, ins?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [ins?.top, ins?.bottom, ins?.left, ins?.right]); // eslint-disable-line react-hooks/exhaustive-deps
     // A point that must be seen (the colleague whose card just opened) but sits under an overlay or off screen:
     // move the map as little as needed, never zoom. Runs again when the overlays change height (the card grew).
     useEffect(() => {
@@ -156,22 +173,29 @@
       const c = goal.current ?? vRef.current; // mid-flight (a re-frame), aim from where the map is heading
       // Hidden means cut by the screen's side or under the overlays (pad already keeps some air): a pin that can be
       // seen whole stays put, so tapping one near the edge does not shove the rest of the map aside.
-      const x0 = 24;
-      const x1 = size.w - 24;
-      const y0 = pad.top + 16;
-      const y1 = size.h - pad.bottom - 16;
-      if (x0 >= x1 || y0 >= y1) return;
+      // With several clear rectangles, the nearest one will do.
       const px = reveal.x * c.s + c.tx;
       const py = reveal.y * c.s + c.ty;
-      const dx = px < x0 ? x0 - px : px > x1 ? x1 - px : 0;
-      const dy = py < y0 ? y0 - py : py > y1 ? y1 - py : 0;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      animateTo(clampView({ s: c.s, tx: c.tx + dx, ty: c.ty + dy }, size.w, size.h, insRef.current), 380);
-    }, [reveal?.key, pad.top, pad.bottom, size?.w, size?.h]); // eslint-disable-line react-hooks/exhaustive-deps
+      let best = null;
+      for (const p of pads) {
+        const x0 = p.left != null ? p.left + 16 : 24;
+        const x1 = size.w - (p.right != null ? p.right + 16 : 24);
+        const y0 = p.top + 16;
+        const y1 = size.h - p.bottom - 16;
+        if (x0 >= x1 || y0 >= y1) continue;
+        const dx = px < x0 ? x0 - px : px > x1 ? x1 - px : 0;
+        const dy = py < y0 ? y0 - py : py > y1 ? y1 - py : 0;
+        const d = Math.abs(dx) + Math.abs(dy);
+        if (!best || d < best.d) best = { dx, dy, d };
+      }
+      if (!best || (Math.abs(best.dx) < 1 && Math.abs(best.dy) < 1)) return;
+      animateTo(clampView({ s: c.s, tx: c.tx + best.dx, ty: c.ty + best.dy }, size.w, size.h, insRef.current), 380);
+    }, [reveal?.key, padKey, size?.w, size?.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ---------------------------------------------------------------- gestures (pointer events)
     const zoomAt = (fx, fy, factor) => {
       if (!size) return;
+      touched.current = true;
       const c = vRef.current;
       const next = Math.min(MAX_SCALE, Math.max(minScale(size.w, size.h), c.s * factor));
       const k = next / c.s;
@@ -179,6 +203,7 @@
     };
     const panBy = (dx, dy) => {
       if (!size) return;
+      touched.current = true;
       const c = vRef.current;
       setV(clampView({ s: c.s, tx: c.tx + dx, ty: c.ty + dy }, size.w, size.h, insRef.current));
     };
@@ -222,6 +247,7 @@
       const list = [...ptrs.current.values()];
       const c = vRef.current;
       if (list.length === 1) {
+        touched.current = true;
         setV(clampView({ s: c.s, tx: c.tx + (p.x - prev.x), ty: c.ty + (p.y - prev.y) }, size.w, size.h, insRef.current));
       } else if (list.length >= 2) {
         const [a, b] = list;
@@ -271,6 +297,28 @@
       e.preventDefault();
     };
 
+    // For controls outside the map (zoom buttons, page-level keys). Zooming is animated, around the middle of
+    // the first clear rectangle.
+    if (api) {
+      api.current = {
+        zoomBy: (factor) => {
+          if (!size || !interactive) return;
+          const c = goal.current ?? vRef.current;
+          const p = pads[0];
+          const fx = ((p.left ?? 0) + size.w - (p.right ?? 0)) / 2;
+          const fy = size.h / 2;
+          const next = Math.min(MAX_SCALE, Math.max(minScale(size.w, size.h), c.s * factor));
+          const k = next / c.s;
+          touched.current = true;
+          animateTo(clampView({ s: next, tx: fx - (fx - c.tx) * k, ty: fy - (fy - c.ty) * k }, size.w, size.h, insRef.current), 240);
+        },
+        panBy: (dx, dy) => { if (interactive) { stop(); panBy(dx, dy); } },
+        untouched: () => !touched.current,
+      };
+    }
+    const zoomEdge = !size ? 0 : v.s <= minScale(size.w, size.h) + 1e-4 ? -1 : v.s >= MAX_SCALE - 1e-4 ? 1 : 0;
+    useEffect(() => { onZoomEdge?.(zoomEdge); }, [zoomEdge]); // eslint-disable-line react-hooks/exhaustive-deps
+
     const at = (x, y) => ({ left: 0, top: 0, transform: `translate(${x * v.s + v.tx}px, ${y * v.s + v.ty}px)` });
     const line = (list) => (list?.length > 1 ? list.map(([x, y]) => `${(x * v.s + v.tx).toFixed(1)},${(y * v.s + v.ty).toFixed(1)}`).join(' ') : null);
     const routePts = line(route);
@@ -302,6 +350,8 @@
       </div>
       ${size && ins && v.ty > -1 ? html`<div class="map-edge" style=${{ transform: `translateY(${v.ty}px)` }}></div>` : null}
       ${size && ins && v.ty + H * v.s < size.h + 1 ? html`<div class="map-edge end" style=${{ transform: `translateY(${v.ty + H * v.s}px)` }}></div>` : null}
+      ${size && ins?.left && v.tx > 1 ? html`<div class="map-edge-x" style=${{ transform: `translateX(${v.tx}px)` }}></div>` : null}
+      ${size && ins?.right && v.tx + W * v.s < size.w - 1 ? html`<div class="map-edge-x end" style=${{ transform: `translateX(${v.tx + W * v.s}px)` }}></div>` : null}
       ${size ? html`<div class="map-over">
         ${routePts || others.length ? html`<svg aria-hidden="true">
           ${others.map((r) => html`<g key=${r.id} class=${`k-${r.kind ?? 'neutral'}`}>
@@ -323,7 +373,7 @@
         ${people.map((p) => {
           const dot = (far && !p.crew && selectedId !== p.id) || !!dots?.has(p.id);
           return html`<div key=${p.id} class=${cx('mpin', p.crew && 'crew', p.crew && p.ring && `k-${p.ring}`, selectedId === p.id && 'sel')} style=${at(p.x, p.y)}>
-            <button type="button" class=${cx('mate-btn', dot && 'dot')} data-id=${p.id} aria-label=${p.label ?? p.name} aria-pressed=${selectedId == null ? undefined : String(selectedId === p.id)} onClick=${() => onPerson?.(p.id)}>
+            <button type="button" class=${cx('mate-btn', dot && 'dot')} data-id=${p.id} data-name=${p.name} aria-label=${p.label ?? p.name} aria-pressed=${selectedId == null ? undefined : String(selectedId === p.id)} onClick=${() => onPerson?.(p.id)}>
               ${dot
                 ? html`<span class=${`mate-dot k-${B.deptMeta(p.dept).kind}`} aria-hidden="true"></span>`
                 : html`<${B.Avatar} name=${p.name} dept=${p.dept} size=${30} status=${p.status} class="mate" />`}

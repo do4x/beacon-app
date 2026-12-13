@@ -1,0 +1,155 @@
+/* Web page Sarcină (js/web/task.js): the phone's task parts in two columns. Everything here is scoped under
+   .web-page-task / .wt; the parts themselves are styled by app.css and task.css. */
+
+.web-page-task .wt-page { container-type: inline-size; container-name: wtpage; }
+.web-page-task .web-head { align-items: flex-end; }
+.web-page-task .web-wrap { padding-bottom: 32px; }
+.wt-meta { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 2px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+
+/* ------------------------------------------------------------------ layout */
+/* One column: every part in reading order, the map right after the hero. */
+.wt { --wt-hover: color-mix(in srgb, var(--fill) 72%, transparent); }
+.wt-grid { display: flex; flex-direction: column; gap: var(--web-gap); max-width: 760px; margin: 0 auto; }
+.wt-col { display: contents; }
+.wt-s { min-width: 0; }
+.wt-s:empty { display: none; }
+.wt-s-hero { order: 1; }
+.wt-s-map { order: 2; }
+.wt-s-tiles { order: 3; }
+.wt-s-news { order: 4; }
+.wt-s-why { order: 5; }
+.wt-s-chat { order: 6; }
+.wt-s-links, .wt-s-short { order: 7; }
+.wt-s-other { order: 8; }
+.wt-s-duo { order: 9; }
+
+/* Two columns once the page is wide enough: what I do on the left, where and with whom on the right. */
+@container wtpage (min-width: 890px) {
+  .wt-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: stretch; max-width: none; margin: 0; }
+  .wt-col { display: flex; flex-direction: column; gap: var(--web-gap); min-width: 0; }
+  .wt-s { order: 0; }
+  /* The map takes up the difference in height between the columns, within limits. */
+  .wt-s-map { flex: 1 1 auto; display: flex; flex-direction: column; max-height: clamp(380px, calc(100vh - 330px), 640px); }
+}
+
+/* The phone's stacking margins are the grid's gap here. */
+.wt .mt12 { margin-top: 0; }
+.wt .wt-s > .mt12, .wt .wt-s > div > .mt12 { margin-top: 0; }
+.wt .sec { margin: 8px 4px 12px; }
+.wt .task-hero .mt12, .wt .idle .mt12 { margin-top: 12px; }
+.wt-sec-t { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Team and history side by side when there is room for two readable cards. */
+.wt-s-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--web-gap); align-items: start; }
+.wt-grid:not(.wt-wide) .wt-s-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wt-s-duo.one { grid-template-columns: minmax(0, 1fr); }
+@container wtpage (min-width: 890px) and (max-width: 1099px) {
+  .wt-grid .wt-s-duo { grid-template-columns: minmax(0, 1fr); }
+}
+@container wtpage (max-width: 619px) {
+  .wt-grid .wt-s-duo { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------ hero */
+.wt .task-hero, .wt .idle { padding: 24px; }
+.wt .task-hero h2 { text-wrap: balance; }
+.wt .task-hero > p { max-width: 62ch; }
+.wt .idle { padding-top: 22px; padding-bottom: 24px; }
+.wt .idle-ring { margin: 22px 0 18px; }
+.wt .idle-body { max-width: 360px; text-wrap: pretty; }
+.wt .tiles { gap: var(--web-gap); }
+.wt .card.tile { padding: 18px 20px; border-radius: var(--r-card); }
+.wt .tile-v { margin-top: 14px; font-size: 30px; line-height: 34px; }
+.wt .tile-l { font-size: 14px; line-height: 19px; }
+.wt .tile-ic { width: 34px; height: 34px; }
+.wt .announce-main { padding: 18px 20px 12px; }
+.wt .announce-foot { padding: 0 20px 16px 72px; }
+.wt .timeline { padding: 18px 18px 8px; }
+.wt .tl-text { overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------ map card */
+.wt-mapcard { display: flex; flex-direction: column; flex: 1 1 auto; }
+.wt-map { position: relative; flex: 1 1 auto; height: 440px; min-height: clamp(300px, calc(100vh - 470px), 440px); }
+.wt-idlemap .wt-map { height: 340px; min-height: clamp(240px, calc(100vh - 560px), 340px); }
+@container wtpage (min-width: 890px) {
+  .wt-map, .wt-idlemap .wt-map { height: auto; }
+}
+.wt-map .map { border-radius: 0; }
+.wt-map::after { content: ""; position: absolute; z-index: 3; inset: auto 0 0 0; height: 1px; background: var(--line); pointer-events: none; }
+.wt .map-layer img:first-child, .wt .map-patch { filter: brightness(calc(1 - var(--map-dim))); }
+.wt-map-ctrls { position: absolute; z-index: 4; top: 14px; right: 14px; display: flex; flex-direction: column; gap: 8px; }
+.wt-map-ctrls .ibtn { color: var(--text); }
+.wt-map-legend { position: absolute; z-index: 4; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 14px; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--glass-strong); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--glass-line); box-shadow: var(--shadow-float); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); pointer-events: none; }
+.wt-map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.wt-lg { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.wt-lg.me { background: var(--me); box-shadow: 0 0 0 3px var(--me-halo); }
+.wt-lg.inc { background: linear-gradient(140deg, var(--k-2), var(--k)); }
+.wt-lg.crew { background: var(--card); box-shadow: inset 0 0 0 2.5px var(--k); }
+.wt-mapfoot { display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 18px; flex: none; }
+.wt-mapsub { margin-top: 1px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 5px; }
+.wt-dd { width: 9px; height: 9px; border-radius: 50%; flex: none; margin-right: 2px; background: var(--d-aerisit); box-shadow: 0 0 0 1px var(--line-strong); }
+.wt-dd.d-liber { background: var(--d-liber); }
+.wt-dd.d-plin { background: var(--d-plin); }
+.wt-dd.d-monitor { background: var(--d-monitor); }
+.wt-dd.d-risc { background: var(--d-risc); }
+
+/* Colleagues on the map: a 44 px target centred on the spot, the avatar inside; the crew wears the task's colour. */
+.wt .mate-btn { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.wt .mate { margin: 0; width: 30px !important; height: 30px !important; font-size: 13px !important; letter-spacing: -0.02em; transition: transform .16s var(--ease-out); }
+.theme-dark .wt .mate { background: color-mix(in srgb, var(--k) 30%, var(--card)); }
+.wt .mate .st { width: 11px; height: 11px; min-width: 0; min-height: 0; right: -3px; bottom: -3px; box-shadow: 0 0 0 2px #FFF; }
+.wt .mate-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--k); border: 2px solid #FFF; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.wt .mpin.crew { --ring: var(--k); }
+.wt .mpin.crew .mate { box-shadow: 0 0 0 2.5px var(--ring), 0 3px 8px rgba(0, 0, 0, 0.3); }
+.wt .mate-btn:hover .mate, .wt .mate-btn:focus-visible .mate { transform: scale(1.14); }
+.wt .mate-btn:focus-visible { outline: 3px solid var(--me); outline-offset: -4px; }
+.wt .hot { display: inline-flex; align-items: center; gap: 5px; height: 26px; min-width: 0; margin: 0; padding: 0 9px 0 7px; border: 2px solid #FFF; border-radius: 13px; color: #FFF; background: var(--d-risc); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25); transform: translate(-50%, -50%); }
+.wt .hot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .9; }
+.wt .hot-monitor, .wt .hot-plin, .wt .hot-aerisit, .wt .hot-liber { background: var(--card); color: var(--text); border-color: var(--dc); }
+.wt .hot-monitor::before, .wt .hot-plin::before, .wt .hot-aerisit::before, .wt .hot-liber::before { background: var(--dc); opacity: 1; }
+
+/* No exact location: the same words as on the phone, in the map's place. */
+.wt-noloc { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; flex: 1 1 auto; min-height: 260px; padding: 36px 24px; }
+.wt-noloc .kb { margin-bottom: 8px; }
+.wt-noloc .btn { margin-top: 12px; }
+
+/* ------------------------------------------------------------------ incident chat card */
+.wt-msgs { list-style: none; margin: 0; padding: 6px 0 2px; }
+.wt-msg { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; }
+.wt-msg + .wt-msg::before { content: ""; position: absolute; top: 0; right: 0; left: 66px; height: 1px; background: var(--line); }
+.wt-msg-h { display: flex; align-items: center; gap: 8px; }
+.wt-msg-n { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.wt-msg-r { flex: none; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.wt-msg-r::before { content: "·"; margin-right: 8px; }
+.wt-msg-at { flex: none; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-2); }
+.wt-msg-new { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--k); }
+.wt-msg-x { margin: 1px 0 0; font-size: 15px; line-height: 21px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.wt-msg:not(.fresh):not(.sys) .wt-msg-x { color: var(--text-2); }
+.wt-msg.sys { align-items: center; }
+.wt-msg.sys .wt-msg-x { margin: 0; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text-2); -webkit-line-clamp: 2; }
+.wt-msg-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--text-2); }
+.wt-chat-empty { padding: 22px 18px 18px; }
+.wt-chat-foot { display: flex; align-items: center; gap: 12px; padding: 12px 16px 14px 18px; border-top: 1px solid var(--line); }
+
+/* ------------------------------------------------------------------ pointer: hover, cursors */
+@media (hover: hover) {
+  .wt .row:not(.static):hover { background: var(--wt-hover); }
+  .wt .row:not(.static):hover .chev { color: var(--text-2); }
+  .wt .btn:not([disabled]) { transition: transform .12s var(--ease-out), opacity .2s, background-color .15s, box-shadow .15s; }
+  .wt .btn-primary:hover:not([disabled]) { box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--ink) 70%, transparent); transform: translateY(-1px); }
+  .wt .btn-primary:active:not([disabled]) { transform: scale(.97); }
+  .wt .btn-secondary:hover:not([disabled]) { background: var(--fill-press); }
+  .wt .btn-tinted:hover:not([disabled]) { background: color-mix(in srgb, var(--k) 12%, var(--k-tint)); }
+  .wt .link:hover { color: var(--text); }
+  .wt .announce-main:hover { background: var(--wt-hover); }
+  .wt .ibtn:hover:not([disabled]) { color: var(--text); background: var(--glass-strong); }
+  .wt .slide-knob { cursor: grab; }
+  .wt .slide-knob:hover { box-shadow: 0 8px 18px -6px rgba(0, 0, 0, .5); }
+}
+.wt .slide-knob { border: 0; padding: 0; }
+.wt .announce-main { transition: background-color .12s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wt .btn-primary:hover:not([disabled]) { transform: none; }
+  .wt .mate-btn:hover .mate, .wt .mate-btn:focus-visible .mate { transform: none; }
+}

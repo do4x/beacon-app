@@ -6,7 +6,7 @@
   const B = window.B;
   const html = B.html;
   const { useEffect, useRef, useState } = window.preactHooks;
-  const { Icon, Button, List, Row, Kicker } = B;
+  const { Button, List, Row, Kicker } = B;
   const W = B.Web;
   const P = B.AssistantParts; // exported by js/screens/assistant.js
 
@@ -43,12 +43,13 @@
     if (t) {
       const role = B.sel.roleOn(t, s.meId);
       const step = Math.min(B.STEPS.length - 1, B.sel.step(s, t));
-      const where = role === 'coordinator' ? 'Supervizezi incidentul' : `Pasul ${step + 1} din ${B.STEPS.length}, ${B.STEPS[step].label.toLowerCase()}`;
-      const more = c.mine.length > 1 ? `Și încă ${c.mine.length - 1}` : null;
+      const where = role === 'coordinator' ? 'supervizezi incidentul' : `pasul ${step + 1} din ${B.STEPS.length}, ${B.STEPS[step].label.toLowerCase()}`;
+      const rest = c.mine.length - 1;
+      const line = [t.priority === 'urgent' ? 'urgentă' : null, where, rest > 0 ? (rest === 1 ? 'încă una' : `încă ${rest}`) : null].filter(Boolean).join(' · ');
       out.push({
         key: 'task', icon: B.kindMeta(t.type).icon, kind: B.kind(t.type),
         title: `${B.kindMeta(t.type).label} · ${shortZone(t.zone_name)}`,
-        sub: [t.priority === 'urgent' ? 'Urgentă' : null, where, more].filter(Boolean).join(' · '),
+        sub: line[0].toUpperCase() + line.slice(1),
         q: 'Ce sarcini am?',
       });
     } else {
@@ -93,11 +94,7 @@
     out.push({
       key: 'free', icon: 'users',
       title: near.length ? `${near.length} ${near.length === 1 ? 'coleg liber' : 'colegi liberi'}` : 'Niciun coleg liber',
-      sub: !near.length
-        ? 'Ce raportezi intră în coadă'
-        : near[0].m == null
-          ? near[0].p.name
-          : near.length === 1 ? `${near[0].p.name}, la ${P.fmtM(near[0].m)}` : `Cel mai aproape: ${near[0].p.name}, ${P.fmtM(near[0].m)}`,
+      sub: !near.length ? 'Ce raportezi intră în coadă' : near[0].m == null ? near[0].p.name : `${near[0].p.name} e la ${P.fmtM(near[0].m)}`,
       q: 'Cine e liber lângă mine?',
     });
 
@@ -129,7 +126,6 @@
       <${List} class=${B.cx('wa-ctx', busy && 'is-busy')}>
         ${rows.map((r) => html`<${Row} key=${r.key} icon=${r.icon} kind=${r.kind} neutral=${!r.kind} title=${r.title} sub=${r.sub} chevron=${false}
           label=${`${r.say ?? (typeof r.title === 'string' ? r.title : '')}. ${r.sub}. Întreabă: ${r.q}`}
-          end=${html`<${Icon} name="send" size=${16} stroke=${2.2} class="wa-ctx-go" />`}
           onClick=${(e) => onAsk(r.q, e)} />`)}
       </${List}>
     </aside>`;

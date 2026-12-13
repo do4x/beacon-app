@@ -23,16 +23,14 @@
 .wa .wa-stage { flex: 1; display: flex; flex-direction: column; }
 
 /* ------------------------------------------------------------------ empty: orb, greeting, four suggestions */
-.wa .as-empty { flex: 1; min-height: 0; padding: 12px 0 20px; }
+.wa .as-empty { flex: 1; min-height: 0; padding: 12px 0 36px; }
 .wa .as-hero { width: 72px; height: 72px; }
 .wa .as-hello { margin-top: 22px; font-size: 32px; line-height: 38px; letter-spacing: -0.028em; text-wrap: balance; }
-.wa .as-lead { max-width: 440px; margin-top: 8px; font-size: 16px; line-height: 23px; text-wrap: balance; }
+.wa .as-lead { max-width: 600px; margin-top: 8px; font-size: 16px; line-height: 23px; text-wrap: balance; }
 .wa .as-sugg { margin-top: 32px; gap: 12px; }
-.wa .as-card { min-height: 132px; padding: 16px 16px 16px; }
-.wa .as-card-ic { transition: background-color .15s, color .15s; }
-/* Two by two, the cards lie flat: glyph on the left, question and hint beside it. */
-.wa .as-card { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; min-height: 84px; }
-.wa .as-card-ic { width: 40px; height: 40px; }
+/* Two by two, the cards lie flat: glyph on the left, question and hint beside it. Four in a row, they stand. */
+.wa .as-card { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; min-height: 84px; padding: 16px; }
+.wa .as-card-ic { width: 40px; height: 40px; transition: background-color .15s, color .15s; }
 @container (min-width: 700px) {
   .wa .as-sugg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wa .as-card { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; min-height: 140px; }
@@ -61,6 +59,10 @@
 .wa .as-input { max-height: 200px; cursor: text; }
 .wa .wa-keys { margin-top: 10px; text-align: center; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
 
+/* The shell's notice ("Raport trimis…") sits at the bottom of the page, where this page has its composer: lift it
+   above the dock while Asistent is the open page. (Shell element, scoped to this tab; see sharedRequests.) */
+.app.web[data-tab=assistant] .web-snack { bottom: 128px; }
+
 /* ------------------------------------------------------------------ context rail */
 .wa .wa-rail { display: none; }
 @media (min-width: 1280px) {
@@ -73,8 +75,6 @@
 .wa .wa-ctx .row-t { font-size: 15.5px; line-height: 20px; }
 .wa .wa-ctx .row-s { font-size: 13px; line-height: 18px; }
 .wa .wa-unit { margin-left: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
-.wa .wa-ctx-go { color: var(--text-3); opacity: 0; transform: translateY(2px); transition: opacity .15s, transform .15s var(--ease-out); }
-.wa .wa-ctx .row:focus-visible .wa-ctx-go { opacity: 1; transform: none; }
 .wa .wa-ctx.is-busy .row { cursor: default; }
 .wa .wa-ctx.is-busy .row .grow, .wa .wa-ctx.is-busy .row .row-ic { opacity: .55; }
 
@@ -91,7 +91,6 @@
   .wa .as-send:active:not([disabled]) { transform: scale(.92); }
   .wa .wa-new:hover:not([disabled]) { background: var(--fill); }
   .wa .wa-ctx:not(.is-busy) .row:hover { background: var(--card-2); }
-  .wa .wa-ctx:not(.is-busy) .row:hover .wa-ctx-go { opacity: 1; transform: none; }
   .wa .wa-ctx:not(.is-busy) .row:active { background: var(--fill-press); }
 }
 
@@ -108,10 +107,10 @@
   .wa .as-log { padding-top: 14px; }
 }
 @container (min-width: 700px) {
-  @media (max-height: 700px) { .wa .as-card { min-height: 124px; } }
+  @media (max-height: 700px) and (min-width: 1100px) { .wa .as-card { min-height: 124px; } }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wa .as-card, .wa .as-send, .wa .wa-new, .wa .wa-ctx-go, .wa .as-card-ic { transition: none; }
+  .wa .as-card, .wa .as-send, .wa .wa-new, .wa .as-card-ic { transition: none; }
   .wa .as-card:hover, .wa .as-send:hover:not([disabled]) { transform: none; }
 }
