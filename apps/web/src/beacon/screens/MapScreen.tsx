@@ -6,10 +6,14 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { kindOf, kindMeta, deptMeta, ROLE_WORD, STATUS, STATUS_COLOR, firstName, fmtNum, fmtDist, walkMin, deN } from "../labels.ts";
 import { getState, useStore, sel, actions, useScheme } from "../store.ts";
 import { cx, Icon, Button, IconButton, Chip, KindBadge, Avatar, Fig, Switch, Kicker } from "../ui.tsx";
+import { serverNow } from "../clock.ts";
 import { useOverlays } from "../useOverlays.ts";
 import { HeatPill, LayersPanel, useHeatAt } from "../HeatTime.tsx";
 import { zoneAt, metres } from "../places.ts";
 import { MapView, MAP, heatClass } from "../MapView.tsx";
+import { ProgramCard, ProgramLine } from "../ProgramCard.tsx";
+import { momentMs, useProgram, type Concert } from "../program.ts";
+import { timeControl } from "../../lib/useForecast.ts";
 import type { Person, Task, Route, Hotspot, Heat, State, StaffStatus, Point, MapFocus } from "../types.ts";
 import type { Zone } from "../../../../../packages/shared/types.ts";
 import type { CrowdClass, Frame, Pin } from "../MapView.tsx";
@@ -58,10 +62,19 @@ export function MapScreen() {
   // `heat` is the crowd now: what the cards advise. `shown` is the moment picked for the map.
   const heat = s.heat;
   const { forecast, motion, heat: shown } = useHeatAt(heat, heatOn);
-  const [layersOpen, setLayersOpen] = useState(false);
+  const [panel, setPanel] = useState<false | 'layers' | 'program'>(false);
+  const layersOpen = !!panel;
+  const setLayersOpen = (on: boolean) => setPanel(on ? 'layers' : false);
+  const program = useProgram();
+  const moved = heatOn && forecast.moved;
+  const shownTs = moved ? timeControl(forecast).ts : null;
+  const at = shownTs ? momentMs(shownTs) : serverNow();
+  const [stage, setStage] = useState<string | null>(null); // the programme of one stage
+  const [concert, setConcert] = useState<Concert | null>(null); // picked in the programme
+  const [place, setPlace] = useState<{ at: Point; pad: { top: number; bottom: number }; key: number; n: number } | null>(null); // its stage, until the map is framed again
   const [dragging, setDragging] = useState(false);
 
-  const { root, topRef, cardRef, pad } = useOverlays(layersOpen);
+  const { root, topRef, cardRef, pad, clear } = useOverlays(layersOpen);
 
   // People: the crew on my task always (part of the task), everyone else on shift with the team layer.
   const workers = (task?.assignees || []).filter((a) => a.role === 'worker' && a.staff_id !== s.meId);
@@ -137,7 +150,9 @@ export function MapScreen() {
   }, [heat, myPos?.x, myPos?.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the map frames: the walk to my task (default), me (locate), the festival (overview), a hotspot.
+  const placed = place?.key === map.frameKey ? place : null;
   const frame = useMemo((): Frame | undefined => {
+    if (placed) return { pts: [placed.at], minBox: [760, 420], maxFit: 0.7, pad: placed.pad };
     if (focus === 'me' && myPos) return { box: { x0: myPos.x - 260, x1: myPos.x + 260, y0: myPos.y - 220, y1: myPos.y + 220 }, minBox: [520, 440], maxFit: 0.8 };
     if (focus === 'all') return { box: MAP.GROUNDS, minBox: [1100, 800], maxFit: 0.75 };
     if (focus === 'spot' && spot) return { pts: [myPos, spot].filter(Boolean), minBox: [900, 700], maxFit: 0.75 };
@@ -152,7 +167,7 @@ export function MapScreen() {
       return { pts, minBox: [900, 700], maxFit: 0.75, pad: { side: 40 } };
     }
     return undefined; // MapView: my route, else me + task, else me
-  }, [focus, myPos?.x, myPos?.y, spot?.x, task?.id, coordinator, s.ops.people]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [placed, focus, myPos?.x, myPos?.y, spot?.x, task?.id, coordinator, s.ops.people]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reframe = (f: MapFocus) => actions.setMap({ focus: f, frameKey: getState().map.frameKey + 1 });
   // A new task or another identity starts from the default view: the way to the task, no colleague open.
@@ -188,9 +203,15 @@ export function MapScreen() {
   };
   // The panel takes the card's place: an open colleague goes.
   const openLayers = () => {
-    if (layersOpen) return closeLayers();
+    if (panel === 'layers') return closeLayers();
     if (mateId) actions.setMap({ mate: null });
     setLayersOpen(true);
+  };
+  const openProgram = (id: string | null = null) => { setStage(id); setConcert(null); setPanel('program'); };
+  const pickConcert = (c: Concert) => {
+    setConcert(c);
+    if (c.end > serverNow()) actions.setMap({ heat: true }); // the point is to see the crowd expected there
+    if (c.stage?.x != null && c.stage.y != null) setPlace((p) => ({ at: { x: c.stage!.x!, y: c.stage!.y! }, pad: clear(), key: map.frameKey, n: (p?.n ?? 0) + 1 }));
   };
   const onTap = () => {
     if (layersOpen) closeLayers();
@@ -213,7 +234,7 @@ export function MapScreen() {
   const teamCount = s.ops.people.filter((p) => p.id !== s.meId && p.on_shift !== false && p.status !== 'offline' && p.last_gps?.x != null).length;
 
   // The overlays come before the map in the DOM, so the keyboard reaches them before the many pins.
-  return <div className={cx('scr-map', dragging && 'sliding')} ref={root}>
+  return <div className={cx('scr-map', dragging && 'sliding', panel === 'program' && 'listing')} ref={root}>
     <div className="mp-top" ref={topRef}>
       <div className="mp-toprow">
         <div className="mp-head glass"><h1 className="mp-title">Hartă</h1><div className="head-kicker"><Kicker /></div></div>
@@ -230,7 +251,7 @@ export function MapScreen() {
         </div>
       </div>
       {heatOn ? <Legend heat={shown} /> : null}
-      {heatOn ? <HeatPill f={forecast} open={layersOpen} onOpen={openLayers} /> : null}
+      {heatOn ? <HeatPill f={forecast} open={panel === 'layers'} onOpen={openLayers} /> : null}
     </div>
     <div className="mp-bottom">
       <div className="mp-ctrls">
@@ -245,8 +266,10 @@ export function MapScreen() {
         {myPos ? <IconButton icon="locate" label="Centrează pe mine" variant="glass" size={48} iconSize={22} onClick={() => reframe('me')} /> : null}
       </div>
       <div className="mp-cardslot" ref={cardRef}>
-        {layersOpen
-          ? <LayersPanel f={forecast} motion={motion} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
+        {panel === 'program'
+          ? <ProgramCard program={program} at={at} moved={moved} f={forecast} stage={stage} picked={concert?.event.id ?? null} onStage={setStage} onPick={pickConcert} onBack={() => setPanel('layers')} onClose={closeLayers} />
+          : panel
+          ? <LayersPanel line={<ProgramLine program={program} at={at} onOpen={() => openProgram()} />} f={forecast} motion={motion} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
             { key: 'heat', icon: 'flame', kind: 'aglomeratie', label: 'Aglomerație', on: heatOn, set: (heat) => actions.setMap({ heat }) },
             { key: 'team', icon: 'users', kind: 'me', label: teamCount ? `Echipă ${teamCount}` : 'Echipă', on: teamOn, set: (team) => actions.setMap({ team }) },
           ]} />
@@ -291,9 +314,9 @@ export function MapScreen() {
       onTarget={task ? () => actions.focus(task.id) : undefined}
       onTap={onTap}
       frame={frame}
-      frameKey={map.frameKey}
+      frameKey={map.frameKey * 1000 + (placed?.n ?? 0)}
       pad={pad}
-      overscroll={{ top: Math.max(0, pad.top - 14), bottom: Math.max(0, pad.bottom - 14) }}
+      overscroll={{ top: Math.max(0, (placed?.pad ?? pad).top - 14), bottom: Math.max(0, (placed?.pad ?? pad).bottom - 14) }}
       maxFit={0.95}
       minBox={[340, 300]}
       label={task ? `Harta festivalului: tu, ${coordinator ? 'incidentul pe care îl supervizezi' : 'traseul până la sarcină'}${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}` : `Harta festivalului: tu${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}`}

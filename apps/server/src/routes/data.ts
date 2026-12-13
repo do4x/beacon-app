@@ -6,6 +6,7 @@ import path from "node:path";
 import { cache, readJson } from "../data.ts";
 import { env, REPO_ROOT } from "../env.ts";
 import type { ArtistInfo } from "../../../../packages/shared/lineup.ts";
+import type { EventItem } from "../../../../packages/shared/types.ts";
 import { walkingRoute } from "../route.ts";
 
 export const dataRouter = Router();
@@ -22,6 +23,23 @@ dataRouter.get("/artists", async (_req, res) => {
     fictiv: !!a.fictiv, varsta_medie_public: a.varsta_medie_public ?? null, artist_popularitate: a.artist_popularitate ?? null,
   }));
   res.json(artists);
+});
+
+// The programme the crowd predictions are calculated with (timetables/, MOCK), in the format of /events, one entry per night.
+// Its three stages are the ones of the prediction model; the app's schedule (/events) has its own artists for some nights.
+const STAGE_POI: Record<string, string> = { main_stage: "loc-b", arena: "loc-a", scena_promenada: "loc-c" };
+interface Night { noapte_id: string; data: string; eveniment: string; concerte: { concert_id: string; artist: string; scena: string; start: string; final: string }[] }
+let program: { data: string; nume: string; concerte: EventItem[] }[] | null = null;
+dataRouter.get("/program", async (_req, res) => {
+  program ??= (await readJson<Night[]>(path.join(REPO_ROOT, "timetables", "nopti_referinta.json"), [])).map((n) => {
+    // Hours before noon belong to the next day.
+    const at = (t: string) => { const d = new Date(`${n.data}T00:00:00Z`); if (t < "12:00") d.setUTCDate(d.getUTCDate() + 1); return `${d.toISOString().slice(0, 10)}T${t}:00+03:00`; };
+    return {
+      data: n.data, nume: n.eveniment,
+      concerte: n.concerte.filter((c) => STAGE_POI[c.scena]).map((c) => ({ id: c.concert_id, title: c.artist, artist: c.artist, venue_poi_id: STAGE_POI[c.scena], starts_at: at(c.start), ends_at: at(c.final), genre: null, description: "MOCK — program fictiv pentru demo." })),
+    };
+  });
+  res.json(program);
 });
 
 // Walking route between two image-pixel points: /api/route?from=x,y&to=x,y

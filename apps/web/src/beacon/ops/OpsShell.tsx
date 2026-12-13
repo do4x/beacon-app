@@ -11,7 +11,7 @@ import type { OpsTab } from "../types.ts";
 import { Chip, Empty, Insight, Kicker, List, Pills, Row, Screen, Tile } from "../ui.tsx";
 import { AlertSheet, AlertsSheet, CaseSheet, CasesSheet, NewSheet } from "./CaseSheets.tsx";
 import { CameraSheet, CamerasSheet } from "./CameraSheets.tsx";
-import { DemoSheet, LayersSheet, LineupSheet, StageSheet } from "./MapSheets.tsx";
+import { DemoSheet, LayersSheet, StageSheet } from "./MapSheets.tsx";
 import { AlertsScreen, CamerasScreen, IncidentsScreen } from "./OpsMap.tsx";
 import { ProfileButton, since } from "./parts.tsx";
 import { OpsProvider, useOps } from "./state.tsx";
@@ -69,7 +69,6 @@ function Sheets({ on, alone }: { on: OpsTab; alone: boolean }) {
       <LayersSheet {...is("layers")} tab={on} />
       <CamerasSheet {...is("cameras")} />
       <CameraSheet {...is("camera")} id={useLast(sheet?.name === "camera" ? sheet.id : undefined)} />
-      <LineupSheet {...is("lineup")} tab={on} />
       <StageSheet {...is("stage")} id={useLast(sheet?.name === "stage" ? sheet.id : undefined)} tab={on} />
       <DemoSheet {...is("demo")} />
     </>

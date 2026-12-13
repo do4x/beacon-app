@@ -56,41 +56,16 @@ function LayersBody({ tab }: { tab: MapTab }) {
 const restOf = (l: StageLineup) => [l.current, ...l.upcoming].filter((x): x is StageSlot => !!x);
 const Bar = ({ value, color }: { value: number; color: string }) => <div className="op-bar"><i style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: color }} /></div>;
 
-/** One row per stage: who is on now and until when, who follows. */
-export function LineupSheet({ open, onClose, tab }: { open: boolean; onClose: () => void; tab: OpsTab }) {
-  const { lineup, lineupData, open: go } = useOps();
-  const now = serverNow();
-  return (
-    <Sheet open={open} onClose={onClose} title="Pe scene" tall>
-      <div className="op-sheet">
-        <p className="t-callout c-2 op-intro">Program fictiv, pentru demo.</p>
-        {!lineupData ? <p className="t-callout c-2">Se încarcă programul…</p> : lineup.length === 0 ? <Empty icon="music" title="Niciun concert în următoarele 24 de ore" /> : null}
-        {lineup.map((l) => {
-          const main = l.current ?? l.upcoming[0], next = (l.current ? l.upcoming : l.upcoming.slice(1)).slice(0, 2);
-          if (!main) return null;
-          return (
-            <button key={l.stage.id} type="button" className="card op-act" style={{ "--s": stageColor(l.stage.id) }} onClick={() => go("stage", tab, l.stage.id)}>
-              <span className="op-act-k"><i />{l.stage.name}{l.current ? <Chip label="Live" kind="crit" dot live /> : null}</span>
-              <span className="op-act-t">{main.event.artist}</span>
-              <span className="t-foot c-2 tnum">{hhmm(main.start)}–{hhmm(main.end)} · {l.current ? `mai are ${duration(main.end - now)}` : `începe ${inTime(main.start, now)}`}</span>
-              {l.current ? <Bar value={l.progress} color={stageColor(l.stage.id)} /> : null}
-              <span className="t-foot c-2">{next.length ? `Urmează: ${next.map((x) => `${x.event.artist} ${hhmm(x.start)}`).join(" · ")}` : "Ultimul set în seara asta"}</span>
-            </button>
-          );
-        })}
-      </div>
-    </Sheet>
-  );
-}
-
-export function StageSheet({ id, open, onClose, tab }: { id?: string; open: boolean; onClose: () => void; tab: OpsTab }) {
-  const { lineup, look } = useOps();
+/** One concert in detail, and the rest of its stage's night. `id`: a stage, or "stage|concert". */
+export function StageSheet({ id: what, open, onClose, tab }: { id?: string; open: boolean; onClose: () => void; tab: OpsTab }) {
+  const { lineup, look, momentOf } = useOps();
+  const [id, concert = null] = (what ?? "").split("|");
   const l = lineup.find((x) => x.stage.id === id);
   const [pick, setPick] = useState<string | null>(null);
-  useEffect(() => setPick(null), [id, open]);
+  useEffect(() => setPick(concert), [id, concert, open]);
   const all = l ? restOf(l) : [];
   const slot = all.find((x) => x.event.id === pick) ?? all[0];
-  const now = serverNow();
+  const now = momentOf(tab);
   const body = () => {
     if (!l || !slot) return <Empty icon="music" title="Niciun concert în următoarele ore" />;
     const { event: e, info } = slot, color = stageColor(l.stage.id), live = slot.start <= now && now < slot.end;

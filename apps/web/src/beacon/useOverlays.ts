@@ -24,5 +24,10 @@ export function useOverlays(hold = false) {
     [root.current, topRef.current, cardRef.current].forEach((el) => el && ro.observe(el));
     return () => ro.disconnect();
   }, [hold]);
-  return { root, topRef, cardRef, pad };
+  /** The clear part of the map right now, also while `hold` is on: to bring a point next to a taller card. */
+  const clear = () => {
+    const r = root.current!.getBoundingClientRect(), k0 = r.height / root.current!.clientHeight || 1;
+    return { top: Math.round((topRef.current!.getBoundingClientRect().bottom - r.top) / k0 + 14), bottom: Math.round((r.bottom - cardRef.current!.getBoundingClientRect().top) / k0 + 14) };
+  };
+  return { root, topRef, cardRef, pad, clear };
 }

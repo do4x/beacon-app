@@ -10,6 +10,8 @@ import { COL, REASON, VIEWS, camSpot, fmt, type CamView } from "../../lib/useCam
 import { serverNow } from "../clock.ts";
 import { STATUS, deptMeta } from "../labels.ts";
 import { HeatPill, LayersPanel, type LayerChip } from "../HeatTime.tsx";
+import { ProgramCard, ProgramLine } from "../ProgramCard.tsx";
+import type { Concert } from "../program.ts";
 import { MAP, MapView, type Frame, type Pin, type Shape } from "../MapView.tsx";
 import { Legend, MateCard } from "../screens/MapScreen.tsx";
 import { sel, setState, useScheme, useStore } from "../store.ts";
@@ -36,9 +38,12 @@ function OpsMap({ tab }: { tab: MapTab }) {
   const s = useStore((x) => x);
   const scheme = useScheme();
   const m = ui.maps[tab];
-  const [panel, setPanel] = useState(false);
+  const [panel, setPanel] = useState<false | "layers" | "program">(false);
+  const [stage, setStage] = useState<string | null>(null); // the programme of one stage
+  const [concert, setConcert] = useState<Concert | null>(null); // picked in the programme
+  const [place, setPlace] = useState<{ at: Point; pad: { top: number; bottom: number }; frame: number; n: number } | null>(null); // its stage, until the map is framed again
   const [dragging, setDragging] = useState(false);
-  const { root, topRef, cardRef, pad } = useOverlays(panel);
+  const { root, topRef, cardRef, pad, clear } = useOverlays(!!panel);
   const is3d = ui.mode3d === tab;
   const me = sel.me(s);
   const myPos = me?.last_gps?.x != null ? me.last_gps : null;
@@ -61,7 +66,17 @@ function OpsMap({ tab }: { tab: MapTab }) {
     if (cardRef.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>(".op-topbtns button")?.focus({ preventScroll: true });
     setPanel(false);
   };
-  const openPanel = () => { if (panel) return closePanel(); if (m.mate) setMap(tab, { mate: null }); setPanel(true); };
+  const openPanel = () => { if (panel === "layers") return closePanel(); if (m.mate) setMap(tab, { mate: null }); setPanel("layers"); };
+  const openProgram = (id: string | null = null) => { if (m.mate) setMap(tab, { mate: null }); setStage(id); setConcert(null); setPanel("program"); };
+  const at0 = o.momentOf(tab);
+  const pickConcert = (c: Concert) => {
+    setConcert(c);
+    if (!heatOn && c.end > serverNow()) chips[0].set(true); // the point is to see the crowd expected there
+    if (c.stage?.x == null || c.stage.y == null) return;
+    const at = { x: c.stage.x, y: c.stage.y };
+    if (is3d && plan) { const [x, y] = plan.pxToMap(at.x, at.y); cams.goTo(x, y, 60); return; }
+    setPlace((p) => ({ at, pad: clear(), frame: m.frame, n: (p?.n ?? 0) + 1 }));
+  };
   const chips: LayerChip[] = [
     { key: "heat", icon: "flame", kind: "aglomeratie", label: "Aglomerație", on: heatOn, set: (heat) => { if (tab === "cameras" || is3d) cams.setLayers((l) => ({ ...l, heat })); if (tab !== "cameras") setMap(tab, { heat }); } },
     ...(is3d ? [] : [
@@ -74,7 +89,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
   // ---------------------------------------------------------------- pins
   // Alerts and open cases on both maps (the other tab's are smaller and lead there), stages, cameras, the new incident.
   const marks: (Point & { key: string; node: ReactNode })[] = [];
-  if (m.stages && o.lineupData) for (const st of stagesOf(o.lineupData.events, o.lineupData.pois, serverNow())) {
+  if (m.stages && o.program) for (const st of stagesOf(o.program.events, o.program.pois, at0)) {
     const said = st.current ? `acum ${st.current.artist}` : st.next ? `urmează ${st.next.artist} la ${hhmm(Date.parse(st.next.starts_at))}` : "pauză";
     marks.push({ key: `s${st.poi.id}`, x: st.poi.x!, y: st.poi.y!, node: <button type="button" className={cx("op-stage", st.current && "live")} style={{ "--s": st.color }} aria-label={`${st.poi.name}: ${said}`} onClick={() => open("stage", tab, st.poi.id)}><i /><span>{shortStage(st.poi.name)}</span></button> });
   }
@@ -115,7 +130,9 @@ function OpsMap({ tab }: { tab: MapTab }) {
   }), [data.zones, m.zones, lit, o.pressure]);
 
   // ---------------------------------------------------------------- what the map frames
+  const placed = place?.frame === m.frame ? place : null;
   const frame = ((): Frame => {
+    if (placed) return { pts: [placed.at], minBox: [760, 420], maxFit: 0.7, pad: placed.pad };
     if (tab === "cameras") {
       const f = cams.focus;
       if (m.all || !f || !plan) return ALL;
@@ -147,12 +164,12 @@ function OpsMap({ tab }: { tab: MapTab }) {
   const reveal = mate?.last_gps ? { x: mate.last_gps.x, y: mate.last_gps.y, key: mate.id } : null;
   const back = m.all && (tab === "cameras" ? selected != null : at != null); // from the whole festival to what is in front
 
-  return <div className={cx("scr-map op-map", `op-${tab}`, is3d && "is3d", dragging && "sliding")} ref={root}>
+  return <div className={cx("scr-map op-map", `op-${tab}`, is3d && "is3d", dragging && "sliding", panel === "program" && "listing")} ref={root}>
     <div className="mp-top" ref={topRef}>
       <div className="mp-toprow">
         <div className="mp-head glass"><h1 className="mp-title">{TITLE[tab]}</h1><div className="head-kicker"><Kicker /></div></div>
         <div className="op-topbtns">
-          <IconButton icon="layers" label="Straturi și ora aglomerației" variant="glass" size={48} iconSize={22} pressed={panel} onClick={openPanel} />
+          <IconButton icon="layers" label="Straturi și ora aglomerației" variant="glass" size={48} iconSize={22} pressed={!!panel} onClick={openPanel} />
           <span className="op-me glass"><ProfileButton tab={tab} size={38} /></span>
         </div>
       </div>
@@ -160,13 +177,13 @@ function OpsMap({ tab }: { tab: MapTab }) {
         {(Object.keys(VIEWS) as CamView[]).map((v) => <button key={v} type="button" role="radio" aria-checked={cams.view === v} onClick={() => { cams.setView(v); cams.setCell(null); }}>{VIEWS[v].label}</button>)}
       </div> : null}
       {heatOn ? <Legend heat={o.heat} /> : tab === "cameras" ? <PlanLegend /> : null}
-      {heatOn ? <HeatPill f={cams.forecast} open={panel} onOpen={openPanel} /> : null}
+      {heatOn ? <HeatPill f={cams.forecast} open={panel === "layers"} onOpen={openPanel} /> : null}
     </div>
     <div className="mp-bottom">
       <div className="op-ctrls">
         {items.length ? <button type="button" className="op-all glass" aria-label={`${countOf(tab, items.length)}. Deschide lista.`} onClick={() => open(tab === "alerts" ? "alerts" : "cases", tab)}>{countOf(tab, items.length)}<Icon name="right" size={15} stroke={2.2} /></button> : <span />}
         <div className="mp-ctrls">
-          {tab === "alerts" ? <IconButton icon="music" label="Cine cântă acum" variant="glass" size={48} iconSize={22} onClick={() => open("lineup", tab)} /> : null}
+          {tab === "alerts" ? <IconButton icon="music" label="Programul serii" variant="glass" size={48} iconSize={22} pressed={panel === "program"} onClick={() => (panel === "program" ? closePanel() : openProgram())} /> : null}
           {tab === "incidents" ? <IconButton icon="plus" label="Raportează un incident" variant="glass" size={48} iconSize={22} onClick={() => { if (!ui.draft && myPos) setUi({ draft: { x: myPos.x, y: myPos.y } }); open("new", tab); }} /> : null}
           {is3d
             ? <IconButton icon="map" label="Înapoi la harta 2D" variant="glass" size={48} iconSize={22} onClick={() => o.set3d(null)} />
@@ -175,7 +192,8 @@ function OpsMap({ tab }: { tab: MapTab }) {
       </div>
       <div className="mp-cardslot" ref={cardRef}>
         {s.notice ? <div className="op-notice"><Notice kind={s.notice.kind} icon={s.notice.icon} text={s.notice.text} action={<IconButton icon="close" label="Închide" size={28} iconSize={15} variant="plain" onClick={() => setState({ notice: null })} />} /></div> : null}
-        {panel ? <LayersPanel chips={chips} f={cams.forecast} motion={cams.motion} heat={heatOn} more={{ label: "Mai multe: 3D, satelit, camere", open: () => open("layers", tab) }} onDrag={setDragging} onClose={closePanel} />
+        {panel === "program" ? <ProgramCard program={o.program} at={at0} moved={heatOn && cams.forecast.moved} f={cams.forecast} stage={stage} picked={concert?.event.id ?? null} onStage={setStage} onPick={pickConcert} onInfo={(c) => open("stage", tab, `${c.event.venue_poi_id}|${c.event.id}`)} onBack={() => setPanel("layers")} onClose={closePanel} />
+          : panel ? <LayersPanel chips={chips} line={<ProgramLine program={o.program} at={at0} onOpen={() => openProgram()} />} f={cams.forecast} motion={cams.motion} heat={heatOn} more={{ label: "Mai multe: 3D, satelit, camere", open: () => open("layers", tab) }} onDrag={setDragging} onClose={closePanel} />
           : mate ? <MateCard key={mate.id} s={s} p={mate} me={me} task={null} coordinator={false} onClose={() => setMap(tab, { mate: null })} />
           : tab === "cameras" ? <CamerasCard />
             : zone ? <ZoneCard zone={zone} onClose={() => look(tab, {})} />
@@ -204,9 +222,9 @@ function OpsMap({ tab }: { tab: MapTab }) {
         onPerson={(id) => setMap(tab, { mate: id === m.mate ? null : id })}
         onTap={onTap}
         frame={frame}
-        frameKey={m.frame}
+        frameKey={m.frame * 1000 + (placed?.n ?? 0)}
         pad={pad}
-        overscroll={{ top: Math.max(0, pad.top - 14), bottom: Math.max(0, pad.bottom - 14) }}
+        overscroll={{ top: Math.max(0, (placed?.pad ?? pad).top - 14), bottom: Math.max(0, (placed?.pad ?? pad).bottom - 14) }}
         untitled
         declutter
         label={`Harta festivalului: ${TITLE[tab].toLowerCase()}`}

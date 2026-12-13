@@ -1,6 +1,6 @@
 // What lies on the map and which moment the crowd heatmap shows: now, in 10 / 20 / 30 minutes, or any hour of a festival
 // night. One low panel over the map, the same on / and /operatiuni.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useHeatMotion, type HeatMotion } from "../lib/heatMotion.ts";
 import { hourSteps, snapSource, timeControl, useForecast, type ForecastCtl, type ForecastFile, type When } from "../lib/useForecast.ts";
 import { emptyHeat, heatStats, loadCrowd, type Crowd } from "./heat.ts";
@@ -31,7 +31,7 @@ function say(f: ForecastCtl, recorded: string | null): { text: string; bad?: boo
   return { text: `${f.snap.ts.slice(11, 16)} · ${snapSource(f.snap)} (simulat)` };
 }
 
-function HeatControls({ f, motion, onDrag }: { f: ForecastCtl; motion: HeatMotion | null; onDrag: (on: boolean) => void }) {
+function HeatControls({ f, motion, line, onDrag }: { line: ReactNode; f: ForecastCtl; motion: HeatMotion | null; onDrag: (on: boolean) => void }) {
   const { plus, ts, night, tonight, pick } = timeControl(f);
   const steps = useMemo(() => (night ? hourSteps(night, night === tonight ? f.now : null) : []), [night, tonight, f.now]);
   const at = ts ? Math.max(0, steps.findLastIndex((t) => t <= ts)) : 0;
@@ -72,11 +72,14 @@ function HeatControls({ f, motion, onDrag }: { f: ForecastCtl; motion: HeatMotio
           </select>
         </label> : null}
       </div>
+      <div className="ht-live">
       {steps.length > 1 && ts ? <label className="ht-hour">
         <input type="range" aria-label="Ora" aria-valuetext={ts.slice(11)} min={0} max={steps.length - 1} step={0.02} value={held ?? at} onPointerDown={grab}
           onChange={(e) => { const p = Number(e.currentTarget.value); if (dragging.current) { setHeld(p); slide(p); } go(Math.round(p)); }}
           onKeyDown={(e) => { const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, PageDown: at - 6, PageUp: at + 6, Home: 0, End: steps.length - 1 }[e.key]; if (to !== undefined) { e.preventDefault(); go(Math.min(steps.length - 1, Math.max(0, to))); } }} /><b className="tnum">{ts.slice(11)}</b>
       </label> : null}
+      {line}
+      </div>
       <p className={cx("ht-said", said.bad && "bad")} role="status">{said.text}</p>
     </div>
   );
@@ -102,7 +105,7 @@ export interface LayerChip { key: string; icon: string; kind: string; label: str
 
 /** The layers button's panel, in the map's bottom card slot: what the map shows, and the heatmap's hour. Low and without a
     scrim, and while the hour is dragged it clears the rest of the screen (`onDrag`), so the heat is seen changing. */
-export function LayersPanel({ chips, f, motion, heat, more, onDrag, onClose }: { chips: LayerChip[]; f: ForecastCtl; motion: HeatMotion | null; heat: boolean; more?: { label: string; open: () => void }; onDrag: (on: boolean) => void; onClose: () => void }) {
+export function LayersPanel({ chips, f, motion, heat, line, more, onDrag, onClose }: { /** Who plays then. */ line: ReactNode; chips: LayerChip[]; f: ForecastCtl; motion: HeatMotion | null; heat: boolean; more?: { label: string; open: () => void }; onDrag: (on: boolean) => void; onClose: () => void }) {
   const close = useRef(onClose);
   close.current = onClose;
   const drag = useRef(onDrag);
@@ -119,7 +122,7 @@ export function LayersPanel({ chips, f, motion, heat, more, onDrag, onClose }: {
         {more ? <IconButton icon="filter" label={more.label} size={36} iconSize={18} haspopup="dialog" onClick={more.open} /> : null}
         <IconButton icon="close" label="Închide straturile" size={36} iconSize={17} onClick={onClose} />
       </div>
-      {heat ? <HeatControls f={f} motion={motion} onDrag={onDrag} /> : null}
+      {heat ? <HeatControls f={f} motion={motion} line={line} onDrag={onDrag} /> : line}
     </div>
   );
 }

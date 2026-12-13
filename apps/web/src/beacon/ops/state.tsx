@@ -10,10 +10,11 @@ import type { Alert, Incident, IncidentType } from "../../../../../packages/shar
 import { API_URL } from "../../lib/api.ts";
 import { TYPE_META, WINDOW_MIN } from "../../lib/opsLabels.ts";
 import { crowdTotals, useCameras, type CamerasCtl } from "../../lib/useCameras.ts";
-import { useLineupData, type LineupData } from "../../lib/useLineup.ts";
+import { timeControl } from "../../lib/useForecast.ts";
 import { useOpsData } from "../../lib/useOpsData.ts";
 import { serverNow } from "../clock.ts";
 import { SAMPLE_HEAT, emptyHeat } from "../heat.ts";
+import { momentMs, useProgram, type Program } from "../program.ts";
 import { kindMeta, kindOf } from "../labels.ts";
 import { actions, useStore } from "../store.ts";
 import type { Heat, OpsTab, Ops as StaffOps, Point, Task } from "../types.ts";
@@ -44,7 +45,7 @@ export interface Case {
   assigning: boolean;
 }
 
-export type SheetKind = "profile" | "alert" | "alerts" | "case" | "cases" | "new" | "layers" | "cameras" | "camera" | "lineup" | "stage" | "demo";
+export type SheetKind = "profile" | "alert" | "alerts" | "case" | "cases" | "new" | "layers" | "cameras" | "camera" | "stage" | "demo";
 /** What one map shows. `item`: the alert or case in front; `frame` changes on every "look there". */
 export interface MapUi { item: string | null; zone: string | null; mate: string | null; all: boolean; frame: number; heat: boolean; team: boolean; stages: boolean; zones: boolean; point: Point | null }
 interface Ui {
@@ -126,8 +127,11 @@ export interface OpsCtx {
   alertAt: (a: Alert) => Point | null;
   cams: CamerasCtl;
   heat: Heat;
+  /** The stages at the moment shown on the map in use. */
   lineup: StageLineup[];
-  lineupData: LineupData | null;
+  program: Program | null;
+  /** The moment a map shows: the chosen hour while its heat is on, else now. */
+  momentOf: (tab: OpsTab) => number;
   demo: boolean;
   ui: Ui;
   setTab: (tab: OpsTab) => void;
@@ -154,7 +158,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   const data = useOpsData();
   const { staff, meId, liveHeat } = useStore((s) => ({ staff: s.ops, meId: s.meId, liveHeat: s.heat }));
   const cams = useCameras(true, false, true);
-  const lineupData = useLineupData();
+  const program = useProgram();
   const [ui, setState] = useState<Ui>(() => ({
     tab: OLD_TABS[query().get("tab") ?? ""] ?? "alerts",
     sheet: null,
@@ -181,14 +185,17 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   const cases = useMemo(() => casesOf(incidents, staff.tasks, zoneName), [incidents, staff.tasks, zoneName, slow]);
   const heat = useMemo(() => heatOf(cams), [cams.plan, cams.density, cams.scale, cams.crowd, cams.down]) ?? (cams.forecast.missing ? emptyHeat(liveHeat) : liveHeat); // eslint-disable-line react-hooks/exhaustive-deps
   const step = Math.floor(serverNow() / 15_000);
-  const lineup = useMemo(() => (lineupData ? buildLineup(lineupData.events, lineupData.pois, lineupData.artists, serverNow()) : []), [lineupData, step]);
+  const shown = cams.forecast.moved ? timeControl(cams.forecast).ts : null;
+  const momentOf = (tab: OpsTab) => (shown && isMapTab(tab) && (tab === "cameras" ? cams.layers.heat : ui.maps[tab].heat) ? momentMs(shown) : serverNow());
+  const at = momentOf(ui.sheet?.tab ?? ui.tab);
+  const lineup = useMemo(() => (program ? buildLineup(program.events, program.pois, program.artists, at) : []), [program, step, shown, Math.floor(at / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The camera panel moves its map: a camera, a blind zone, a suggestion.
   const { focus, plan } = cams;
   useEffect(() => { if (focus && plan) look("cameras", {}); }, [focus?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value: OpsCtx = {
-    data, staff, meId, alerts, cases, perMin: recent.length / WINDOW_MIN, pressure, zoneName, alertAt, cams, heat, lineup, lineupData, demo, ui, setTab, setMap, look, setUi,
+    data, staff, meId, alerts, cases, perMin: recent.length / WINDOW_MIN, pressure, zoneName, alertAt, cams, heat, lineup, program, momentOf, demo, ui, setTab, setMap, look, setUi,
     use: (tab) => setUi({ tab }),
     open: (name, tab, id) => setUi({ sheet: { name, tab, id } }),
     close: () => setUi({ sheet: null }),
