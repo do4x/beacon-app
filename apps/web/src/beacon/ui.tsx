@@ -66,11 +66,12 @@ export function Button({ title, icon, variant = 'primary', size, kind, loading, 
 }
 
 // Round icon-only button; 40 px drawn, 48 px to the finger.
-export function IconButton({ icon, label, onClick, variant = 'fill', size = 40, iconSize, badge, className: cls, style, pressed, expanded, haspopup, id, disabled }: { icon: string; label: string; onClick?: () => void; variant?: 'fill' | 'card' | 'glass' | 'plain'; size?: number; iconSize?: number; badge?: number; className?: string; style?: CSSProperties; pressed?: boolean; expanded?: boolean; haspopup?: 'dialog' | 'menu'; id?: string; disabled?: boolean }) {
+export function IconButton({ icon, label, onClick, variant = 'fill', size = 40, iconSize, badge, className: cls, style, pressed, expanded, haspopup, id, disabled, title }: { title?: string; icon: string; label: string; onClick?: () => void; variant?: 'fill' | 'card' | 'glass' | 'plain'; size?: number; iconSize?: number; badge?: number; className?: string; style?: CSSProperties; pressed?: boolean; expanded?: boolean; haspopup?: 'dialog' | 'menu'; id?: string; disabled?: boolean }) {
   // The visible circle can be small; the hit area (::before) always reaches 44px.
   return <button
     type="button"
     id={id}
+    title={title}
     className={cx('ibtn', variant !== 'fill' && `ibtn-${variant}`, cls)}
     style={{ width: size, height: size, '--hit': `${Math.max(4, (44 - size) / 2)}px`, ...style }}
     aria-label={label}
@@ -196,7 +197,7 @@ export function Section({ title, action, onAction, children, style }: { title: R
   </div>;
 }
 
-export const List = ({ children, style, className: cls }: { children?: ReactNode; style?: CSSProperties; className?: string }) => <div className={cx('list', cls)} style={style}>{children}</div>;
+export const List = ({ children, style, className: cls, id }: { children?: ReactNode; style?: CSSProperties; className?: string; id?: string }) => <div id={id} className={cx('list', cls)} style={style}>{children}</div>;
 
 // A list row. Leading: icon (tinted circle), avatar node, or nothing. Trailing: value text, badge, chevron.
 export function Row({ icon, kind, neutral, lead, title, sub, end, badge, chevron = true, onClick, busy, static: isStatic, inset, label, children }: { icon?: string; kind?: string; neutral?: boolean; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; badge?: number; chevron?: boolean; onClick?: () => void; busy?: boolean; static?: boolean; inset?: number; label?: string; children?: ReactNode }) {
