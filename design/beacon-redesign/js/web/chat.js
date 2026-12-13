@@ -224,7 +224,7 @@
     </aside>`;
   }
 
-  const personRow = (s, p, sub) => html`<${Row} key=${p.id} static inset=${68} lead=${html`<${Avatar} name=${p.name} dept=${p.department} size=${38} status=${P.statusOf(p)} />`} title=${p.name} sub=${sub} />`;
+  const personRow = (p, sub) => html`<${Row} key=${p.id} static inset=${68} lead=${html`<${Avatar} name=${p.name} dept=${p.department} size=${38} status=${P.statusOf(p)} />`} title=${p.name} sub=${sub} />`;
 
   function IncidentInfo({ s, c }) {
     const i = P.incidentInfo(s, c);
@@ -264,7 +264,7 @@
               ${crew.map((a) => {
                 const p = B.sel.person(s, a.staff_id) ?? { id: a.staff_id, name: a.name, department: a.department };
                 const what = a.role === 'coordinator' ? 'Coordonator' : B.deptMeta(a.department).name;
-                return personRow(s, p, [a.staff_id === s.meId ? 'Tu' : null, what, a.role === 'worker' && a.distance_m != null && !done ? B.dist(a.distance_m).join(' ') : null].filter(Boolean).join(' · '));
+                return personRow(p, [a.staff_id === s.meId ? 'Tu' : null, what, a.role === 'worker' && a.distance_m != null && !done ? B.dist(a.distance_m).join(' ') : null].filter(Boolean).join(' · '));
               })}
             </${List}>
           </${Section}>`
@@ -311,7 +311,7 @@
       </div>
       ${people.length
         ? html`<${Section} title="Membri">
-            <${List}>${people.map((p) => personRow(s, p, [p.id === s.meId ? 'Tu' : null, P.roleShort(p), p.on_shift === false ? 'În afara turei' : null].filter(Boolean).join(' · ')))}</${List}>
+            <${List}>${people.map((p) => personRow(p, [p.id === s.meId ? 'Tu' : null, P.roleShort(p), p.on_shift === false ? 'În afara turei' : null].filter(Boolean).join(' · ')))}</${List}>
           </${Section}>`
         : null}
     </${B.Fragment}>`;
