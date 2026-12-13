@@ -38,7 +38,7 @@ a.web-nav-item { text-decoration: none; } /* the link to /operatiuni */
 /* demo menu */
 .web-demo { position: relative; width: 100%; }
 .web-side.rail .web-demo { width: auto; }
-.web-pop { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 60; width: 320px; max-height: min(640px, calc(100vh - 120px)); overflow-y: auto; scrollbar-width: thin; padding: 8px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-float), var(--card-ring); animation: web-pop .22s var(--ease-out); }
+.web-pop { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 60; width: 320px; max-height: min(640px, calc(100vh - 200px)); /* the menu button sits above the Operațiuni link and the profile */ overflow-y: auto; scrollbar-width: thin; padding: 8px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-float), var(--card-ring); animation: web-pop .22s var(--ease-out); }
 @keyframes web-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 .web-pop-title { padding: 10px 10px 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-2); }
 .web-pop-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }

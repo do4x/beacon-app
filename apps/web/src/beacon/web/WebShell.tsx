@@ -8,6 +8,7 @@ import { STATUS, ROLE_WORD, deptMeta } from "../labels.ts";
 import { actions, sel, useScheme, useStore } from "../store.ts";
 import type { TabKey } from "../types.ts";
 import { Avatar, Button, Icon, cx } from "../ui.tsx";
+import { DemoMenu, demoOn } from "./DemoMenu.tsx";
 import { RAIL_WIDTH, WebMode, useViewport } from "./kit.tsx";
 import { TaskPage } from "./TaskPage.tsx";
 import { MapPage } from "./MapPage.tsx";
@@ -24,6 +25,7 @@ function Sidebar({ tabs, rail, link }: { tabs: Tab<TabKey>[]; rail: boolean; lin
   const st = me?.on_shift === false ? "offline" : me?.status ?? "offline";
   const role = me ? ROLE_WORD[me.department] ?? deptMeta(me.department).name : "";
   const tip = (t: string) => (rail ? t : undefined);
+  const [demo] = useState(demoOn);
   return (
     <aside className={cx("web-side", rail && "rail")} aria-label="Meniu">
       <div className="web-brand">
@@ -48,6 +50,7 @@ function Sidebar({ tabs, rail, link }: { tabs: Tab<TabKey>[]; rail: boolean; lin
           : <Button title="Raportează" icon="megaphone" variant="secondary" size="sm" style={{ width: "100%", height: 44 }} onClick={() => actions.openSheet("report")} />}
       </div>
       <div className="web-side-foot">
+        {demo ? <DemoMenu rail={rail} /> : null}
         <a className="web-nav-item" href={link.href} aria-label={tip(link.label)} title={tip(link.label)}>
           <Icon name="signal" size={22} stroke={1.8} />
           {rail ? null : <span className="grow">{link.short}</span>}

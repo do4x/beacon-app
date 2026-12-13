@@ -5,7 +5,6 @@
 // my shift on the left, the numbers, the unread announcement and the map around me on the right.
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { kindOf, kindMeta, deptMeta, STATUS, fmtDist, fmtNum, deN, noEmoji, clockTime, reasonSentence } from "../labels.ts";
-import { API_URL } from "../../lib/api.ts";
 import { useStore, sel, actions, useScheme } from "../store.ts";
 import { cx, Icon, Button, IconButton, Avatar, Badge, KindBadge, Section, Insight, Empty, useTick } from "../ui.tsx";
 import { MapView, heatClass, type CrowdClass, type Frame, type MapApi, type Pin } from "../MapView.tsx";
@@ -197,23 +196,12 @@ function TaskMap({ s, me, task, coordinator, route }: { s: State; me: Person; ta
 }
 
 // ------------------------------------------------------------------ the incident's conversation, last lines
-// The store loads a conversation's messages only while it is open in Chat; this card reads them from the server
-// itself (a plain read, nothing is marked as read), again whenever the channel's last message changes.
+// The store polls a conversation's messages only while it is open in Chat; this card asks for them (a plain read,
+// nothing is marked as read) again whenever the channel's last message changes.
 function useChannelMessages(s: State, id: string | null | undefined): Message[] {
-  const loaded = id ? s.messages[id] : undefined;
   const lastId = id ? sel.lastMessage(s, id)?.id ?? '' : '';
-  const [fetched, setFetched] = useState<{ id: string; list: Message[] } | null>(null);
-  useEffect(() => {
-    if (!id || loaded) return undefined;
-    let alive = true;
-    fetch(`${API_URL}/api/staff/channels/${encodeURIComponent(id)}/messages?limit=100`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b: { messages?: Message[] } | null) => { if (alive && b?.messages) setFetched({ id, list: b.messages }); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [id, lastId, !!loaded]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!id) return [];
-  return loaded ?? (fetched?.id === id ? fetched.list : []);
+  useEffect(() => { if (id) void actions.peekMessages(id); }, [id, lastId]);
+  return id ? s.messages[id] ?? [] : [];
 }
 
 function ChatCard({ s, task }: { s: State; task: Task }) {

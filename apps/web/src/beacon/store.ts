@@ -313,6 +313,8 @@ export const actions = {
     }
     actions.goToChannel(id);
   },
+  /** A conversation's messages without opening it (a plain read, nothing marked as read): the web Sarcină page's chat card. */
+  peekMessages: (id: string) => loadMessages(id).catch(() => {}),
   /** After a change made outside this store (operations). */
   refresh: () => Promise.all([ops.fresh(), channels.fresh()]),
   closeChannel: () => setState({ openChannel: null }),
