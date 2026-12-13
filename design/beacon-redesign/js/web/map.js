@@ -72,16 +72,16 @@
       return () => el.removeEventListener('wheel', onWheel);
     }, []);
 
-    // Up and down walk the list.
+    // One stop for Tab (the row last used, else the picked one, else the first); arrows, Home and End walk the list.
+    const [cur, setCur] = useState(null);
+    const stop = [cur, mateId].find((id) => id && shown.some((x) => x.p.id === id)) ?? shown[0]?.p.id ?? null;
     const onListKey = (e) => {
-      const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-      if (!d) return;
       const rows = [...listRef.current.querySelectorAll('.wm-person')];
       const i = rows.indexOf(document.activeElement);
-      const next = rows[i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + d))];
-      if (!next) return;
+      const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : null;
+      if (to == null || !rows.length) return;
       e.preventDefault();
-      next.focus();
+      rows[Math.max(0, Math.min(rows.length - 1, to))].focus();
     };
 
     const kind = task ? B.kind(task.type) : null;
@@ -110,7 +110,7 @@
           const crew = crewIds.has(p.id);
           const [dv, du] = B.dist(dist);
           const sel = p.id === mateId;
-          return html`<button key=${p.id} type="button" class=${cx('wm-person', crew && 'crew', crew && kind && `k-${kind}`)} data-id=${p.id} aria-pressed=${String(sel)}
+          return html`<button key=${p.id} type="button" class=${cx('wm-person', crew && 'crew', crew && kind && `k-${kind}`)} data-id=${p.id} aria-pressed=${String(sel)} tabindex=${p.id === stop ? 0 : -1} onFocus=${() => setCur(p.id)}
               aria-label=${`${p.name}, ${[role, zone].filter(Boolean).join(', ')}, ${(B.STATUS[st]?.label ?? st).toLowerCase()}${dist != null ? `, la ${dv} ${du}` : ''}${crew ? ', pe sarcina ta' : ''}. ${sel ? 'Ascunde detaliile.' : 'Arată pe hartă.'}`}
               onClick=${() => onPick(p.id)}>
             <${Avatar} name=${p.name} dept=${p.department} size=${40} status=${st} />
@@ -189,6 +189,15 @@
       if (api.current?.untouched()) A.setMap({ frameKey: (B.getState().map?.frameKey ?? 0) + 1 });
     }, [teamOpen]);
 
+    // A demo scenario starts from a fresh snapshot (B.resetDemo, which is the only thing that replaces s.routes):
+    // frame the map again, as on a first visit, even if the scenario shows the same task as before.
+    const snapshot = useRef(s.routes);
+    useEffect(() => {
+      if (snapshot.current === s.routes) return;
+      snapshot.current = s.routes;
+      A.setMap({ frameKey: (B.getState().map?.frameKey ?? 0) + 1 });
+    }, [s.routes]);
+
     // Keyboard, anywhere on the page: arrows move the map, + and − zoom. (Escape: useMapModel.)
     useEffect(() => {
       if (!active) return undefined;
@@ -232,7 +241,8 @@
             <${Button} title="Profil" variant="secondary" size="sm" onClick=${() => A.openSheet('profile')} />
           </div>`;
 
-    // The panels come before the map in the DOM, so the keyboard reaches them before the many pins.
+    // The panels come before the map in the DOM, so the keyboard reaches them before the many pins; the
+    // controls before the long team list.
     return html`<div class=${cx('scr-map wm', teamOpen && 'team-open')} ref=${root} style=${{ '--wm-in': `${INSET}px`, '--wm-gap': `${GAP}px`, '--wm-col': `${dims.col}px`, '--wm-team': `${dims.team}px` }}>
       <div class="wm-tl" ref=${topRef}>
         <div class="mp-head glass">
@@ -246,14 +256,6 @@
         ${mate ? html`<${P.MateCard} key=${mate.id} s=${s} p=${mate} me=${me} task=${task} coordinator=${coordinator} onClose=${closeMate} />` : context}
       </div>
 
-      ${teamOpen
-        ? html`<${Team} m=${m} onPick=${pick} onClose=${() => setPanel(false)} />`
-        : html`<button type="button" class="wm-teambtn glass" aria-label=${teamOn ? `Arată lista echipei, ${B.deN(teamCount, 'coleg', 'colegi')} în tură` : 'Arată echipa pe hartă și lista colegilor'} onClick=${showTeam}>
-            <${Icon} name="users" size=${20} stroke=${1.9} />
-            <span>Echipă</span>
-            ${teamCount ? html`<span class="n tnum" aria-hidden="true">${teamCount}</span>` : null}
-          </button>`}
-
       <div class="wm-ctrls">
         <div class="mp-layers-wrap">
           <${IconButton} icon="layers" label="Straturi" variant="glass" size=${CTRL} iconSize=${22} pressed=${layersOpen} onClick=${() => (layersOpen ? closeLayers() : setLayersOpen(true))} />
@@ -266,6 +268,14 @@
           <button type="button" class="wm-zoom-b" aria-label="Micșorează harta" disabled=${zoomEdge === -1} onClick=${() => api.current?.zoomBy(1 / 1.5)}><${Icon} name="minus" size=${20} stroke=${2} /></button>
         </div>
       </div>
+
+      ${teamOpen
+        ? html`<${Team} m=${m} onPick=${pick} onClose=${() => setPanel(false)} />`
+        : html`<button type="button" class="wm-teambtn glass" aria-label=${teamOn ? `Arată lista echipei, ${B.deN(teamCount, 'coleg', 'colegi')} în tură` : 'Arată echipa pe hartă și lista colegilor'} onClick=${showTeam}>
+            <${Icon} name="users" size=${20} stroke=${1.9} />
+            <span>Echipă</span>
+            ${teamCount ? html`<span class="n tnum" aria-hidden="true">${teamCount}</span>` : null}
+          </button>`}
 
       <${B.MapView}
         night=${scheme === 'dark'}

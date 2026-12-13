@@ -32,35 +32,38 @@
 .web-page-map .wm .mp-mate { padding: 16px 16px 16px 18px; }
 
 /* ------------------------------------------------------------------ right: the team list */
+/* On glass the neutral fills are a wash of the text colour, so they read the same in light and dark. */
+.web-page-map .wm-team { --wm-soft: color-mix(in srgb, var(--text) 7%, transparent); --wm-soft-2: color-mix(in srgb, var(--text) 13%, transparent); }
 .web-page-map .wm-team { position: absolute; z-index: 46; top: var(--wm-in); right: var(--wm-in); bottom: var(--wm-in); width: var(--wm-team); display: flex; flex-direction: column; border-radius: var(--r-hero); background: var(--glass-strong); overflow: hidden; animation: wm-team-in .34s var(--ease-drawer); }
 @keyframes wm-team-in { from { opacity: 0; transform: translateX(18px); } }
 .web-page-map .wm-team-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 14px 12px 20px; }
 .web-page-map .wm-team-t { font-size: 20px; line-height: 25px; font-weight: 650; letter-spacing: -0.02em; }
 .web-page-map .wm-team-s { margin-top: 1px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
-.web-page-map .wm-team-head .ibtn:hover { background: var(--fill-press); }
+.web-page-map .wm-team-head .ibtn { background: var(--wm-soft); transition: transform .12s var(--ease-out), background-color .15s; }
+.web-page-map .wm-team-head .ibtn:hover { background: var(--wm-soft-2); }
 .web-page-map .wm-team-tools { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 10px; }
+.web-page-map .wm-team .search { background: var(--wm-soft); }
 .web-page-map .wm-team .search input { font-size: 15px; }
 /* Department filter: one row that scrolls sideways, fading out where there is more. */
 .web-page-map .wm-team-pills { margin: 0 -14px; }
 .web-page-map .wm-team .pills { margin: 0; padding: 5px 14px; gap: 6px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); scroll-padding: 0 36px 0 14px; }
 .web-page-map .wm-team .pills::after { content: ""; flex: none; width: 22px; }
-.web-page-map .wm-team .pill { height: 34px; padding: 0 13px; background: var(--fill); box-shadow: none; font-size: 14px; }
-.web-page-map .wm-team .pill:hover { background: var(--fill-press); }
+.web-page-map .wm-team .pill { height: 34px; padding: 0 13px; background: var(--wm-soft); box-shadow: none; font-size: 14px; }
+.web-page-map .wm-team .pill:hover { background: var(--wm-soft-2); }
 .web-page-map .wm-team .pill[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
 
 .web-page-map .wm-team-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 6px 8px 10px; border-top: 1px solid var(--line); }
 .web-page-map .wm-person { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px 8px 10px; border: 0; border-radius: 18px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .12s; }
-.web-page-map .wm-person:hover { background: var(--fill); }
-.web-page-map .wm-person:active { background: var(--fill-press); }
+.web-page-map .wm-person:hover { background: var(--wm-soft); }
+.web-page-map .wm-person:active { background: var(--wm-soft-2); }
 .web-page-map .wm-person:focus-visible { outline: 3px solid var(--me); outline-offset: -3px; }
-.web-page-map .wm-person[aria-pressed=true] { background: var(--fill); }
+.web-page-map .wm-person[aria-pressed=true] { background: var(--wm-soft); }
 .web-page-map .wm-person .av { transition: box-shadow .15s; }
 .web-page-map .wm-person .av .st { box-shadow: 0 0 0 2px var(--card); }
-.web-page-map .wm-person:hover .av .st, .web-page-map .wm-person[aria-pressed=true] .av .st { box-shadow: 0 0 0 2px var(--fill); }
 /* On my task: the task's colour around the avatar, as on the map. Picked: the ink ring, as the raised pin. */
 .web-page-map .wm-person.crew { --ring: var(--k); }
 .web-page-map .wm-person.crew .av { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ring); }
-.web-page-map .wm-person[aria-pressed=true] .av { box-shadow: 0 0 0 2px var(--fill), 0 0 0 4px var(--ink); }
+.web-page-map .wm-person[aria-pressed=true] .av { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
 .web-page-map .wm-person-n { display: block; font-size: 15.5px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .web-page-map .wm-person-s { display: block; margin-top: 1px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
 .web-page-map .wm-person.crew .wm-person-s { color: var(--k-ink); }

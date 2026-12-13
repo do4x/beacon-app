@@ -49,10 +49,11 @@
   }
 
   function MapControls({ wrap, onFrame, frameIcon, frameLabel }) {
+    // The spans carry the tooltips for pointer users (the buttons have their aria-label).
     return html`<div class="wt-map-ctrls">
-      <${IconButton} icon="plus" label="Mărește harta" variant="glass" size=${40} iconSize=${19} onClick=${() => zoom(wrap, '+')} />
-      <${IconButton} icon="minus" label="Micșorează harta" variant="glass" size=${40} iconSize=${19} onClick=${() => zoom(wrap, '-')} />
-      <${IconButton} icon=${frameIcon} label=${frameLabel} variant="glass" size=${40} iconSize=${19} onClick=${onFrame} />
+      <span title="Mărește"><${IconButton} icon="plus" label="Mărește harta" variant="glass" size=${40} iconSize=${19} onClick=${() => zoom(wrap, '+')} /></span>
+      <span title="Micșorează"><${IconButton} icon="minus" label="Micșorează harta" variant="glass" size=${40} iconSize=${19} onClick=${() => zoom(wrap, '-')} /></span>
+      <span title=${frameLabel}><${IconButton} icon=${frameIcon} label=${frameLabel} variant="glass" size=${40} iconSize=${19} onClick=${onFrame} /></span>
     </div>`;
   }
 

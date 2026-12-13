@@ -171,7 +171,7 @@
 
     const newChat = () => { reset(); input.current?.focus({ preventScroll: true }); };
 
-    return html`<div class=${B.cx('scr-assistant wa', has ? 'wa-has' : 'wa-new-state')}>
+    return html`<div class="scr-assistant wa">
       <div class=${`glow web-glow k-${s.glow}`} aria-hidden="true"></div>
       <div class="wa-head">
         <div class="web-wrap">
