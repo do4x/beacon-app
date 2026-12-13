@@ -9,7 +9,7 @@ import { zonePressure, type ZonePressure } from "../../../../../packages/shared/
 import type { Alert, Incident, IncidentType } from "../../../../../packages/shared/types.ts";
 import { API_URL } from "../../lib/api.ts";
 import { TYPE_META, WINDOW_MIN } from "../../lib/opsLabels.ts";
-import { crowdTotals, rasterCanvas, useCameras, type CamerasCtl } from "../../lib/useCameras.ts";
+import { crowdTotals, useCameras, type CamerasCtl } from "../../lib/useCameras.ts";
 import { useLineupData, type LineupData } from "../../lib/useLineup.ts";
 import { useOpsData } from "../../lib/useOpsData.ts";
 import { serverNow } from "../clock.ts";
@@ -93,9 +93,8 @@ function casesOf(incidents: Incident[], tasks: Task[], zoneName: (id: string | n
 
 /** The crowd as the phone map and its legend want it, from the cameras' plan at the chosen time. */
 function heatOf(cams: CamerasCtl): Heat | null {
-  const { plan, heat, density, scale } = cams;
-  if (!plan || !heat || !density) return null;
-  const [x, y] = plan.toPx(heat.x0, heat.y1), [right, bottom] = plan.toPx(heat.x1, heat.y0);
+  const { plan, density, scale } = cams;
+  if (!plan || !density) return null;
   const { coloane, randuri, celula_m } = plan.grid;
   return {
     scale: SAMPLE_HEAT.scale.map((c, i) => ({ ...c, upTo: scale.classes[i] && Number.isFinite(scale.classes[i].sub) ? scale.classes[i].sub : null })),
@@ -103,7 +102,7 @@ function heatOf(cams: CamerasCtl): Heat | null {
     limit: SPOT_LIMIT,
     people: crowdTotals(cams).people,
     hotspots: hotspots(density, coloane, randuri, celula_m, SPOT_LIMIT).map((h) => { const [px, py] = plan.toPx(...h.at); return { x: px, y: py, max: h.max }; }),
-    image: { url: rasterCanvas(heat).toDataURL(), x, y, w: right - x, h: bottom - y },
+    image: null,
   };
 }
 
@@ -180,7 +179,7 @@ export function OpsProvider({ children }: { children: ReactNode }) {
   const alerts = useMemo(() => data.alerts.filter((a) => a.status !== "resolved"), [data.alerts]);
   const slow = Math.floor(Date.now() / 5000); // a new incident stops "assigning" by the clock
   const cases = useMemo(() => casesOf(incidents, staff.tasks, zoneName), [incidents, staff.tasks, zoneName, slow]);
-  const heat = useMemo(() => heatOf(cams), [cams.plan, cams.heat, cams.density, cams.scale, cams.crowd, cams.down]) ?? (cams.forecast.missing ? emptyHeat(liveHeat) : liveHeat); // eslint-disable-line react-hooks/exhaustive-deps
+  const heat = useMemo(() => heatOf(cams), [cams.plan, cams.density, cams.scale, cams.crowd, cams.down]) ?? (cams.forecast.missing ? emptyHeat(liveHeat) : liveHeat); // eslint-disable-line react-hooks/exhaustive-deps
   const step = Math.floor(serverNow() / 15_000);
   const lineup = useMemo(() => (lineupData ? buildLineup(lineupData.events, lineupData.pois, lineupData.artists, serverNow()) : []), [lineupData, step]);
 

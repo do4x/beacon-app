@@ -1,8 +1,9 @@
 // What lies on the map and which moment the crowd heatmap shows: now, in 10 / 20 / 30 minutes, or any hour of a festival
 // night. One low panel over the map, the same on / and /operatiuni.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { hourSteps, snapSource, timeControl, useForecast, type ForecastCtl } from "../lib/useForecast.ts";
-import { drawHeat, emptyHeat, loadCrowd, type Crowd } from "./heat.ts";
+import { useHeatMotion, type HeatMotion } from "../lib/heatMotion.ts";
+import { hourSteps, snapSource, timeControl, useForecast, type ForecastCtl, type ForecastFile, type When } from "../lib/useForecast.ts";
+import { emptyHeat, heatStats, loadCrowd, type Crowd } from "./heat.ts";
 import type { Heat } from "./types.ts";
 import { Icon, IconButton, cx } from "./ui.tsx";
 
@@ -15,9 +16,10 @@ export function useHeatAt(live: Heat, on: boolean) {
   const [crowd, setCrowd] = useState<Crowd | null>(null);
   useEffect(() => { let alive = true; loadCrowd().then((c) => { if (alive) setCrowd(c); }, () => {}); return () => { alive = false; }; }, []);
   const forecast = useForecast(on, crowd?.base ?? null);
+  const motion = useHeatMotion(true, crowd?.plan ?? null, crowd?.base ?? null, forecast);
   const { moved, missing, snap } = forecast;
-  const drawn = useMemo(() => (moved && crowd && snap ? drawHeat(crowd.plan, snap) : null), [moved, crowd, snap]);
-  return { forecast, heat: !moved ? live : missing ? emptyHeat(live) : drawn ?? live };
+  const drawn = useMemo(() => (moved && crowd && snap ? heatStats(crowd.plan, snap) : null), [moved, crowd, snap]);
+  return { forecast, motion, heat: !moved ? live : missing ? emptyHeat(live) : drawn ?? live };
 }
 
 /** What the map shows, in words: measured or predicted, from what, or why there is nothing. */
@@ -29,16 +31,34 @@ function say(f: ForecastCtl, recorded: string | null): { text: string; bad?: boo
   return { text: `${f.snap.ts.slice(11, 16)} · ${snapSource(f.snap)} (simulat)` };
 }
 
-function HeatControls({ f, onDrag }: { f: ForecastCtl; onDrag: (on: boolean) => void }) {
+function HeatControls({ f, motion, onDrag }: { f: ForecastCtl; motion: HeatMotion | null; onDrag: (on: boolean) => void }) {
   const { plus, ts, night, tonight, pick } = timeControl(f);
   const steps = useMemo(() => (night ? hourSteps(night, night === tonight ? f.now : null) : []), [night, tonight, f.now]);
   const at = ts ? Math.max(0, steps.findLastIndex((t) => t <= ts)) : 0;
-  const go = (i: number) => f.setWhen(night === tonight && i === 0 ? { plus: 0 } : { ts: steps[i] });
+  const whenAt = (i: number): When => (night === tonight && i === 0 ? { plus: 0 } : { ts: steps[i] });
+  const go = (i: number) => { if (i !== at) f.setWhen(whenAt(i)); };
   const said = say(f, f.recorded);
+  const dragging = useRef(false);
+  const [held, setHeld] = useState<number | null>(null); // the thumb, between two steps
+
+  // The whole night is loaded while the panel is open, the hours around the chosen one first; so are the quick times.
+  const list = useMemo(() => [...HOURS.map((plus) => ({ plus })), ...steps.map((_, i) => i).sort((a, b) => Math.abs(a - at) - Math.abs(b - at)).map(whenAt)], [steps]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (motion ? f.warm(list, (m) => { motion.prepare(m); }) : undefined), [list, motion, f.warm]);
+
+  /** The heat between the two steps around the finger; an hour still on its way is replaced by the nearest one loaded. */
+  const slide = (p: number) => {
+    const near = (i: number, dir: number): ForecastFile | null => {
+      for (let k = 0; k < steps.length; k++) for (const j of [i + k * dir, i - k * dir]) { const m = j >= 0 && j < steps.length ? f.peek(whenAt(j)) : null; if (m) return m; }
+      return null;
+    };
+    const i = Math.floor(p), a = near(i, -1), b = near(Math.min(steps.length - 1, i + 1), 1);
+    if (motion && a && b) motion.scrub(a, b, p - i);
+  };
   // The finger can be lifted anywhere on the screen.
   const grab = () => {
     onDrag(true);
-    const drop = () => { onDrag(false); ENDS.forEach((e) => window.removeEventListener(e, drop)); };
+    dragging.current = true;
+    const drop = () => { dragging.current = false; onDrag(false); setHeld(null); requestAnimationFrame(() => motion?.release()); ENDS.forEach((e) => window.removeEventListener(e, drop)); };
     ENDS.forEach((e) => window.addEventListener(e, drop));
   };
   return (
@@ -53,7 +73,9 @@ function HeatControls({ f, onDrag }: { f: ForecastCtl; onDrag: (on: boolean) => 
         </label> : null}
       </div>
       {steps.length > 1 && ts ? <label className="ht-hour">
-        <input type="range" aria-label="Ora" aria-valuetext={ts.slice(11)} min={0} max={steps.length - 1} value={at} onPointerDown={grab} onChange={(e) => go(Number(e.currentTarget.value))} /><b className="tnum">{ts.slice(11)}</b>
+        <input type="range" aria-label="Ora" aria-valuetext={ts.slice(11)} min={0} max={steps.length - 1} step={0.02} value={held ?? at} onPointerDown={grab}
+          onChange={(e) => { const p = Number(e.currentTarget.value); if (dragging.current) { setHeld(p); slide(p); } go(Math.round(p)); }}
+          onKeyDown={(e) => { const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, PageDown: at - 6, PageUp: at + 6, Home: 0, End: steps.length - 1 }[e.key]; if (to !== undefined) { e.preventDefault(); go(Math.min(steps.length - 1, Math.max(0, to))); } }} /><b className="tnum">{ts.slice(11)}</b>
       </label> : null}
       <p className={cx("ht-said", said.bad && "bad")} role="status">{said.text}</p>
     </div>
@@ -80,7 +102,7 @@ export interface LayerChip { key: string; icon: string; kind: string; label: str
 
 /** The layers button's panel, in the map's bottom card slot: what the map shows, and the heatmap's hour. Low and without a
     scrim, and while the hour is dragged it clears the rest of the screen (`onDrag`), so the heat is seen changing. */
-export function LayersPanel({ chips, f, heat, more, onDrag, onClose }: { chips: LayerChip[]; f: ForecastCtl; heat: boolean; more?: { label: string; open: () => void }; onDrag: (on: boolean) => void; onClose: () => void }) {
+export function LayersPanel({ chips, f, motion, heat, more, onDrag, onClose }: { chips: LayerChip[]; f: ForecastCtl; motion: HeatMotion | null; heat: boolean; more?: { label: string; open: () => void }; onDrag: (on: boolean) => void; onClose: () => void }) {
   const close = useRef(onClose);
   close.current = onClose;
   const drag = useRef(onDrag);
@@ -97,7 +119,7 @@ export function LayersPanel({ chips, f, heat, more, onDrag, onClose }: { chips: 
         {more ? <IconButton icon="filter" label={more.label} size={36} iconSize={18} haspopup="dialog" onClick={more.open} /> : null}
         <IconButton icon="close" label="Închide straturile" size={36} iconSize={17} onClick={onClose} />
       </div>
-      {heat ? <HeatControls f={f} onDrag={onDrag} /> : null}
+      {heat ? <HeatControls f={f} motion={motion} onDrag={onDrag} /> : null}
     </div>
   );
 }

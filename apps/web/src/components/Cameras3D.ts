@@ -8,6 +8,7 @@ import type { Plan, PlanCamera } from "../../../../packages/shared/cameras/live.
 import { basis } from "../../../../packages/shared/cameras/camera.ts";
 import { DEG } from "../../../../packages/shared/cameras/geometry.ts";
 import type { HeatRaster } from "../../../../packages/shared/cameras/heatmap.ts";
+import { HeatMotion } from "../lib/heatMotion.ts";
 import { rasterCanvas } from "../lib/useCameras.ts";
 import { buildOfficialBuildings } from "./officialBuildings3D.ts";
 
@@ -22,8 +23,8 @@ export interface Cameras3DState {
   lost: MultiPoly;
   /** Everything the working cameras see, as one shape. */
   covered: MultiPoly;
-  /** Crowd heatmap image lying on the ground, or null. */
-  heat: HeatRaster | null;
+  /** Crowd heatmap lying on the ground, still or moving, or null. */
+  heat: HeatRaster | HeatMotion | null;
   /** The coverage grid as an image of the whole grid area (row 0 = north), or null. */
   grid: { canvas: HTMLCanvasElement; opacity: number } | null;
   show: { cams: boolean; fov: boolean; frustums: boolean; blind: boolean; buildings: boolean };
@@ -145,8 +146,10 @@ export function buildCameras3D(ctx: Overlay3D, plan: Plan, onPick: (id: string |
 
   // ---------- crowd heatmap: one textured plane under the other ground layers ----------
   const heatMat = ground("#ffffff", 1);
-  let heatMesh: THREE.Mesh | null = null, heatRef: HeatRaster | null = null;
+  let heatMesh: THREE.Mesh | null = null, heatRef: HeatRaster | HeatMotion | null = null, unwatch: (() => void) | null = null;
   const dropHeat = () => {
+    unwatch?.();
+    unwatch = null;
     if (!heatMesh) return;
     root.remove(heatMesh);
     heatMesh.geometry.dispose();
@@ -316,7 +319,7 @@ export function buildCameras3D(ctx: Overlay3D, plan: Plan, onPick: (id: string |
         heatRef = s.heat;
         dropHeat();
         if (s.heat) {
-          const h = s.heat, tex = new THREE.CanvasTexture(rasterCanvas(h));
+          const h = s.heat, tex = new THREE.CanvasTexture(h instanceof HeatMotion ? h.canvas : rasterCanvas(h));
           tex.colorSpace = THREE.SRGBColorSpace;
           heatMat.map = tex;
           heatMat.needsUpdate = true;
@@ -326,6 +329,7 @@ export function buildCameras3D(ctx: Overlay3D, plan: Plan, onPick: (id: string |
           heatMesh.position.set(c.x, 0.3, c.z);
           heatMesh.renderOrder = 1;
           root.add(heatMesh);
+          if (h instanceof HeatMotion) unwatch = h.watch(() => { tex.needsUpdate = true; });
         }
       }
       if ((s.grid?.canvas ?? null) !== gridRef) {

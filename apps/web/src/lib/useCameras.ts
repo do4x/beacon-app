@@ -10,6 +10,7 @@ import { densityScale, heatRaster, hotspots, snapshotFields, type HeatRaster, ty
 import type { Cameras3D, Cameras3DState } from "../components/Cameras3D.ts";
 import type { Overlay3D } from "../components/Map3D.tsx";
 import { api } from "./api.ts";
+import { useHeatMotion } from "./heatMotion.ts";
 import { useForecast } from "./useForecast.ts";
 
 export type GridMode = "off" | "rezerva" | "proprietar" | "calitate" | "redundanta";
@@ -134,7 +135,8 @@ export function backupsOf(plan: Plan, id: string, down: Set<string>) {
   return { list: [...by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([cam, n]) => ({ cam, share: n / own })), none: own ? none / own : 0 };
 }
 export type CamerasCtl = ReturnType<typeof useCameras>;
-/** `heatFirst`: start with the crowd view; otherwise with the coverage view. `keepHeat`: draw the heatmap whatever the view. */
+/** `heatFirst`: start with the crowd view; otherwise with the coverage view. `keepHeat`: the phone screens, where the heat is there
+    whatever the view and moves from one moment to the next (`motion`). */
 export function useCameras(enabled: boolean, heatFirst = true, keepHeat = false) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -156,6 +158,7 @@ export function useCameras(enabled: boolean, heatFirst = true, keepHeat = false)
   const forecast = useForecast(enabled, file);
   // The phone screens (keepHeat) leave the map empty when the chosen moment has no forecast.
   const snap = forecast.snap ?? (keepHeat && forecast.missing ? null : file);
+  const motion = useHeatMotion(keepHeat, plan, file, forecast, down);
   const loading = useRef(false);
 
   // The plan files are large (~3 MB): load them the first time the camera layer is switched on.
@@ -203,7 +206,7 @@ export function useCameras(enabled: boolean, heatFirst = true, keepHeat = false)
   const key = useMemo(() => new Set([...down, ...(layers.heat ? hot.flatMap((h) => h.owner ?? []) : [])]), [down, hot, layers.heat]);
   const grid = useMemo(() => (plan && outage && layers.grid !== "off" ? gridCanvas(plan, outage, layers.grid, selected, camIndex) : null), [plan, outage, layers.grid, selected, camIndex]);
   const heat = useMemo(() => {
-    if (!plan || !crowd || !cellDens || (!layers.heat && !keepHeat)) return null;
+    if (!plan || !crowd || !cellDens || !layers.heat || keepHeat) return null;
     const [a, b, c, d] = festivalBounds(plan);
     const { coloane: cols, celula_m: cm } = plan.grid;
     return heatRaster(crowd.filter((f) => !down.has(f.cam.camera_aplicatie)).map((f) => ({
@@ -250,9 +253,9 @@ export function useCameras(enabled: boolean, heatFirst = true, keepHeat = false)
   }), [hover]);
   useEffect(() => {
     if (!outage) return;
-    state3d.current = { down, selected, hover: hover.get()?.id ?? null, key, lost: outage.lost, covered, heat: layers.heat ? heat : null, grid: grid && { canvas: grid, opacity: gridOpacity(layers.grid) }, show: { cams: layers.cams, fov: layers.fov, frustums: layers.frustums, blind: layers.blind, buildings: false } }; // the 3D view brings the real models
+    state3d.current = { down, selected, hover: hover.get()?.id ?? null, key, lost: outage.lost, covered, heat: layers.heat ? motion ?? heat : null, grid: grid && { canvas: grid, opacity: gridOpacity(layers.grid) }, show: { cams: layers.cams, fov: layers.fov, frustums: layers.frustums, blind: layers.blind, buildings: false } }; // the 3D view brings the real models
     api3d.current?.update(state3d.current);
-  }, [down, selected, outage, covered, layers, heat, grid, key, hover]);
+  }, [down, selected, outage, covered, layers, heat, motion, grid, key, hover]);
   useEffect(() => { if (focus && !focus.auto) api3d.current?.focus(focus.x, focus.y, focus.r); }, [focus]);
 
   /** Image-pixel corners for MapView's `focus`, or null when nothing asked to move the map. */
@@ -267,7 +270,7 @@ export function useCameras(enabled: boolean, heatFirst = true, keepHeat = false)
   }, [plan, layers.grid]);
 
   return {
-    plan, err, snap, outage, covered, camIndex, crowd, crowdBy, scale, hot, density: liveDens, heat, down, setDown, selected, select, toggle, cell, setCell,
+    plan, err, snap, outage, covered, camIndex, crowd, crowdBy, scale, hot, density: liveDens, heat, motion, down, setDown, selected, select, toggle, cell, setCell,
     forecast, layers, setLayers, view, setView, sim, setSim, hover, key, grid, focus, focusPts, goTo, query, setQuery, tab, setTab, overlay, cellClick,
   };
 }

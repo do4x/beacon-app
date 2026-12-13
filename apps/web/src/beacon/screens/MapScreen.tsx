@@ -57,7 +57,7 @@ export function MapScreen() {
   const focus = map.focus;
   // `heat` is the crowd now: what the cards advise. `shown` is the moment picked for the map.
   const heat = s.heat;
-  const { forecast, heat: shown } = useHeatAt(heat, heatOn);
+  const { forecast, motion, heat: shown } = useHeatAt(heat, heatOn);
   const [layersOpen, setLayersOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
 
@@ -246,7 +246,7 @@ export function MapScreen() {
       </div>
       <div className="mp-cardslot" ref={cardRef}>
         {layersOpen
-          ? <LayersPanel f={forecast} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
+          ? <LayersPanel f={forecast} motion={motion} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
             { key: 'heat', icon: 'flame', kind: 'aglomeratie', label: 'Aglomerație', on: heatOn, set: (heat) => actions.setMap({ heat }) },
             { key: 'team', icon: 'users', kind: 'me', label: teamCount ? `Echipă ${teamCount}` : 'Echipă', on: teamOn, set: (team) => actions.setMap({ team }) },
           ]} />
@@ -274,6 +274,7 @@ export function MapScreen() {
     <MapView
       night={scheme === 'dark'}
       heat={heatOn ? shown.image : null}
+      motion={heatOn ? motion : null}
       me={myPos}
       target={target}
       route={route?.points}
@@ -300,6 +301,21 @@ export function MapScreen() {
   </div>;
 }
 
+/** A figure that counts to its new value, with the heat. */
+function Count({ value, digits = 0 }: { value: number; digits?: number }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const at = useRef(value);
+  useEffect(() => {
+    const from = at.current, t0 = performance.now(), ms = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden ? 0 : 400;
+    let raf = 0;
+    const put = (v: number) => { at.current = v; if (ref.current) ref.current.textContent = fmtNum(digits ? v : Math.round(v), digits); };
+    const tick = (now: number) => { const t = Math.min(1, Math.max(0, (now - t0) / ms)); put(t < 1 ? from + (value - from) * t * (2 - t) : value); if (t < 1) raf = requestAnimationFrame(tick); };
+    if (ms && from !== value) raf = requestAnimationFrame(tick); else put(value);
+    return () => cancelAnimationFrame(raf);
+  }, [value, digits]);
+  return <span ref={ref} />;
+}
+
 // ------------------------------------------------------------------ crowd legend (heat layer on)
 export function Legend({ heat }: { heat: Heat }) {
   const spots = heat.hotspots;
@@ -321,10 +337,10 @@ export function Legend({ heat }: { heat: Heat }) {
   const ranges = steps.map((st) => `${st.label}${st.said ? `: ${st.said}` : ''}`);
   return <div className="mp-legend glass" role="group" aria-label="Legenda aglomerației, oameni pe metru pătrat">
     <div className="mp-legend-top">
-      {heat.people ? <span className="mp-legend-fig tnum">~{fmtNum(heat.people)}<span className="unit">oameni</span></span> : null}
+      {heat.people ? <span className="mp-legend-fig tnum">~<Count value={heat.people} /><span className="unit">oameni</span></span> : null}
       {peakSpot ? <span className="mp-legend-peak">
         {'vârf '}
-        <b className="tnum">{fmtNum(peakSpot.max, 1)}</b>
+        <b className="tnum"><Count value={peakSpot.max} digits={1} /></b>
         {' pers/m²'}
         {peakZone ? <><br />{'la '}{peakZone}</> : null}
       </span> : null}

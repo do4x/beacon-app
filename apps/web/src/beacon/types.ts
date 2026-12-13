@@ -92,7 +92,7 @@ export interface Heat {
   limit: number;
   people: number;
   hotspots: Hotspot[];
-  /** null: no data for the chosen moment. */
+  /** A still picture, only for the recorded sample; the live crowd is drawn by lib/heatMotion.ts. */
   image: { url: string; x: number; y: number; w: number; h: number } | null;
 }
 

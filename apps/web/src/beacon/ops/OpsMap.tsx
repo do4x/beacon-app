@@ -175,7 +175,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
       </div>
       <div className="mp-cardslot" ref={cardRef}>
         {s.notice ? <div className="op-notice"><Notice kind={s.notice.kind} icon={s.notice.icon} text={s.notice.text} action={<IconButton icon="close" label="Închide" size={28} iconSize={15} variant="plain" onClick={() => setState({ notice: null })} />} /></div> : null}
-        {panel ? <LayersPanel chips={chips} f={cams.forecast} heat={heatOn} more={{ label: "Mai multe: 3D, satelit, camere", open: () => open("layers", tab) }} onDrag={setDragging} onClose={closePanel} />
+        {panel ? <LayersPanel chips={chips} f={cams.forecast} motion={cams.motion} heat={heatOn} more={{ label: "Mai multe: 3D, satelit, camere", open: () => open("layers", tab) }} onDrag={setDragging} onClose={closePanel} />
           : mate ? <MateCard key={mate.id} s={s} p={mate} me={me} task={null} coordinator={false} onClose={() => setMap(tab, { mate: null })} />
           : tab === "cameras" ? <CamerasCard />
             : zone ? <ZoneCard zone={zone} onClose={() => look(tab, {})} />
@@ -191,6 +191,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
         night={scheme === "dark"}
         satellite={ui.satellite}
         heat={heatOn ? o.heat.image : null}
+        motion={heatOn ? cams.motion : null}
         hotspots={o.heat.hotspots.filter((h) => h.max >= o.heat.watch)}
         me={m.team ? myPos : null}
         people={people}

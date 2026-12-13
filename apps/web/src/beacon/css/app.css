@@ -257,6 +257,12 @@
 .theme-dark .map-sat { filter: brightness(.55) saturate(.85); }
 .map-layer .map-shapes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .map-heat { opacity: 0; transition: opacity .3s ease; }
+.map-layer canvas.map-heat { position: absolute; pointer-events: none; }
+.mpin.spot .hot { animation: spot-in .26s ease both; }
+.mpin.spot.gone .hot { animation: spot-out .26s ease both; }
+@keyframes spot-in { from { opacity: 0; scale: .7; } }
+@keyframes spot-out { to { opacity: 0; scale: .7; } }
+@media (prefers-reduced-motion: reduce) { .mpin.spot .hot { animation: none; } .mpin.spot.gone { display: none; } }
 .map-heat.on { opacity: .8; }
 .theme-dark .map-heat.on { opacity: .72; }
 .map-over { position: absolute; inset: 0; pointer-events: none; }

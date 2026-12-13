@@ -6,6 +6,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useState, useEffect, useRef } from "react";
 import { kindMeta, deptMeta, fmtNum } from "./labels.ts";
 import { MAP_SATELLITE } from "../../../../packages/shared/geo.ts";
+import type { HeatMotion } from "../lib/heatMotion.ts";
 import { cx, Icon, Avatar } from "./ui.tsx";
 import type { Route, Hotspot, Heat, StaffStatus, Point } from "./types.ts";
 
@@ -78,9 +79,45 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 
 export const heatClass = (v: number): CrowdClass => (v >= 5 ? 'risc' : v >= 3.5 ? 'monitor' : v >= 2 ? 'plin' : v >= 1 ? 'aerisit' : 'liber');
 
+/** The moving heat: a copy of `motion`'s picture, stretched over the ground it covers. */
+function HeatLayer({ motion }: { motion: HeatMotion }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => motion.watch(() => {
+    const g = ref.current?.getContext('2d');
+    if (!g) return;
+    g.globalCompositeOperation = 'copy'; // replaces what was there, transparent ground included
+    g.drawImage(motion.canvas, 0, 0);
+  }), [motion]);
+  const { x, y, w, h } = motion.box;
+  return <canvas ref={ref} className="map-heat on" aria-hidden="true" width={motion.canvas.width} height={motion.canvas.height} style={{ left: x, top: y, width: w, height: h }} />;
+}
+
+interface Spot extends Hotspot { key: number; gone?: boolean }
+const SAME_SPOT = 90; // map pixels (~25 m): the same crowd a moment later, its label moves; farther, another one comes in
+const SPOT_OUT = 260; // ms, as in css/map.css
+/** The crowd figures keep their identity from one moment to the next, and the ones that end stay a little, to fade out. */
+function useSpots(now: Hotspot[]) {
+  const [spots, setSpots] = useState<Spot[]>([]);
+  const n = useRef(0);
+  const sig = now.map((h) => `${Math.round(h.x)},${Math.round(h.y)},${h.max.toFixed(1)}`).join();
+  useEffect(() => {
+    setSpots((old) => {
+      const left = [...old];
+      const next = now.map((h): Spot => {
+        const i = left.findIndex((o) => Math.hypot(o.x - h.x, o.y - h.y) < SAME_SPOT);
+        return { ...h, key: i < 0 ? ++n.current : left.splice(i, 1)[0].key };
+      });
+      return [...next, ...left.map((o) => ({ ...o, gone: true }))];
+    });
+    const t = setTimeout(() => setSpots((all) => (all.some((x) => x.gone) ? all.filter((x) => !x.gone) : all)), SPOT_OUT);
+    return () => clearTimeout(t);
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  return spots;
+}
+
 /**
  * MapView props:
- *   night, heat: layers; me {x,y}; target {x,y,kind,urgent,label}; route [[x,y],...];
+ *   night, heat (a picture), motion (the live crowd, instead of it): layers; me {x,y}; target {x,y,kind,urgent,label}; route [[x,y],...];
  *   people [{id,x,y,name,dept,status?,crew?,ring?,label?}]; hotspots [{x,y,max}]; interactive (pan, pinch, wheel,
  *   keys); pad {top,bottom,side}; frameKey (re-frame); maxFit (closest zoom when framing); minBox; onPerson(id);
  *   children (overlay controls)
@@ -98,7 +135,8 @@ export const heatClass = (v: number): CrowdClass => (v >= 5 ? 'risc' : v >= 3.5 
  *   under: a drawing in image pixels, below the pins (the cameras' fields);
  *   reveal {x, y, key}: pan just enough to bring that point out from under the overlays (an opened card)
  */
-export function MapView({ night, heat, me, target, route, routes, people = [], hotspots = [], marks, interactive = true, pad = { top: 64, bottom: 48, side: 36 }, frameKey, frame, overscroll, maxFit = 0.75, minBox, onPerson, onTarget, onTap, selectedId, untitled, declutter, routeDashed, reveal, shapes, satellite, under, children, label = 'Harta oficială NIBIRU 2026' }: { night?: boolean; heat?: Heat['image'] | null; me?: Point | null; target?: Target | null; route?: Route['points']; routes?: { id: string; points: [number, number][]; kind: string | null }[]; people?: Pin[]; hotspots?: Hotspot[]; marks?: (Point & { key: string; node: ReactNode })[]; interactive?: boolean; pad?: Pad; frameKey?: number; frame?: Frame; overscroll?: Insets; maxFit?: number; minBox?: Size2; onPerson?: (id: string) => void; onTarget?: () => void; onTap?: (p: Point) => void; selectedId?: string | null; untitled?: boolean; declutter?: boolean; routeDashed?: boolean; reveal?: (Point & { key: string }) | null; shapes?: Shape[]; satellite?: boolean; under?: ReactNode; children?: ReactNode; label?: string }) {
+export function MapView({ night, heat, motion, me, target, route, routes, people = [], hotspots = [], marks, interactive = true, pad = { top: 64, bottom: 48, side: 36 }, frameKey, frame, overscroll, maxFit = 0.75, minBox, onPerson, onTarget, onTap, selectedId, untitled, declutter, routeDashed, reveal, shapes, satellite, under, children, label = 'Harta oficială NIBIRU 2026' }: { night?: boolean; heat?: Heat['image'] | null; motion?: HeatMotion | null; me?: Point | null; target?: Target | null; route?: Route['points']; routes?: { id: string; points: [number, number][]; kind: string | null }[]; people?: Pin[]; hotspots?: Hotspot[]; marks?: (Point & { key: string; node: ReactNode })[]; interactive?: boolean; pad?: Pad; frameKey?: number; frame?: Frame; overscroll?: Insets; maxFit?: number; minBox?: Size2; onPerson?: (id: string) => void; onTarget?: () => void; onTap?: (p: Point) => void; selectedId?: string | null; untitled?: boolean; declutter?: boolean; routeDashed?: boolean; reveal?: (Point & { key: string }) | null; shapes?: Shape[]; satellite?: boolean; under?: ReactNode; children?: ReactNode; label?: string }) {
+  const spots = useSpots(hotspots);
   const ref = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [v, setV] = useState({ s: 0.2, tx: 0, ty: 0 });
@@ -302,7 +340,7 @@ export function MapView({ night, heat, me, target, route, routes, people = [], h
     ? dotted(people, v.s, selectedId, [
         ...(target ? [{ x: target.x, y: target.y, r: 20 }] : []),
         ...(me ? [{ x: me.x, y: me.y, r: 14 }] : []),
-        ...(heat ? hotspots.map((hs) => ({ x: hs.x, y: hs.y, r: 18 })) : []),
+        ...(heat || motion ? hotspots.map((hs) => ({ x: hs.x, y: hs.y, r: 18 })) : []),
         ...(marks || []).map((m) => ({ x: m.x, y: m.y, r: 16 })),
       ])
     : null;
@@ -334,7 +372,7 @@ export function MapView({ night, heat, me, target, route, routes, people = [], h
           style={{ position: 'absolute', left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, backgroundImage: `url(${src})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `${-r.sx}px ${-r.sy}px`, backgroundRepeat: 'no-repeat', pointerEvents: 'none' }}
         />)
         : null}
-      {heat ? <img className="map-heat on" src={heat.url} alt="" draggable="false" style={{ left: heat.x, top: heat.y, width: heat.w, height: heat.h }} /> : null}
+      {motion ? <HeatLayer motion={motion} /> : heat ? <img className="map-heat on" src={heat.url} alt="" draggable="false" style={{ left: heat.x, top: heat.y, width: heat.w, height: heat.h }} /> : null}
       {shapes?.length ? <svg className="map-shapes" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
         {shapes.map((z) => <polygon key={z.key} points={z.points.map((p) => p.join(',')).join(' ')} fill={z.color} fillOpacity={z.fill} stroke={z.color} strokeWidth={z.strong ? 3.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
       </svg> : null}
@@ -381,14 +419,14 @@ export function MapView({ night, heat, me, target, route, routes, people = [], h
           />
         </> : null}
       </svg> : null}
-      {heat ? hotspots.map((hs, i) => {
+      {heat || motion ? spots.map((hs) => {
         // A hotspot right under the task pin shows its figure just below the pin instead of hiding behind it.
         const tx0 = target ? target.x * v.s + v.tx : 0;
         const ty0 = target ? target.y * v.s + v.ty : 0;
         const under = target && Math.hypot(hs.x * v.s + v.tx - tx0, hs.y * v.s + v.ty - ty0) < 34;
         return <div
-          key={`h${i}`}
-          className={cx('mpin', under && 'lifted')}
+          key={`h${hs.key}`}
+          className={cx('mpin spot', hs.gone && 'gone', under && 'lifted')}
           style={under ? { left: 0, top: 0, transform: `translate(${tx0}px, ${ty0 + 39}px)` } : at(hs.x, hs.y)}
         ><span className={`hot hot-${heatClass(hs.max)}`}>{fmtNum(hs.max, 1)}</span></div>;
       }) : null}

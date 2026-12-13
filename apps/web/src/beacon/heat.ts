@@ -1,6 +1,6 @@
-// The crowd on the map: the densities the cameras report now (simulated, /api/cameras), as a picture in map pixels,
-// the crowded spots and how many people are seen. Until it loads, or without the server, the recorded evening.
-import { densityScale, heatRaster, hotspots, snapshotFields, type SnapshotCamera, type SnapshotFile } from "../../../../packages/shared/cameras/heatmap.ts";
+// The crowd on the map: the densities the cameras report now (simulated, /api/cameras), in numbers: the
+// crowded spots and how many people are seen. Its picture is lib/heatMotion.ts. Until it loads, or without the server, the recorded evening.
+import { densityScale, hotspots, type SnapshotCamera, type SnapshotFile } from "../../../../packages/shared/cameras/heatmap.ts";
 import { loadPlan, type CamerasFile, type GridFile, type Plan, type ReportFile, type SceneFile } from "../../../../packages/shared/cameras/live.ts";
 import { MAP_IMAGE } from "../../../../packages/shared/geo.ts";
 import { api } from "../lib/api.ts";
@@ -37,24 +37,12 @@ function withPolygons(base: SnapshotFile, now: Forecast): SnapshotFile {
   return { ...now, camere: now.camere.flatMap((c) => { const b = by.get(c.camera_id); return b ? [{ ...c, camp_vizual_detinut: b.camp_vizual_detinut, camp_vizual_detinut_complet: b.camp_vizual_detinut_complet }] : []; }) };
 }
 
-export function drawHeat(plan: Plan, snap: SnapshotFile): Heat {
+/** The figures of one moment. */
+export function heatStats(plan: Plan, snap: SnapshotFile): Heat {
   const { coloane: cols, randuri: rows, celula_m: cell, celule } = plan.grid;
   const scale = densityScale(snap);
   const density = new Float32Array(cols * rows).fill(NaN);
   for (const c of celule) { const d = snap.densitate_celule_m2[c.id]; if (d !== undefined) density[c.r * cols + c.c] = d; }
-
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const p of plan.scene.contur) for (const [x, y] of p[0]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  const fields = snapshotFields(snap, plan.toMap).map(({ poly, cam }) => ({
-    poly,
-    d: (x: number, y: number) => { const v = density[Math.floor(y / cell) * cols + Math.floor(x / cell)]; return Number.isNaN(v) ? cam.densitate_m2 : v; },
-  }));
-  const r = heatRaster(fields, [x0 - 12, y0 - 12, x1 + 12, y1 + 12], scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = r.width;
-  canvas.height = r.height;
-  canvas.getContext("2d")!.putImageData(new ImageData(r.rgba as Uint8ClampedArray<ArrayBuffer>, r.width, r.height), 0, 0);
-  const [left, top] = plan.toPx(r.x0, r.y1), [right, bottom] = plan.toPx(r.x1, r.y0);
 
   return {
     scale: SAMPLE_HEAT.scale.map((c, i) => ({ ...c, upTo: scale.classes[i] && Number.isFinite(scale.classes[i].sub) ? scale.classes[i].sub : null })),
@@ -62,7 +50,7 @@ export function drawHeat(plan: Plan, snap: SnapshotFile): Heat {
     limit: SPOT_LIMIT,
     people: snap.camere.reduce((n, c) => n + c.persoane, 0),
     hotspots: hotspots(density, cols, rows, cell, SPOT_LIMIT).map((h) => { const [x, y] = plan.toPx(...h.at); return { x, y, max: h.max }; }),
-    image: { url: canvas.toDataURL(), x: left, y: top, w: right - left, h: bottom - top },
+    image: null, // drawn by lib/heatMotion.ts
   };
 }
 
@@ -92,7 +80,7 @@ export function loadHeat(onHeat: (h: Heat) => void) {
       const text = JSON.stringify(snap.densitate_celule_m2);
       if (stopped || text === last) return;
       last = text;
-      onHeat(drawHeat(plan, snap));
+      onHeat(heatStats(plan, snap));
     };
     await update();
     if (!stopped) timer = setInterval(() => { update().catch(() => {}); }, REFRESH_MS);
