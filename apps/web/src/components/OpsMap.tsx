@@ -1,41 +1,19 @@
-// Ops map (zones coloured by live pressure, AI alerts, open incidents, staff layer). Used by the dashboard (/) and /embed/ops.
+// Ops map (zones coloured by live pressure, AI alerts, open incidents, staff layer). Used by /embed/ops, the map inside the Expo app.
 import type { ReactNode } from "react";
 import L from "leaflet";
 import { Marker, Polygon, Tooltip } from "react-leaflet";
-import type { Alert, Incident, IncidentType, Zone } from "../../../../packages/shared/types.ts";
+import type { Alert, Incident, Zone } from "../../../../packages/shared/types.ts";
 import { centroid } from "../../../../packages/shared/geo.ts";
 import { pressureColor, type ZonePressure } from "../../../../packages/shared/pressure.ts";
 import { MapView } from "./MapView.tsx";
-import { StaffLayer } from "./StaffChat.tsx";
-import { iconHtml, type IconName } from "./Icon.tsx";
-import type { Kind } from "./ui.tsx";
+import { StaffLayer } from "./StaffLayer.tsx";
+import { iconHtml } from "./Icon.tsx";
 import { toLatLng } from "../lib/map.ts";
+import { INTENT_LABEL, TYPE_META, WINDOW_MIN } from "../lib/opsLabels.ts";
 import type { StaffOps } from "../lib/staffChat.ts";
 
-export const WINDOW_MIN = 5;
 /** The festival grounds (the rest of the sheet is the legend, parking and the beach). Same frame as Beacon. */
 const GROUNDS: L.LatLngBoundsExpression = [toLatLng(1430, 2000), toLatLng(3620, 300)];
-export const TYPE_META: Record<IncidentType, { kind: Kind; icon: IconName; label: string }> = {
-  medical: { kind: "medical", icon: "cross", label: "Medical" },
-  security: { kind: "securitate", icon: "shield", label: "Securitate" },
-  crowd: { kind: "aglomeratie", icon: "users", label: "Aglomerație" },
-  lost_person: { kind: "copil_pierdut", icon: "child", label: "Persoană pierdută" },
-  technical: { kind: "tehnic", icon: "wrench", label: "Tehnic" },
-  cleanliness: { kind: "curatenie", icon: "broom", label: "Curățenie" },
-  other: { kind: "altele", icon: "alert", label: "Altele" },
-};
-export const TEAMS = ["Echipa Medicală", "Securitate A", "Securitate B", "Staff Arena", "Staff Food Corner", "Staff Transport", "Curățenie", "Help Desk"];
-export const INTENT_LABEL: Record<string, string> = {
-  water: "apă", toilet: "toalete", queue: "cozi", crowd: "aglomerație", safety: "siguranță", medical: "medical", transport: "transport",
-  schedule: "program", directions: "direcții", food: "mâncare", drink: "băuturi", lost_found: "pierdute", tickets_payment: "bilete/plată",
-  info: "info", complaint: "plângeri", smalltalk: "small talk", other: "altele",
-};
-
-export const ago = (iso: string) => {
-  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-  return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
-};
-
 /** A pin in its kind's colour; an urgent or a new one pulses. */
 function incidentIcon(i: Incident, isNew: boolean) {
   const meta = TYPE_META[i.type], urgent = i.severity === 3;

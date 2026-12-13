@@ -2,10 +2,11 @@
 // Tab 2, Hartă: where I am, where my task is and the way there on foot, how crowded the festival is and who is
 // around. The official map full-bleed under a small glass header; three glass controls; one card at the bottom:
 // my task, a colleague I tapped, or (when I am free) my zone's crowd and the spot to avoid.
-import { useState, useEffect, useRef, useMemo, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { kindOf, kindMeta, deptMeta, ROLE_WORD, STATUS, STATUS_COLOR, firstName, fmtNum, fmtDist, walkMin, deN } from "../labels.ts";
 import { getState, useStore, sel, actions, useScheme } from "../store.ts";
 import { cx, Icon, Button, IconButton, Chip, KindBadge, Avatar, Fig, Switch, Kicker } from "../ui.tsx";
+import { useOverlays } from "../useOverlays.ts";
 import { zoneAt, metres } from "../places.ts";
 import { MapView, MAP, heatClass } from "../MapView.tsx";
 import type { Person, Task, Route, Hotspot, Heat, State, StaffStatus, Point, MapFocus } from "../types.ts";
@@ -56,25 +57,7 @@ export function MapScreen() {
   const heat = s.heat;
   const [layersOpen, setLayersOpen] = useState(false);
 
-  // Overlays measured, so framing keeps the route clear of the header, legend and bottom card.
-  const root = useRef<HTMLDivElement | null>(null);
-  const topRef = useRef<HTMLDivElement | null>(null);
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const [pad, setPad] = useState({ top: 150, bottom: 230, side: 28 });
-  useLayoutEffect(() => {
-    const measure = () => {
-      const r = root.current?.getBoundingClientRect();
-      if (!root.current || !r?.height) return; // hidden tab
-      const k0 = r.height / (root.current.clientHeight || r.height) || 1; // the phone frame may be scaled
-      const top = topRef.current ? (topRef.current.getBoundingClientRect().bottom - r.top) / k0 + 14 : 150;
-      const card = cardRef.current ? (r.bottom - cardRef.current.getBoundingClientRect().top) / k0 + 14 : 230;
-      setPad((p) => (Math.abs(p.top - top) < 2 && Math.abs(p.bottom - card) < 2 ? p : { top: Math.round(top), bottom: Math.round(card), side: 28 }));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    [root.current, topRef.current, cardRef.current].forEach((el) => el && ro.observe(el));
-    return () => ro.disconnect();
-  }, []);
+  const { root, topRef, cardRef, pad } = useOverlays();
 
   // People: the crew on my task always (part of the task), everyone else on shift with the team layer.
   const workers = (task?.assignees || []).filter((a) => a.role === 'worker' && a.staff_id !== s.meId);
@@ -321,7 +304,7 @@ function Layers({ heatOn, teamOn, teamCount }: { heatOn: boolean; teamOn: boolea
 }
 
 // ------------------------------------------------------------------ crowd legend (heat layer on)
-function Legend({ heat }: { heat: Heat }) {
+export function Legend({ heat }: { heat: Heat }) {
   const spots = heat.hotspots;
   const peakSpot = spots.reduce<Hotspot | null>((m, h) => (!m || h.max > m.max ? h : m), null);
   const peakZone = peakSpot ? zoneAt(peakSpot)?.name : null;
@@ -462,7 +445,7 @@ function IdleCard({ me, zone, crowd, spot, myPos, onMe, onSpot }: { me: Person; 
 
 // A colleague I tapped: who, how far, how busy, and one way to reach them.
 const MATE_HINT = { liber: 'Disponibil', ocupat: 'La numărul maxim de sarcini', pauza: 'Nu primește sarcini', offline: 'În afara turei' };
-function MateCard({ s, p, me, task, coordinator, onClose }: { s: State; p: Person; me: Person | null; task: Task | null; coordinator: boolean; onClose: () => void }) {
+export function MateCard({ s, p, me, task, coordinator, onClose }: { s: State; p: Person; me: Person | null; task: Task | null; coordinator: boolean; onClose: () => void }) {
   const el = useRef<HTMLDivElement | null>(null);
   useEffect(() => { el.current?.focus({ preventScroll: true, focusVisible: false }); }, [p.id]);
   const st = p.on_shift === false ? 'offline' : p.status ?? 'offline';

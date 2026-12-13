@@ -2,6 +2,8 @@
 import type { Zone } from "../../../../packages/shared/types.ts";
 
 export type TabKey = "task" | "map" | "chat" | "assistant";
+/** The operations page (/operatiuni). */
+export type OpsTab = "alerts" | "incidents" | "cameras" | "signals";
 export type SheetName = "profile" | "report" | "newdm";
 export type ThemeMode = "system" | "light" | "dark";
 export type Scheme = "light" | "dark";
@@ -16,6 +18,7 @@ export interface Person {
   coordinator_level?: "head" | "zone";
   coordinator_zone_ids?: string[];
   department: string;
+  skills: string[];
   status: StaffStatus;
   shift: { start: string; end: string };
   zone_assignment?: { current_zone_id: string | null };
@@ -32,6 +35,7 @@ export interface Assignee { staff_id: string; name: string; department: string |
 
 export interface Task {
   id: string;
+  incident_id?: string;
   type: string;
   priority: "urgent" | "normal";
   severity: 1 | 2 | 3;
@@ -45,6 +49,13 @@ export interface Task {
   escalated: boolean;
   escalation_level: number;
   from_queue?: boolean;
+  staff_still_needed: number;
+  /** Set once the dispatcher has looked for people and found too few. */
+  queued_at?: string;
+  required_departments: string[];
+  required_skills: string[];
+  reporter_name: string;
+  resolved_by_name: string | null;
   channel_id?: string;
   created_at: string;
   events: { at: string; text: string }[];

@@ -382,6 +382,12 @@ export function ProfileSheet({ open, onClose }: { open: boolean; onClose: () => 
       <List>
         <Row icon="bell" neutral title="Trimite-mi o sarcină nouă" sub="Banner, vibrație și tabul Sarcină" chevron={false} onClick={sendMeTask} />
       </List>
+      <h3 className="sh-sec">Ecrane</h3>
+      <List>
+        {location.pathname === '/'
+          ? <Row icon="signal" neutral title="Operațiuni" sub="Alerte, incidente, camere și semnale" onClick={() => location.assign('/operatiuni')} />
+          : <Row icon="task" neutral title="Ecranele echipei" sub="Sarcină, hartă, chat și asistent" onClick={() => location.assign('/')} />}
+      </List>
       <h3 className="sh-sec">Server</h3>
       <List>
         <div className="row static sh-server">

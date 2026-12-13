@@ -2,8 +2,10 @@
 // Includes the CCTV layer (simulated plan): layer chips on top, the cameras panel in a drawer at the bottom.
 import { useMemo, useState } from "react";
 import { zonePressure } from "../../../../packages/shared/pressure.ts";
-import { OpsMap, WINDOW_MIN } from "../components/OpsMap.tsx";
-import { CamerasLayers2D, CamerasPanel, CamerasTime, CamerasViews, LayersMenu, useCameras } from "../components/CamerasLayer.tsx";
+import { OpsMap } from "../components/OpsMap.tsx";
+import { WINDOW_MIN } from "../lib/opsLabels.ts";
+import { CamerasLayers2D, CamerasPanel, CamerasTime, CamerasViews, LayersMenu } from "../components/CamerasLayer.tsx";
+import { useCameras } from "../lib/useCameras.ts";
 import { Chip } from "../components/ui.tsx";
 import { useOpsData } from "../lib/useOpsData.ts";
 import { useLineupData } from "../lib/useLineup.ts";

@@ -5,6 +5,7 @@
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useState, useEffect, useRef } from "react";
 import { kindMeta, deptMeta, fmtNum } from "./labels.ts";
+import { MAP_SATELLITE } from "../../../../packages/shared/geo.ts";
 import { cx, Icon, Avatar } from "./ui.tsx";
 import type { Route, Hotspot, Heat, StaffStatus, Point } from "./types.ts";
 
@@ -16,6 +17,8 @@ type Size2 = [number, number];
 /** What to frame: points or a box, with its own zoom limits. */
 export interface Frame { pts?: (Point | null)[]; box?: Box; maxFit?: number; minBox?: Size2; pad?: Partial<Pad> }
 export interface Pin extends Point { id: string; name: string; dept: string; status?: StaffStatus; crew?: boolean; ring?: string | null; label?: string }
+/** An area drawn on the map, in image pixels. */
+export interface Shape { key: string; points: [number, number][]; color: string; fill: number; strong?: boolean }
 interface Target extends Point { kind: string; urgent: boolean; label?: string }
 export type CrowdClass = 'liber' | 'aerisit' | 'plin' | 'monitor' | 'risc';
 
@@ -88,12 +91,14 @@ export const heatClass = (v: number): CrowdClass => (v >= 5 ? 'risc' : v >= 3.5 
  *   routes [{id, points:[[x,y],...], kind}]: other people's walking routes, dotted in the kind colour, under mine
  *   marks [{key, x, y, node}]: extra pins in map space (other incidents), above the people
  *   selectedId: the person whose card is open, drawn raised; onTarget: makes the task pin a button;
- *   onTap: a tap on the bare map (closes cards and menus)
+ *   onTap(p): a tap on the bare map, in image pixels (closes cards and menus)
  *   untitled: hide the poster title printed on the map; declutter: colleagues that would cover another pin
  *     become dots; routeDashed: my route is an estimate (straight line), drawn dashed;
+ *   shapes: areas under the pins (zones); satellite: the photo-like view instead of the illustration;
+ *   under: a drawing in image pixels, below the pins (the cameras' fields);
  *   reveal {x, y, key}: pan just enough to bring that point out from under the overlays (an opened card)
  */
-export function MapView({ night, heat, me, target, route, routes, people = [], hotspots = [], marks, interactive = true, pad = { top: 64, bottom: 48, side: 36 }, frameKey, frame, overscroll, maxFit = 0.75, minBox, onPerson, onTarget, onTap, selectedId, untitled, declutter, routeDashed, reveal, children, label = 'Harta oficială NIBIRU 2026' }: { night?: boolean; heat?: Heat['image'] | null; me?: Point | null; target?: Target | null; route?: Route['points']; routes?: { id: string; points: [number, number][]; kind: string | null }[]; people?: Pin[]; hotspots?: Hotspot[]; marks?: (Point & { key: string; node: ReactNode })[]; interactive?: boolean; pad?: Pad; frameKey?: number; frame?: Frame; overscroll?: Insets; maxFit?: number; minBox?: Size2; onPerson?: (id: string) => void; onTarget?: () => void; onTap?: () => void; selectedId?: string | null; untitled?: boolean; declutter?: boolean; routeDashed?: boolean; reveal?: (Point & { key: string }) | null; children?: ReactNode; label?: string }) {
+export function MapView({ night, heat, me, target, route, routes, people = [], hotspots = [], marks, interactive = true, pad = { top: 64, bottom: 48, side: 36 }, frameKey, frame, overscroll, maxFit = 0.75, minBox, onPerson, onTarget, onTap, selectedId, untitled, declutter, routeDashed, reveal, shapes, satellite, under, children, label = 'Harta oficială NIBIRU 2026' }: { night?: boolean; heat?: Heat['image'] | null; me?: Point | null; target?: Target | null; route?: Route['points']; routes?: { id: string; points: [number, number][]; kind: string | null }[]; people?: Pin[]; hotspots?: Hotspot[]; marks?: (Point & { key: string; node: ReactNode })[]; interactive?: boolean; pad?: Pad; frameKey?: number; frame?: Frame; overscroll?: Insets; maxFit?: number; minBox?: Size2; onPerson?: (id: string) => void; onTarget?: () => void; onTap?: (p: Point) => void; selectedId?: string | null; untitled?: boolean; declutter?: boolean; routeDashed?: boolean; reveal?: (Point & { key: string }) | null; shapes?: Shape[]; satellite?: boolean; under?: ReactNode; children?: ReactNode; label?: string }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [v, setV] = useState({ s: 0.2, tx: 0, ty: 0 });
@@ -251,7 +256,10 @@ export function MapView({ night, heat, me, target, route, routes, people = [], h
     if (ptrs.current.size < 2) g.current = null;
     if (!ptrs.current.size) {
       setGrab(false);
-      if (tap.current && e.type === 'pointerup' && performance.now() - tap.current.t < 450) onTap?.();
+      if (tap.current && e.type === 'pointerup' && performance.now() - tap.current.t < 450) {
+        const c = vRef.current;
+        onTap?.({ x: Math.round((tap.current.x - c.tx) / c.s), y: Math.round((tap.current.y - c.ty) / c.s) });
+      }
       tap.current = null;
     }
   };
@@ -317,7 +325,8 @@ export function MapView({ night, heat, me, target, route, routes, people = [], h
   >
     <div className="map-layer" style={{ transform: `translate(${v.tx}px, ${v.ty}px) scale(${v.s})` }}>
       <img src={src} alt="" draggable="false" />
-      {untitled
+      {satellite ? <img className="map-sat" src={MAP_SATELLITE.url} alt="" draggable="false" style={{ left: MAP_SATELLITE.x0, top: MAP_SATELLITE.y0, width: MAP_SATELLITE.width, height: MAP_SATELLITE.height }} /> : null}
+      {untitled && !satellite
         ? TITLE_PATCH.map((r, i) => <div
           key={`t${i}`}
           className="map-patch"
@@ -326,6 +335,10 @@ export function MapView({ night, heat, me, target, route, routes, people = [], h
         />)
         : null}
       {heat ? <img className="map-heat on" src={heat.url} alt="" draggable="false" style={{ left: heat.x, top: heat.y, width: heat.w, height: heat.h }} /> : null}
+      {shapes?.length ? <svg className="map-shapes" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+        {shapes.map((z) => <polygon key={z.key} points={z.points.map((p) => p.join(',')).join(' ')} fill={z.color} fillOpacity={z.fill} stroke={z.color} strokeWidth={z.strong ? 3.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+      </svg> : null}
+      {under}
     </div>
     {size && ins && v.ty > -1 ? <div className="map-edge" style={{ transform: `translateY(${v.ty}px)` }} /> : null}
     {size && ins && v.ty + H * v.s < size.h + 1 ? <div className="map-edge end" style={{ transform: `translateY(${v.ty + H * v.s}px)` }} /> : null}

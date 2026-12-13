@@ -32,7 +32,7 @@
 .idle-ring { display: flex; justify-content: center; margin: 18px 0 16px; }
 .ring-fig { font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.035em; white-space: nowrap; }
 .ring-fig .unit { font-size: 22px; margin-left: 1px; }
-.idle-body { margin: 6px auto 0; max-width: 300px; }
+.app .idle-body { margin: 6px auto 0; max-width: 300px; }
 
 .announce { padding: 0; overflow: hidden; }
 .announce-main { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 16px 12px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }

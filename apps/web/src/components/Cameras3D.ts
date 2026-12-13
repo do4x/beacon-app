@@ -8,6 +8,7 @@ import type { Plan, PlanCamera } from "../../../../packages/shared/cameras/live.
 import { basis } from "../../../../packages/shared/cameras/camera.ts";
 import { DEG } from "../../../../packages/shared/cameras/geometry.ts";
 import type { HeatRaster } from "../../../../packages/shared/cameras/heatmap.ts";
+import { rasterCanvas } from "../lib/useCameras.ts";
 import { buildOfficialBuildings } from "./officialBuildings3D.ts";
 
 export interface Cameras3DState {
@@ -34,15 +35,6 @@ export interface Cameras3D {
   dispose(): void;
 }
 
-
-/** The heatmap's RGBA buffer as a canvas (row 0 = north). */
-export function rasterCanvas(r: HeatRaster) {
-  const c = document.createElement("canvas");
-  c.width = r.width;
-  c.height = r.height;
-  c.getContext("2d")!.putImageData(new ImageData(r.rgba, r.width, r.height), 0, 0);
-  return c;
-}
 
 function dotTexture() {
   const c = document.createElement("canvas");

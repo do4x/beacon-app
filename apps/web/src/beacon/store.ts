@@ -200,6 +200,8 @@ async function loadMessages(id: string) {
   if (!state.messages[id] || JSON.stringify(next) !== JSON.stringify(now)) setMessages(id, () => next);
 }
 let channelsText = "";
+/** A conversation I look into without being its member (operations: the chat of any incident). */
+let guest: Channel | null = null;
 const channels = job(async () => {
   const who = state.meId;
   const list = await api<Channel[]>(`/api/staff/channels?staff_id=${enc(who)}`);
@@ -207,7 +209,7 @@ const channels = job(async () => {
   const text = JSON.stringify(list);
   if (text === channelsText) return;
   channelsText = text;
-  setState({ channels: Object.fromEntries(list.map((c) => [c.id, c])) });
+  setState({ channels: Object.fromEntries([...(guest ? [guest] : []), ...list].map((c) => [c.id, c])) });
   await loadMessages(BROADCAST_ID); // announcements waiting for my "Am citit" show outside their channel too
 });
 const openMessages = job(async () => { if (state.openChannel) await loadMessages(state.openChannel); });
@@ -247,7 +249,11 @@ export const actions = {
   setTheme: (themeMode: ThemeMode) => { save(THEME_KEY, themeMode === "system" ? null : themeMode); setState({ themeMode }); },
   setMap: (patch: Partial<State["map"]>) => setState((s) => ({ map: { ...s.map, ...patch } })),
   /** Opens a task in Sarcină. */
-  focus: (id: string) => { go("task", { focusId: id }); loadRoutes(); },
+  focus: (id: string) => {
+    if (location.pathname !== "/") return location.assign("/#sarcina"); // from the operations page
+    go("task", { focusId: id });
+    loadRoutes();
+  },
   /** Shows another of my tasks on the map without leaving it. */
   focusOnMap: (id: string) => { setState((s) => ({ focusId: id, map: { ...s.map, focus: "auto", mate: null, frameKey: s.map.frameKey + 1 } })); loadRoutes(); },
 
@@ -298,10 +304,22 @@ export const actions = {
   },
 
   goToChannel: (id: string) => { go("chat", { openChannel: id, sheet: null }); actions.markRead(id); void openMessages.fresh(); },
+  /** Any conversation, also one I am not in (then read only). */
+  lookInto: async (id: string) => {
+    if (!state.channels[id]) {
+      try { guest = (await api<{ channel: Channel }>(`/api/staff/channels/${enc(id)}/messages?limit=1`)).channel; } catch (e) { return fail(e); }
+      const c = guest;
+      setState((s) => ({ channels: { ...s.channels, [id]: c } }));
+    }
+    actions.goToChannel(id);
+  },
+  /** After a change made outside this store (operations). */
+  refresh: () => Promise.all([ops.fresh(), channels.fresh()]),
   closeChannel: () => setState({ openChannel: null }),
   markRead: (id: string) => {
     if (id === BROADCAST_ID) return; // each announcement waits for its own "Am citit"
     const who = state.meId, at = serverNowIso(), c = state.channels[id];
+    if (c?.member_ids.length && !c.member_ids.includes(who)) return; // only looking
     if (c) setState((s) => ({ channels: { ...s.channels, [id]: { ...c, unread: 0 } } }));
     if (state.messages[id]) setMessages(id, (list) => list.map((m) => (m.author_id === who || m.read_by[who] ? m : { ...m, read_by: { ...m.read_by, [who]: at } })));
     api(`/api/staff/channels/${enc(id)}/read`, { json: { staff_id: who } }).then(() => { channelsText = ""; void channels.fresh(); }, () => {});

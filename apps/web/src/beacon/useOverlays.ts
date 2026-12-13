@@ -1,0 +1,24 @@
+// What floats over a full-screen map, measured: framing keeps the subject clear of the header, legend and bottom card.
+import { useLayoutEffect, useRef, useState } from "react";
+
+export function useOverlays() {
+  const root = useRef<HTMLDivElement | null>(null);
+  const topRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [pad, setPad] = useState({ top: 150, bottom: 230, side: 28 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const r = root.current?.getBoundingClientRect();
+      if (!root.current || !r?.height) return; // hidden tab
+      const k0 = r.height / (root.current.clientHeight || r.height) || 1; // the phone frame may be scaled
+      const top = topRef.current ? (topRef.current.getBoundingClientRect().bottom - r.top) / k0 + 14 : 150;
+      const card = cardRef.current ? (r.bottom - cardRef.current.getBoundingClientRect().top) / k0 + 14 : 230;
+      setPad((p) => (Math.abs(p.top - top) < 2 && Math.abs(p.bottom - card) < 2 ? p : { top: Math.round(top), bottom: Math.round(card), side: 28 }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    [root.current, topRef.current, cardRef.current].forEach((el) => el && ro.observe(el));
+    return () => ro.disconnect();
+  }, []);
+  return { root, topRef, cardRef, pad };
+}

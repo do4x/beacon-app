@@ -790,10 +790,10 @@ export default function Map3D({ card, user, className, active: activeProp, selec
   }, [selected, ready]);
 
   return (
-    <div className={`relative ${className ?? "h-full w-full"}`}>
-      <div ref={host} className="h-full w-full overflow-hidden" />
+    <div className={`m3 relative ${className ?? "h-full w-full"}`}>
+      <div ref={host} className="m3-host h-full w-full overflow-hidden" />
       <div ref={tipRef} style={{ display: "none" }}
-        className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[130%] whitespace-nowrap glass rounded-full px-2.5 py-1 text-xs font-semibold" />
+        className="m3-tip pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[130%] whitespace-nowrap glass rounded-full px-2.5 py-1 text-xs font-semibold" />
       {/* Own filter bar only when no explorer controls the filters (e.g. the /map3d test page) */}
       {!activeProp && (
         <div className="absolute inset-x-0 top-0 z-10 flex gap-2 overflow-x-auto px-3 py-3 [scrollbar-width:none]">
@@ -811,7 +811,7 @@ export default function Map3D({ card, user, className, active: activeProp, selec
         </div>
       )}
       {/* Sky switch: sunset (Nibiru rising from the sea) or night (stars, Nibiru as the moon). */}
-      <div role="group" aria-label={t.explore.sky} className="glass absolute bottom-4 right-4 z-10 flex flex-col gap-0.5 rounded-full p-1">
+      <div role="group" aria-label={t.explore.sky} className="m3-sky glass absolute bottom-4 right-4 z-10 flex flex-col gap-0.5 rounded-full p-1">
         {([["apus", "sun", t.explore.skySunset], ["noapte", "moon", t.explore.skyNight]] as const).map(([id, icon, label]) => (
           <button key={id} type="button" onClick={() => pickSky(id)} aria-pressed={shownSky === id} title={label} aria-label={label}
             className={`grid h-8 w-8 place-items-center rounded-full ${shownSky === id ? "bg-ink text-on-ink" : "text-fg2 hover:text-fg"}`}>

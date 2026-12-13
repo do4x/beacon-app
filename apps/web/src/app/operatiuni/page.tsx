@@ -1,14 +1,17 @@
 "use client";
 import dynamic from "next/dynamic";
-import "leaflet/dist/leaflet.css";
-import "../globals.css";
+import "../../beacon/css/tokens.css";
+import "../../beacon/css/page.css";
+import "../../beacon/css/app.css";
+import "../../beacon/css/task.css";
+import "../../beacon/css/map.css";
+import "../../beacon/css/chat.css";
+import "../../beacon/css/sheets.css";
+import "../../beacon/css/ops.css";
 
-// The operations dashboard (the home page is src/beacon: the phone screens). Leaflet touches `window` at import time: render client-side only.
-const Staff = dynamic(() => import("../../views/Staff.tsx").then((m) => m.Staff), {
-  ssr: false,
-  loading: () => <div className="grid h-full place-items-center text-fg3">Se încarcă dashboard-ul…</div>,
-});
+// The operations phones (src/beacon/ops). They read the window and localStorage when they start: client-side only.
+const OpsShell = dynamic(() => import("../../beacon/ops/OpsShell.tsx"), { ssr: false, loading: () => <div className="stage"><p className="boot">Se încarcă Beacon…</p></div> });
 
 export default function Page() {
-  return <Staff />;
+  return <OpsShell />;
 }

@@ -382,6 +382,8 @@ export function Sheet({ open, onClose, title, children, footer, tall, leading, t
   const [dy, setDy] = useState(0);
   const g = useRef<{ y0: number; t: number } | null>(null);
   const el = useRef<HTMLDivElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (open) {
       setMounted(true);
@@ -398,9 +400,11 @@ export function Sheet({ open, onClose, title, children, footer, tall, leading, t
     if (!open) return undefined;
     const opener = document.activeElement as HTMLElement | null;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
       const sheet = el.current;
       if (!sheet) return;
+      // The focused button can disappear inside the sheet: Escape then lands on the page.
+      if (e.key === 'Escape' && document.activeElement === document.body) closeRef.current();
+      if (e.key !== 'Tab') return;
       const items = [...sheet.querySelectorAll<HTMLButtonElement>('button, [href], input, textarea, select, [tabindex]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent !== null);
       if (!items.length) return;
       const at = document.activeElement;

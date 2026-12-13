@@ -103,6 +103,7 @@ export function useOpsData() {
   const createIncident = useCallback(async (body: { type: string; description: string; x: number; y: number; severity: number; reporter_id?: string }) => {
     const row = await api<Incident>("/api/incidents", { method: "POST", json: body });
     setIncidents((xs) => upsert(xs, row));
+    return row;
   }, []);
 
   return { zones, incidents, alerts, messages, mode, serverNow, isNew: (id: string) => flash.current.has(id), patchIncident, patchAlert, createIncident, reload: load };

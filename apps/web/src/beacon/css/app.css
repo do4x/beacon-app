@@ -40,7 +40,8 @@
 .row-flex { display: flex; align-items: center; gap: 8px; }
 .grow { flex: 1; min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
-.mt8 { margin-top: 8px; } .mt12 { margin-top: 12px; } .mt16 { margin-top: 16px; } .mt20 { margin-top: 20px; } .mt24 { margin-top: 24px; }
+/* Scoped to .app so they beat the p and heading resets above. */
+.app .mt8 { margin-top: 8px; } .app .mt12 { margin-top: 12px; } .app .mt16 { margin-top: 16px; } .app .mt20 { margin-top: 20px; } .app .mt24 { margin-top: 24px; }
 
 /* ------------------------------------------------------------------ header */
 .head { position: relative; padding: calc(var(--safe-top) + 6px) 0 18px; }
@@ -232,7 +233,7 @@
 /* ------------------------------------------------------------------ tab bar */
 .tabbar { position: absolute; z-index: 40; left: 16px; right: 16px; bottom: calc(var(--safe-bottom) + 4px); height: 66px; padding: 6px; border-radius: 33px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(190%); backdrop-filter: blur(26px) saturate(190%); border: 1px solid var(--glass-line); box-shadow: var(--shadow-float); }
 .edge-fade { position: absolute; z-index: 39; left: 0; right: 0; bottom: 0; height: calc(var(--safe-bottom) + 120px); background: linear-gradient(to top, var(--bg) 18%, color-mix(in srgb, var(--bg) 72%, transparent) 50%, transparent); pointer-events: none; }
-.app[data-tab=map] .edge-fade { display: none; }
+.app[data-map] .edge-fade { display: none; }
 .tab-lens { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 27px; background: color-mix(in srgb, var(--text) 7%, transparent); transition: transform .42s cubic-bezier(.3,1.25,.5,1); }
 .tab { position: relative; z-index: 1; border: 0; background: none; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-2); font-size: 11.5px; line-height: 14px; font-weight: 600; cursor: pointer; transition: color .2s; }
 .tab[aria-selected=true] { color: var(--text); }
@@ -252,6 +253,9 @@
 .map.grabbing { cursor: grabbing; }
 .map-layer { position: absolute; left: 0; top: 0; width: 3840px; height: 2016px; transform-origin: 0 0; will-change: transform; }
 .map-layer img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.map-layer .map-sat { inset: auto; }
+.theme-dark .map-sat { filter: brightness(.55) saturate(.85); }
+.map-layer .map-shapes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .map-heat { opacity: 0; transition: opacity .3s ease; }
 .map-heat.on { opacity: .8; }
 .theme-dark .map-heat.on { opacity: .72; }
