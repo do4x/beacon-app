@@ -24,6 +24,20 @@
     if (!send.disabled) send.click();
   });
 
+  // Scrollbars take room in some browsers and none in others (overlay scrollbars, hidden ones). The dialogs and this
+  // page keep their insets equal on both sides, so the CSS needs the real widths: --wd-bar for a dialog's body
+  // (css/web-dialogs.css), --wa-bar for a thin page scrollbar (css/web-assistant.css).
+  const barWidth = (cls) => {
+    const el = document.createElement('div');
+    el.className = cls;
+    document.body.appendChild(el);
+    const w = el.offsetWidth - el.clientWidth;
+    el.remove();
+    return `${Math.max(0, w)}px`;
+  };
+  document.documentElement.style.setProperty('--wd-bar', barWidth('wd-probe'));
+  document.documentElement.style.setProperty('--wa-bar', barWidth('wa-probe'));
+
   if (!W || !P) return; // without the phone screen's parts the shell keeps its fallback
 
   // ------------------------------------------------------------------ context: what the assistant knows now

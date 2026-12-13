@@ -17,18 +17,19 @@
 .wc .wc-list-head { padding: 30px 0 4px; }
 
 /* Search and "Mesaj nou" stay at the top of the pane while the list scrolls under them. */
-.wc .wc-tools { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; margin: 0 calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); padding: 14px var(--pr) 14px var(--pl); transition: background-color .15s, box-shadow .15s; }
-.wc .wc-tools.stuck { background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+.wc .wc-tools { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; margin: 0 calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); padding: 14px var(--pr) 14px var(--pl); transition: background-color .15s; }
+.wc .wc-tools::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 18px; background: linear-gradient(to bottom, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent)); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.wc .wc-tools.stuck { background: var(--bg); }
+.wc .wc-tools.stuck::after { opacity: 1; }
 .wc .wc-compose { transition: transform .12s var(--ease-out), background-color .15s; }
 .wc .wc-compose:hover { transform: translateY(-1px); }
 
 /* Filters: one line; the rest is a wheel turn or an arrow away. */
 .wc .wc-pills { margin: -6px calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); }
 .wc .wc-pills .pills { margin: 0; padding: 4px var(--pr) 12px var(--pl); scroll-padding: 0 44px; }
-.wc .wc-pills::before, .wc .wc-pills::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 8px; width: 72px; pointer-events: none; opacity: 0; transition: opacity .15s; }
-.wc .wc-pills::before { left: 0; background: linear-gradient(to right, var(--bg) 34%, color-mix(in srgb, var(--bg) 0%, transparent)); }
-.wc .wc-pills::after { right: 0; background: linear-gradient(to left, var(--bg) 34%, color-mix(in srgb, var(--bg) 0%, transparent)); }
-.wc .wc-pills.more-l::before, .wc .wc-pills.more-r::after { opacity: 1; }
+.wc .wc-pills.more-r .pills { -webkit-mask-image: linear-gradient(to left, transparent 14px, #000 92px); mask-image: linear-gradient(to left, transparent 14px, #000 92px); }
+.wc .wc-pills.more-l .pills { -webkit-mask-image: linear-gradient(to right, transparent 14px, #000 92px); mask-image: linear-gradient(to right, transparent 14px, #000 92px); }
+.wc .wc-pills.more-l.more-r .pills { -webkit-mask-image: linear-gradient(to right, transparent 14px, #000 92px, #000 calc(100% - 92px), transparent calc(100% - 14px)); mask-image: linear-gradient(to right, transparent 14px, #000 92px, #000 calc(100% - 92px), transparent calc(100% - 14px)); }
 .wc .wc-pills-go { position: absolute; z-index: 2; top: 6px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--text); box-shadow: var(--shadow-card), var(--card-ring), 0 0 0 1px var(--line); cursor: pointer; transition: transform .12s var(--ease-out); }
 .wc .wc-pills-go::before { content: ""; position: absolute; inset: -6px; }
 .wc .wc-pills-go.l { left: calc(var(--pl) - 6px); }
@@ -53,7 +54,7 @@
 .wc .ch-prev { font-size: 14.5px; }
 
 .wc .ch-pin { transition: background-color .15s; }
-.wc .ch-pin-main:hover { background: color-mix(in srgb, var(--k-tint) 46%, transparent); }
+.wc .ch-pin:has(.ch-pin-main:hover) { background: color-mix(in srgb, var(--k-tint) 38%, var(--card)); }
 .wc .ch-pin.sel { background: color-mix(in srgb, var(--k-tint) 52%, var(--card)); }
 .theme-light .wc .ch-pin.sel { box-shadow: var(--shadow-card), 0 0 0 2px color-mix(in srgb, var(--k) 52%, transparent); }
 .theme-dark .wc .ch-pin.sel { box-shadow: 0 0 0 2px color-mix(in srgb, var(--k) 60%, transparent); }
@@ -72,13 +73,16 @@
 
 /* Header: no back button here (the list is always there); an incident adds a line about its task. */
 .wc .th-head { display: block; min-height: 0; padding: 0; }
-.wc .wc-head-row { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 var(--web-gutter); }
+/* The header's content, the messages and the composer share one centred column (--wc-inset: its side margin). */
+.wc .wc-thread { --wc-inset: max(var(--web-gutter), calc((100% - var(--wc-sb, 0px) - var(--wc-col)) / 2)); }
+.wc .wc-head-row { display: flex; align-items: center; gap: 14px; height: 72px; padding: 0 calc(var(--wc-inset) + var(--wc-sb, 0px)) 0 var(--wc-inset); }
 .wc .th-title { -webkit-line-clamp: 1; font-size: 18px; line-height: 23px; letter-spacing: -0.015em; }
 .wc .th-sub { margin-top: 1px; font-size: 14px; line-height: 19px; }
-.wc .wc-ctx { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 var(--web-gutter); border-top: 1px solid var(--line); }
+.wc .wc-ctx { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 calc(var(--wc-inset) + var(--wc-sb, 0px)) 0 var(--wc-inset); border-top: 1px solid var(--line); }
 .wc .wc-ctx-d { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text); }
 .wc .wc-ctx-crew { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 19px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
-.wc .wc-ctx-crew .av + .av { margin-left: -7px; }
+.wc .wc-ctx-crew .avs { gap: 3px; }
+.wc .wc-ctx-crew .avs .av + .av { margin-left: 0; box-shadow: none; }
 
 /* Messages: a readable column in the middle of the pane, bubbles no wider than a comfortable line. */
 .wc .th-scroll { padding: calc(var(--th-head, 72px) + 10px) var(--web-gutter) 18px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scrollbar-gutter: stable; }
@@ -89,7 +93,6 @@
 .wc .sys-t { max-width: 540px; }
 .wc .msg-alert { padding: 14px 16px 15px 14px; }
 .wc .ann { padding: 18px 20px 12px; }
-.wc .bubble, .wc .ann-text, .wc .al-d { cursor: text; }
 .wc .th-jump { right: calc(var(--web-gutter) + var(--wc-sb, 0px)); bottom: 14px; transition: transform .12s var(--ease-out); }
 .wc .th-jump:hover { transform: translateY(-2px); }
 
@@ -113,7 +116,7 @@
 .wc .search .ibtn:hover { background: var(--fill-press); }
 
 /* ------------------------------------------------------------------ right: nothing open */
-.wc .wc-empty { position: absolute; inset: 0; display: grid; place-items: center; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 32px var(--web-gutter); }
+.wc .wc-empty { position: absolute; inset: 0; display: grid; place-items: center; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 32px var(--web-gutter) calc(32px + 5vh); }
 .wc .wc-empty-in { width: min(100%, 440px); display: flex; flex-direction: column; align-items: center; text-align: center; animation: wc-in .24s ease both; }
 .wc .wc-empty-in > .kb { margin-bottom: 18px; }
 .wc .wc-empty-in > p { margin-top: 6px; }
@@ -146,6 +149,12 @@
 .wc .wc-info .row { min-height: 60px; padding: 10px 16px; }
 .wc .wc-info .row-t { font-size: 15px; line-height: 20px; }
 .wc .wc-info .row-s { font-size: 13px; line-height: 18px; }
+
+/* ------------------------------------------------------------------ the shell's snackbar on this page
+   css/web.css puts it at the bottom centre of the page area, which here is on top of the composer: while Chat is
+   shown it sits above the composer, centred on the conversation pane. */
+.web-main:has(> .web-page-chat:not([hidden])) > .web-snack { left: calc(50% + 190px); bottom: 94px; width: max-content; max-width: min(560px, calc(100% - 380px - 48px)); }
+.app.web:has(> .web-side.rail) .web-main:has(> .web-page-chat:not([hidden])) > .web-snack { left: calc(50% + 170px); max-width: min(560px, calc(100% - 340px - 48px)); }
 
 /* ------------------------------------------------------------------ short windows */
 @media (max-height: 700px) {

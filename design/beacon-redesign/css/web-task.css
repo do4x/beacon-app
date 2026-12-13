@@ -3,13 +3,22 @@
 
 .web-page-task .wt-page { container-type: inline-size; container-name: wtpage; }
 .web-page-task .web-head { align-items: flex-end; }
-.web-page-task .web-wrap { padding-bottom: 32px; }
+/* The page is at least as tall as the window, so a short view (idle) fills it instead of ending mid-screen. */
+.web-page-task .web-wrap { min-height: 100%; display: flex; flex-direction: column; padding-bottom: 32px; }
+.web-page-task .web-head { flex: none; }
 .wt-meta { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 2px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+
+/* Several tasks at once: black-pill switcher in the header. */
+.web-page-task .head-actions { min-width: 0; }
+.wt-switch { display: flex; gap: 8px; max-width: 100%; padding: 4px 2px; overflow-x: auto; scrollbar-width: none; }
+.wt-switch::-webkit-scrollbar { display: none; }
+.wt-switch .pill { max-width: 260px; height: 38px; gap: 8px; }
+.wt-switch-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: linear-gradient(140deg, var(--k-2), var(--k)); }
 
 /* ------------------------------------------------------------------ layout */
 /* One column: every part in reading order, the map right after the hero. */
-.wt { --wt-hover: color-mix(in srgb, var(--fill) 72%, transparent); }
-.wt-grid { display: flex; flex-direction: column; gap: var(--web-gap); max-width: 760px; margin: 0 auto; }
+.wt { --wt-hover: color-mix(in srgb, var(--fill) 72%, transparent); flex: 1 1 auto; display: flex; flex-direction: column; }
+.wt-grid { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--web-gap); width: 100%; max-width: 760px; margin: 0 auto; }
 .wt-col { display: contents; }
 .wt-s { min-width: 0; }
 .wt-s:empty { display: none; }
@@ -30,6 +39,13 @@
   .wt-s { order: 0; }
   /* The map takes up the difference in height between the columns, within limits. */
   .wt-s-map { flex: 1 1 auto; display: flex; flex-direction: column; max-height: clamp(380px, calc(100vh - 330px), 640px); }
+  /* Idle: both columns end on the same line. The map fills the right one; the shift card stretches on the left,
+     with the spare room shared above the ring and above the button. */
+  .wt-idle .wt-s-map { max-height: none; }
+  .wt-idle .wt-s-hero { flex: 1 1 auto; display: flex; }
+  .wt-idle .idle { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .wt-idle .idle .idle-ring { margin-top: auto; padding-top: 22px; }
+  .wt-idle .idle > .mt20 { margin-top: auto; padding-top: 20px; }
 }
 
 /* The phone's stacking margins are the grid's gap here. */
@@ -39,15 +55,12 @@
 .wt .task-hero .mt12, .wt .idle .mt12 { margin-top: 12px; }
 .wt-sec-t { display: inline-flex; align-items: center; gap: 8px; }
 
-/* Team and history side by side when there is room for two readable cards. */
-.wt-s-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--web-gap); align-items: start; }
-.wt-grid:not(.wt-wide) .wt-s-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Team and history side by side when there is room for two readable cards (the page is the container, so
+   these widths include its gutters). */
+.wt-s-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--web-gap); align-items: start; }
 .wt-s-duo.one { grid-template-columns: minmax(0, 1fr); }
-@container wtpage (min-width: 890px) and (max-width: 1099px) {
-  .wt-grid .wt-s-duo { grid-template-columns: minmax(0, 1fr); }
-}
-@container wtpage (max-width: 619px) {
-  .wt-grid .wt-s-duo { grid-template-columns: minmax(0, 1fr); }
+@container wtpage (min-width: 890px) and (max-width: 1139px) {
+  .wt-s-duo { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ------------------------------------------------------------------ hero */
@@ -109,7 +122,8 @@
 .wt .hot-monitor::before, .wt .hot-plin::before, .wt .hot-aerisit::before, .wt .hot-liber::before { background: var(--dc); opacity: 1; }
 
 /* No exact location: the same words as on the phone, in the map's place. */
-.wt-noloc { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; flex: 1 1 auto; min-height: 260px; padding: 36px 24px; }
+.wt-noloc { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; flex: none; min-height: 280px; padding: 36px 24px; }
+.wt .wt-s-map:has(> .wt-noloc) { flex: none; }
 .wt-noloc .kb { margin-bottom: 8px; }
 .wt-noloc .btn { margin-top: 12px; }
 
@@ -141,6 +155,7 @@
   .wt .btn-secondary:hover:not([disabled]) { background: var(--fill-press); }
   .wt .btn-tinted:hover:not([disabled]) { background: color-mix(in srgb, var(--k) 12%, var(--k-tint)); }
   .wt .link:hover { color: var(--text); }
+  .wt-switch .pill:not([aria-pressed=true]):hover { background: var(--fill); }
   .wt .announce-main:hover { background: var(--wt-hover); }
   .wt .ibtn:hover:not([disabled]) { color: var(--text); background: var(--glass-strong); }
   .wt .slide-knob { cursor: grab; }

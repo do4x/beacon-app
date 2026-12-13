@@ -148,7 +148,7 @@
           onPerson=${(id) => A.showOnMap(id)}
           frame=${frame}
           frameKey=${frameKey}
-          pad=${{ top: 44, bottom: 52, side: 56 }}
+          pad=${{ top: 44, bottom: 68, side: 60 }}
           untitled
           label=${coordinator ? `Harta: incidentul din ${task.zone_name} și echipa` : `Harta: traseul tău spre ${task.zone_name}`}
         />
@@ -233,7 +233,7 @@
         <div class="wt-s wt-s-map"><${TaskMap} s=${s} me=${me} task=${task} coordinator=${coordinator} route=${route} /></div>
         <div class=${B.cx('wt-s wt-s-duo', !hasHistory && 'one')}>
           <${P.Team} s=${s} task=${task} />
-          <${P.History} task=${task} fmt=${tidy} />
+          <${P.History} task=${task} fmt=${tidy} limit=${6} />
         </div>
       </div>
     </div>`;
@@ -251,9 +251,10 @@
     }
     return c;
   }
+  const myZone = (me) => ((window.BEACON_DATA || {}).zones || []).find((z) => z.name === me.zone_name) ?? null;
   function zoneCrowd(me) {
     const D = window.BEACON_DATA || {};
-    const zone = (D.zones || []).find((z) => z.name === me.zone_name);
+    const zone = myZone(me);
     const spots = D.heat?.hotspots;
     if (!(zone?.polygon?.length > 2) || !spots) return null;
     const peak = spots.filter((h) => inside(h, zone.polygon)).reduce((m, h) => Math.max(m, h.max), 0);
@@ -279,7 +280,13 @@
           : [],
       [s.ops.people, s.meId, teamOn],
     );
-    const frame = useMemo(() => (myPos ? { box: { x0: myPos.x - 430, x1: myPos.x + 430, y0: myPos.y - 250, y1: myPos.y + 250 }, minBox: [860, 500], maxFit: 0.85 } : undefined), [myPos?.x, myPos?.y]); // eslint-disable-line react-hooks/exhaustive-deps
+    // The frame: my zone with me in it (someone posted at the edge of the grounds still sees the festival, not
+    // the lawn behind them); without the zone's outline, the surroundings of where I stand.
+    const frame = useMemo(() => {
+      const poly = myZone(me)?.polygon;
+      if (poly?.length > 2) return { pts: [...poly.map(([x, y]) => ({ x, y })), ...(myPos ? [myPos] : [])], minBox: [860, 500], maxFit: 0.85 };
+      return myPos ? { box: { x0: myPos.x - 430, x1: myPos.x + 430, y0: myPos.y - 250, y1: myPos.y + 250 }, minBox: [860, 500], maxFit: 0.85 } : undefined;
+    }, [me.zone_name, myPos?.x, myPos?.y]); // eslint-disable-line react-hooks/exhaustive-deps
     const crowd = zoneCrowd(me);
     return html`<div class="card flush wt-mapcard wt-idlemap">
       <div class="wt-map" ref=${wrap}>
@@ -293,7 +300,7 @@
           onPerson=${(id) => A.showOnMap(id)}
           frame=${frame}
           frameKey=${frameKey}
-          pad=${{ top: 0, bottom: 0, side: 0 }}
+          pad=${{ top: 28, bottom: 28, side: 36 }}
           untitled
           declutter
           label=${`Harta din jurul tău: ${me.zone_name ?? 'festivalul'}${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}`}
@@ -316,9 +323,12 @@
 
   function IdleBoard({ s, me }) {
     const info = P.idleInfo(s, me);
+    // The ring grows a little with the window, so a tall screen does not leave the card half empty.
+    const { h } = W.useViewport();
+    const ring = Math.round(Math.min(264, Math.max(196, 212 + (h - 900) * 0.26)));
     return html`<div class="wt-grid wt-idle">
       <div class="wt-col wt-col-a">
-        <div class="wt-s wt-s-hero"><${P.IdleHero} me=${me} info=${info} ring=${212} /></div>
+        <div class="wt-s wt-s-hero"><${P.IdleHero} me=${me} info=${info} ring=${ring} /></div>
         <div class="wt-s wt-s-short"><${P.Shortcuts} /></div>
       </div>
       <div class="wt-col wt-col-b">
@@ -343,9 +353,17 @@
     const view = `${s.meId}|${task?.id ?? ''}`;
     useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [view]);
 
-    const actions = me
-      ? html`<span class="wt-meta"><${Icon} name="users" size=${17} stroke=${2} /><span>${B.deN(onShift, 'om', 'oameni')} în tură</span></span>`
-      : null;
+    // Someone who holds several incidents (a coordinator, mostly) switches between them from the header.
+    const myTasks = B.sel.myTasks(s);
+    const actions = !me
+      ? null
+      : task && myTasks.length > 1
+        ? html`<div class="wt-switch" role="group" aria-label="Sarcinile tale">
+            ${myTasks.map((t) => html`<button key=${t.id} type="button" class=${B.cx('pill', `k-${B.kind(t.type)}`)} aria-pressed=${String(t.id === task.id)} onClick=${() => A.focus(t.id)}>
+              <i class="wt-switch-dot" aria-hidden="true"></i><span class="ellipsis">${B.kindMeta(t.type).label} · ${t.zone_name}</span>
+            </button>`)}
+          </div>`
+        : html`<span class="wt-meta"><${Icon} name="users" size=${17} stroke=${2} /><span>${B.deN(onShift, 'om', 'oameni')} în tură</span></span>`;
 
     return html`<${W.Page} title="Sarcină" glow=${glow} actions=${actions} scrollRef=${scroll} class="wt-page">
       <div class="wt">

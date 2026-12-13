@@ -14,6 +14,7 @@
 
   // From this window width up there is room for the details column next to a full-width thread.
   const INFO_MIN = 1700;
+  const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
   const finePointer = () => !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
   const statusChip = (st) => html`<${Chip} label=${B.STATUS[st]?.label ?? 'Offline'} kind=${B.STATUS[st]?.kind ?? 'neutral'} dot />`;
 
@@ -58,10 +59,10 @@
 
     return html`<div class="wc scr-chat" ref=${root}>
       <${ListPane} open=${open} />
-      <section class="wc-main" aria-label="Conversație">
+      <section class="wc-main">
         ${open
           ? html`<div class=${cx('wc-conv', wide && 'has-info')}>
-              <div class="wc-thread"><${P.Thread} key=${open} id=${open} head=${wide ? HeadPlain : HeadContext} /></div>
+              <div class="wc-thread"><${P.Thread} key=${open} id=${open} head=${WebHead} /></div>
               ${wide ? html`<${Info} key=${open} id=${open} />` : null}
             </div>`
           : html`<${EmptyPane} />`}
@@ -146,41 +147,42 @@
   const crewLabel = (n) => (n === 1 ? '1 om pe caz' : `${n} pe caz`);
   const isDone = (c, t) => !!c?.archived || t?.status === 'rezolvat';
 
-  const headOf = (withContext) =>
-    function WebHead({ s, c, headRef }) {
-      const { title, sub, task } = P.headInfo(s, c);
-      const inc = c?.kind === 'incident' ? P.incidentInfo(s, c) : null;
-      const t = inc?.task ?? null;
-      const crew = crewOf(t);
-      return html`<header class="th-head wc-head" ref=${headRef}>
-        <div class="wc-head-row">
-          ${c ? html`<${P.ChannelAvatar} s=${s} c=${c} size=${42} dot=${false} />` : null}
-          <div class="th-id">
-            <h1 class="th-title">${title}</h1>
-            ${sub ? html`<div class="th-sub">${sub}</div>` : null}
-          </div>
-          ${task && withContext ? html`<${Button} title="Deschide sarcina" icon="task" variant="secondary" size="sm" class="th-act" onClick=${() => A.focus(task.id)} />` : null}
+  // One header for every width: where the details column shows (wide windows) it leaves the incident's context
+  // and the task shortcut to that column.
+  function WebHead({ s, c, headRef }) {
+    const { w } = W.useViewport();
+    const withContext = w < INFO_MIN;
+    const { title, sub, task } = P.headInfo(s, c);
+    const inc = c?.kind === 'incident' ? P.incidentInfo(s, c) : null;
+    const t = inc?.task ?? null;
+    const crew = crewOf(t);
+    return html`<header class="th-head wc-head" ref=${headRef}>
+      <div class="wc-head-row">
+        ${c ? html`<${P.ChannelAvatar} s=${s} c=${c} size=${42} dot=${false} />` : null}
+        <div class="th-id">
+          <h1 class="th-title">${title}</h1>
+          ${sub ? html`<div class="th-sub">${sub}</div>` : null}
         </div>
-        ${withContext && t
-          ? html`<div class=${`wc-ctx k-${B.kind(t.type)}`} role="note" aria-label="Despre incident">
-              ${isDone(c, t)
-                ? html`<${Chip} label="Rezolvat" kind="ok" icon="check" />`
-                : t.priority === 'urgent'
-                  ? html`<${Chip} label="Urgent" kind="crit" dot live />`
-                  : html`<${Chip} label="Normal" tone="plain" />`}
-              <p class="wc-ctx-d ellipsis">${B.noEmoji(t.description)}</p>
-              ${crew.length
-                ? html`<span class="wc-ctx-crew">
-                    <span class="avs" aria-hidden="true">${crew.slice(0, 4).map((a) => html`<${Avatar} key=${a.staff_id} name=${a.name} dept=${a.department} size=${26} style=${{ fontSize: 11 }} />`)}</span>
-                    <span>${crewLabel(crew.length)}</span>
-                  </span>`
-                : null}
-            </div>`
-          : null}
-      </header>`;
-    };
-  const HeadContext = headOf(true);
-  const HeadPlain = headOf(false);
+        ${task && withContext ? html`<${Button} title="Deschide sarcina" icon="task" variant="secondary" size="sm" class="th-act" onClick=${() => A.focus(task.id)} />` : null}
+      </div>
+      ${withContext && t
+        ? html`<div class=${`wc-ctx k-${B.kind(t.type)}`} role="note" aria-label="Despre incident">
+            ${isDone(c, t)
+              ? html`<${Chip} label="Rezolvat" kind="ok" icon="check" />`
+              : t.priority === 'urgent'
+                ? html`<${Chip} label="Urgent" kind="crit" dot live />`
+                : html`<${Chip} label="Normal" tone="plain" />`}
+            <p class="wc-ctx-d ellipsis">${B.noEmoji(t.description)}</p>
+            ${crew.length
+              ? html`<span class="wc-ctx-crew">
+                  <span class="avs" aria-hidden="true">${crew.slice(0, 4).map((a) => html`<${Avatar} key=${a.staff_id} name=${a.name} dept=${a.department} size=${28} />`)}</span>
+                  <span>${crewLabel(crew.length)}</span>
+                </span>`
+              : null}
+          </div>`
+        : null}
+    </header>`;
+  }
 
   // ------------------------------------------------------------------ right: nothing open
   function EmptyPane() {
@@ -244,7 +246,7 @@
         <div class="wc-info-chips">
           ${done ? html`<${Chip} label="Rezolvat" kind="ok" icon="check" />` : t?.priority === 'urgent' ? html`<${Chip} label="Urgent" kind="crit" dot live />` : null}
           ${!done && t?.status === 'in_coada' ? html`<${Chip} label="În coadă" tone="plain" />` : null}
-          ${!done && t ? html`<${Chip} label=${`De ${B.ago(t.created_at).replace(/^acum\s*/, '') || 'acum'}`} tone="plain" icon="clock" />` : null}
+          ${!done && t ? html`<${Chip} label=${cap(B.ago(t.created_at))} tone="plain" icon="clock" />` : null}
         </div>
         ${t?.description ? html`<p class="wc-info-d selectable">${B.noEmoji(t.description)}</p>` : null}
         ${route

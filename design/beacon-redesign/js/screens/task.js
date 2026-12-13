@@ -171,13 +171,13 @@
     </${Section}>`;
   }
 
-  // fmt: how an event's text is shown (the web page shortens the server's wording).
-  function History({ task, fmt = B.noEmoji }) {
+  // fmt: how an event's text is shown (the web page shortens the server's wording); limit: events before "Tot".
+  function History({ task, fmt = B.noEmoji, limit = 4 }) {
     const [all, setAll] = useState(false);
     const events = useMemo(() => [...(task.events ?? [])].reverse(), [task.events]);
     if (!events.length) return null;
-    const shown = all ? events : events.slice(0, 4);
-    return html`<${Section} title="Istoric" action=${events.length > 4 ? (all ? 'Mai puțin' : `Tot (${events.length})`) : null} onAction=${() => setAll((v) => !v)}>
+    const shown = all ? events : events.slice(0, limit);
+    return html`<${Section} title="Istoric" action=${events.length > limit ? (all ? 'Mai puțin' : `Tot (${events.length})`) : null} onAction=${() => setAll((v) => !v)}>
       <div class=${B.cx('card timeline', `k-${B.kind(task.type)}`)}>
         ${shown.map((e, i) => html`<div key=${`${e.at}${i}`} class=${B.cx('tl', i === 0 && 'first')}>
           <span class="tl-time tnum">${B.clockTime(e.at)}</span>

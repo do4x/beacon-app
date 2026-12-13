@@ -85,7 +85,8 @@
    *   reveal {x, y, key}: pan just enough to bring that point out from under the overlays (an opened card)
    * Optional, for the web layout (panels float beside the map):
    *   pad may carry left / right (instead of side), and may be a list of pads: each one a clear rectangle between
-   *     the overlays. Framing takes the one that shows the box largest; reveal is content with any of them.
+   *     the overlays. Framing takes the first, unless a later one shows the box clearly larger (12 %); reveal is
+   *     content with any of them.
    *   overscroll may carry left / right as well (the sheet's side edges then get .map-edge-x elements)
    *   api: a ref that receives { zoomBy(factor), panBy(dx, dy), untouched() } (zoom buttons, page-level keys);
    *     untouched() is true until the user moves the map after the last framing
@@ -153,10 +154,10 @@
 
     useEffect(() => {
       if (!size) return;
-      // Of several clear rectangles, the one that shows the box largest (the first one on a tie).
+      // Of several clear rectangles: the first, unless a later one shows the box clearly larger.
       const fit = pads
         .map((p) => fitBox(box, size.w, size.h, frame?.pad ? { ...p, ...frame.pad } : p, fitMax, fitMin, insRef.current))
-        .reduce((best, f) => (f.s > best.s + 1e-4 ? f : best));
+        .reduce((best, f) => (f.s > best.s * 1.12 ? f : best));
       animateTo(fit, framed.current ? 520 : 0);
       framed.current = true;
       touched.current = false;
@@ -173,7 +174,8 @@
       const c = goal.current ?? vRef.current; // mid-flight (a re-frame), aim from where the map is heading
       // Hidden means cut by the screen's side or under the overlays (pad already keeps some air): a pin that can be
       // seen whole stays put, so tapping one near the edge does not shove the rest of the map aside.
-      // With several clear rectangles, the nearest one will do.
+      // With several clear rectangles: the one the map can actually bring the point into (its edges may stop
+      // it short), and of those the nearest.
       const px = reveal.x * c.s + c.tx;
       const py = reveal.y * c.s + c.ty;
       let best = null;
@@ -185,11 +187,15 @@
         if (x0 >= x1 || y0 >= y1) continue;
         const dx = px < x0 ? x0 - px : px > x1 ? x1 - px : 0;
         const dy = py < y0 ? y0 - py : py > y1 ? y1 - py : 0;
+        const to = clampView({ s: c.s, tx: c.tx + dx, ty: c.ty + dy }, size.w, size.h, insRef.current);
+        const qx = reveal.x * to.s + to.tx;
+        const qy = reveal.y * to.s + to.ty;
+        const miss = Math.max(0, x0 - qx, qx - x1) + Math.max(0, y0 - qy, qy - y1);
         const d = Math.abs(dx) + Math.abs(dy);
-        if (!best || d < best.d) best = { dx, dy, d };
+        if (!best || miss < best.miss - 0.5 || (miss < best.miss + 0.5 && d < best.d)) best = { dx, dy, d, miss, to };
       }
       if (!best || (Math.abs(best.dx) < 1 && Math.abs(best.dy) < 1)) return;
-      animateTo(clampView({ s: c.s, tx: c.tx + best.dx, ty: c.ty + best.dy }, size.w, size.h, insRef.current), 380);
+      animateTo(best.to, 380);
     }, [reveal?.key, padKey, size?.w, size?.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ---------------------------------------------------------------- gestures (pointer events)

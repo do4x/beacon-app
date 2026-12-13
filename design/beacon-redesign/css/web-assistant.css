@@ -7,7 +7,10 @@
 .wa > .glow { z-index: 0; }
 
 /* ------------------------------------------------------------------ header: same place as on the other pages */
-.wa .wa-head { position: relative; z-index: 2; flex: none; }
+/* The scrolling area below keeps room for its scrollbar; the header gives up the same width (--wa-bar, measured in
+   js/web/assistant.js on .wa-probe), so the title and the button line up with the columns under them. */
+.wa-probe { position: absolute; top: -99px; left: 0; width: 60px; height: 60px; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; visibility: hidden; }
+.wa .wa-head { position: relative; z-index: 2; flex: none; padding-right: var(--wa-bar, 0px); }
 .wa .wa-head .web-wrap { padding-bottom: 0; }
 .wa .wa-head .web-head { min-height: 110px; }
 .wa .wa-new { background: var(--card); padding: 0 18px 0 15px; transition: transform .12s var(--ease-out), background-color .15s, box-shadow .15s, opacity .2s; }
@@ -16,7 +19,7 @@
 
 /* ------------------------------------------------------------------ the scrolling area */
 /* The conversation slides under the header and fades out there (a mask, so the glow behind stays whole). */
-.wa .wa-scroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scroll-padding-bottom: 150px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--bg) 16px); mask-image: linear-gradient(to bottom, transparent 0, var(--bg) 16px); }
+.wa .wa-scroll { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scroll-padding-bottom: 150px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--bg) 16px); mask-image: linear-gradient(to bottom, transparent 0, var(--bg) 16px); }
 .wa .wa-wrap { min-height: 100%; padding-bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 40px; }
 .wa .wa-conv { display: flex; flex-direction: column; min-height: 100%; container-type: inline-size; }
 .wa .wa-col { width: 100%; max-width: var(--wa-col); margin-left: auto; margin-right: auto; }

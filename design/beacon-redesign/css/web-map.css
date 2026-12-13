@@ -1,0 +1,119 @@
+/* Web page, Hartă (js/web/map.js). The map is the page; glass panels float over it.
+   The parts (legend, cards, layers menu, pins) keep their phone styles from css/map.css (.scr-map); this file
+   places them for a wide screen and adds what a pointer expects: hover, tooltips, zoom buttons.
+   --wm-in, --wm-gap, --wm-col and --wm-team are set by the page (js/web/map.js). */
+.web-page-map .wm { isolation: isolate; --wm-in: 20px; --wm-gap: 16px; --wm-col: 380px; --wm-team: 340px; }
+
+/* ------------------------------------------------------------------ top left: header, legend */
+.web-page-map .wm-tl { position: absolute; z-index: 45; left: var(--wm-in); top: var(--wm-in); width: var(--wm-col); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; pointer-events: none; }
+.web-page-map .wm-tl > * { pointer-events: auto; }
+.web-page-map .wm .mp-head { min-height: 58px; padding: 8px 24px 10px 20px; border-radius: 29px; }
+.web-page-map .wm .mp-title { font-size: 20px; line-height: 25px; letter-spacing: -0.02em; }
+.web-page-map .wm .mp-head .head-kicker { margin: 0; }
+.web-page-map .wm .mp-legend { align-self: stretch; padding: 16px 18px 15px; border-radius: var(--r-card); }
+.web-page-map .wm .mp-legend-fig { font-size: 28px; line-height: 32px; }
+.web-page-map .wm .mp-legend-fig .unit { font-size: 14px; }
+.web-page-map .wm .mp-legend-peak { line-height: 17px; }
+.web-page-map .wm .mp-scale { gap: 5px; margin-top: 14px; }
+
+/* ------------------------------------------------------------------ bottom left: context card(s) */
+.web-page-map .wm-bl { position: absolute; z-index: 45; left: var(--wm-in); bottom: var(--wm-in); width: var(--wm-col); display: flex; flex-direction: column; gap: 12px; }
+.web-page-map .wm .mp-taskcard { transition: transform .18s var(--ease-out), box-shadow .18s ease; }
+.web-page-map .wm .mp-taskcard:has(> .mp-task:hover) { transform: translateY(-2px); }
+.web-page-map .wm .mp-taskcard:has(> .mp-task:active) { transform: scale(.985); }
+.web-page-map .wm .mp-task .chev { transition: transform .18s var(--ease-out), color .18s; }
+.web-page-map .wm .mp-task:hover .chev { color: var(--text); transform: translateX(2px); }
+.web-page-map .wm .mp-task { padding: 16px; }
+.web-page-map .wm .mp-crew { flex-wrap: wrap; overflow: visible; padding: 0 16px 16px; }
+.web-page-map .wm .mp-crew-chip:hover { background: var(--fill-press); }
+.web-page-map .wm .mp-row:hover:not([disabled]) { background: var(--card-2); }
+.web-page-map .wm .mp-row:active:not([disabled]) { background: var(--fill-press); }
+.web-page-map .wm .mp-row:focus-visible { outline-offset: -3px; border-radius: var(--r-card); }
+.web-page-map .wm .mp-mate { padding: 16px 16px 16px 18px; }
+
+/* ------------------------------------------------------------------ right: the team list */
+.web-page-map .wm-team { position: absolute; z-index: 46; top: var(--wm-in); right: var(--wm-in); bottom: var(--wm-in); width: var(--wm-team); display: flex; flex-direction: column; border-radius: var(--r-hero); background: var(--glass-strong); overflow: hidden; animation: wm-team-in .34s var(--ease-drawer); }
+@keyframes wm-team-in { from { opacity: 0; transform: translateX(18px); } }
+.web-page-map .wm-team-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 14px 12px 20px; }
+.web-page-map .wm-team-t { font-size: 20px; line-height: 25px; font-weight: 650; letter-spacing: -0.02em; }
+.web-page-map .wm-team-s { margin-top: 1px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.web-page-map .wm-team-head .ibtn:hover { background: var(--fill-press); }
+.web-page-map .wm-team-tools { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0 14px 10px; }
+.web-page-map .wm-team .search input { font-size: 15px; }
+/* Department filter: one row that scrolls sideways, fading out where there is more. */
+.web-page-map .wm-team-pills { margin: 0 -14px; }
+.web-page-map .wm-team .pills { margin: 0; padding: 5px 14px; gap: 6px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 36px), transparent 100%); scroll-padding: 0 36px 0 14px; }
+.web-page-map .wm-team .pills::after { content: ""; flex: none; width: 22px; }
+.web-page-map .wm-team .pill { height: 34px; padding: 0 13px; background: var(--fill); box-shadow: none; font-size: 14px; }
+.web-page-map .wm-team .pill:hover { background: var(--fill-press); }
+.web-page-map .wm-team .pill[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
+
+.web-page-map .wm-team-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: 6px 8px 10px; border-top: 1px solid var(--line); }
+.web-page-map .wm-person { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px 8px 10px; border: 0; border-radius: 18px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .12s; }
+.web-page-map .wm-person:hover { background: var(--fill); }
+.web-page-map .wm-person:active { background: var(--fill-press); }
+.web-page-map .wm-person:focus-visible { outline: 3px solid var(--me); outline-offset: -3px; }
+.web-page-map .wm-person[aria-pressed=true] { background: var(--fill); }
+.web-page-map .wm-person .av { transition: box-shadow .15s; }
+.web-page-map .wm-person .av .st { box-shadow: 0 0 0 2px var(--card); }
+.web-page-map .wm-person:hover .av .st, .web-page-map .wm-person[aria-pressed=true] .av .st { box-shadow: 0 0 0 2px var(--fill); }
+/* On my task: the task's colour around the avatar, as on the map. Picked: the ink ring, as the raised pin. */
+.web-page-map .wm-person.crew { --ring: var(--k); }
+.web-page-map .wm-person.crew .av { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ring); }
+.web-page-map .wm-person[aria-pressed=true] .av { box-shadow: 0 0 0 2px var(--fill), 0 0 0 4px var(--ink); }
+.web-page-map .wm-person-n { display: block; font-size: 15.5px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.web-page-map .wm-person-s { display: block; margin-top: 1px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+.web-page-map .wm-person.crew .wm-person-s { color: var(--k-ink); }
+.web-page-map .wm-person-d { flex: none; font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+.web-page-map .wm-person-d .unit { font-size: 13px; letter-spacing: 0; }
+.web-page-map .wm-team-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 44px 20px; text-align: center; }
+.web-page-map .wm-team-empty .btn { margin-top: 14px; }
+
+/* The list hidden: one glass pill brings it back. */
+.web-page-map .wm-teambtn { position: absolute; z-index: 46; top: var(--wm-in); right: var(--wm-in); display: inline-flex; align-items: center; gap: 9px; height: 48px; padding: 0 18px 0 15px; border-radius: 24px; color: var(--text); font: inherit; font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; cursor: pointer; transition: background-color .15s, transform .12s var(--ease-out); }
+.web-page-map .wm-teambtn:hover { background: var(--glass-strong); }
+.web-page-map .wm-teambtn:active { transform: scale(.97); }
+.web-page-map .wm-teambtn .n { color: var(--text-2); font-weight: 600; }
+
+/* ------------------------------------------------------------------ bottom right: controls */
+.web-page-map .wm-ctrls { position: absolute; z-index: 47; right: var(--wm-in); bottom: var(--wm-in); display: flex; flex-direction: column; align-items: center; gap: 10px; transition: right .34s var(--ease-drawer); }
+.web-page-map .wm.team-open .wm-ctrls { right: calc(var(--wm-in) + var(--wm-team) + var(--wm-gap)); }
+.web-page-map .wm .ibtn-glass { transition: transform .12s var(--ease-out), background-color .15s; }
+.web-page-map .wm .ibtn-glass:hover:not([aria-pressed=true]) { background: var(--glass-strong); }
+.web-page-map .wm-zoom { display: flex; flex-direction: column; width: 48px; border-radius: 24px; }
+.web-page-map .wm-zoom-b { position: relative; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 23px 23px 6px 6px; background: transparent; color: var(--text); cursor: pointer; transition: background-color .12s, color .15s; }
+.web-page-map .wm-zoom-b + .wm-zoom-b { border-radius: 6px 6px 23px 23px; }
+.web-page-map .wm-zoom-b + .wm-zoom-b::before { content: ""; position: absolute; top: -0.5px; left: 11px; right: 11px; height: 1px; background: var(--line-strong); }
+.web-page-map .wm-zoom-b:hover:not([disabled]) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.web-page-map .wm-zoom-b:active:not([disabled]) { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.web-page-map .wm-zoom-b[disabled] { color: var(--text-3); cursor: default; }
+.web-page-map .wm-zoom-b:focus-visible { outline-offset: -3px; }
+/* What each control does, on hover or keyboard focus (their accessible names). */
+.web-page-map .wm-ctrls .ibtn::after, .web-page-map .wm-zoom-b::after { content: attr(aria-label); position: absolute; z-index: 2; right: calc(100% + 10px); top: 50%; padding: 6px 11px; border-radius: 11px; background: var(--toast); color: var(--on-toast); font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: 0; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(4px, -50%); transition: opacity .12s ease, transform .12s ease; }
+.web-page-map .wm-ctrls .ibtn:hover::after, .web-page-map .wm-ctrls .ibtn:focus-visible::after, .web-page-map .wm-zoom-b:hover::after, .web-page-map .wm-zoom-b:focus-visible::after { opacity: 1; transform: translate(0, -50%); transition-delay: .35s; }
+.web-page-map .wm-ctrls .ibtn[aria-pressed=true]::after { display: none; }
+/* The layers menu opens beside its button, towards the map. */
+.web-page-map .wm .mp-layers { top: 0; right: calc(100% + 12px); width: 288px; transform-origin: 100% 24px; animation-name: wm-pop; }
+@keyframes wm-pop { from { opacity: 0; transform: scale(.95) translateX(8px); } }
+.web-page-map .wm .mp-lyr:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+
+/* ------------------------------------------------------------------ the map under a pointer */
+/* The sheet's side edges, when they slide under a panel, fade into the canvas like its top and bottom do. */
+.web-page-map .map-edge-x { position: absolute; top: 0; bottom: 0; left: 0; width: 44px; background: linear-gradient(to right, var(--map-bg), transparent); pointer-events: none; }
+.web-page-map .map-edge-x.end { left: -44px; background: linear-gradient(to left, var(--map-bg), transparent); }
+.web-page-map .wm .mpin:hover, .web-page-map .wm .mpin:focus-within { z-index: 6; }
+.web-page-map .wm .mate-btn:hover .mate { transform: scale(1.12); }
+.web-page-map .wm .mpin.sel .mate-btn:hover .mate { transform: scale(1.22); }
+.web-page-map .wm .mate-btn .mate-dot { transition: transform .15s var(--ease-out); }
+.web-page-map .wm .mate-btn:hover .mate-dot { transform: scale(1.35); }
+.web-page-map .wm .inc-btn, .web-page-map .wm .mp-other { transition: transform .15s var(--ease-out); }
+.web-page-map .wm .inc-btn:hover, .web-page-map .wm .mp-other:hover { transform: scale(1.08); }
+/* A colleague's name under the pointer. */
+.web-page-map .wm .mate-btn::after { content: attr(data-name); position: absolute; left: 50%; bottom: calc(100% - 3px); padding: 5px 10px; border-radius: 10px; background: var(--toast); color: var(--on-toast); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 3px); transition: opacity .12s ease, transform .12s ease; }
+.web-page-map .wm .mate-btn:hover::after, .web-page-map .wm .mate-btn:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: .2s; }
+.web-page-map .wm .mpin.sel .mate-btn::after { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .web-page-map .wm-team, .web-page-map .wm .mp-layers { animation: none; }
+  .web-page-map .wm-ctrls { transition: none; }
+}
