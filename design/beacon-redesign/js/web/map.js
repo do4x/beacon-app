@@ -122,7 +122,8 @@
 
     const kind = task ? B.kind(task.type) : null;
     // As on the colleague's card: a coordinator's crew is on "my incident", a worker's on "my task".
-    const crewWord = coordinator ? 'Pe incidentul tău' : 'Pe sarcina ta';
+    const crewWord = coordinator ? 'Pe incident' : 'Pe sarcina ta';
+    const crewSaid = coordinator ? 'pe incidentul tău' : 'pe sarcina ta';
     return html`<aside class="wm-team glass" aria-label="Echipa în tură">
       <div class="wm-team-head">
         <div class="grow">
@@ -152,7 +153,7 @@
           const [dv, du] = B.dist(dist);
           const sel = p.id === mateId;
           return html`<button key=${p.id} type="button" class=${cx('wm-person', crew && 'crew', crew && kind && `k-${kind}`)} data-id=${p.id} aria-pressed=${String(sel)} tabindex=${p.id === stop ? 0 : -1} onFocus=${() => setCur(p.id)}
-              aria-label=${`${p.name}, ${[role, zone].filter(Boolean).join(', ')}, ${(B.STATUS[st]?.label ?? st).toLowerCase()}${dist != null ? `, la ${dv} ${du}` : ''}${crew ? `, ${(lead ? 'Te coordonează' : crewWord).toLowerCase()}` : ''}. ${sel ? 'Ascunde detaliile.' : 'Arată pe hartă.'}`}
+              aria-label=${`${p.name}, ${[role, zone].filter(Boolean).join(', ')}, ${(B.STATUS[st]?.label ?? st).toLowerCase()}${dist != null ? `, la ${dv} ${du}` : ''}${crew ? `, ${lead ? 'te coordonează' : crewSaid}` : ''}. ${sel ? 'Ascunde detaliile.' : 'Arată pe hartă.'}`}
               onClick=${() => onPick(p.id)}>
             <${Avatar} name=${p.name} dept=${p.department} size=${40} status=${st} />
             <span class="grow">

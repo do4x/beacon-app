@@ -89,8 +89,9 @@
 /* ------------------------------------------------------------------ bottom right: controls */
 .web-page-map .wm-ctrls { position: absolute; z-index: 47; right: var(--wm-in); bottom: var(--wm-in); display: flex; flex-direction: column; align-items: center; gap: 10px; transition: right .34s var(--ease-drawer); }
 .web-page-map .wm.team-open .wm-ctrls { right: calc(var(--wm-in) + var(--wm-team) + var(--wm-gap)); }
-.web-page-map .wm .ibtn-glass { transition: transform .12s var(--ease-out), background-color .15s; }
-.web-page-map .wm .ibtn-glass:hover:not([aria-pressed=true]) { background: var(--glass-strong); }
+/* Over the map's strong colours (signs, stages) the controls stay neutral: denser glass than on the phone. */
+.web-page-map .wm .ibtn-glass { background: var(--glass-strong); transition: transform .12s var(--ease-out), background-color .15s; }
+.web-page-map .wm .ibtn-glass:hover:not([aria-pressed=true]) { background: var(--card); }
 .web-page-map .wm-zoom { display: flex; flex-direction: column; width: 48px; border-radius: 24px; }
 .web-page-map .wm-zoom-b { position: relative; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 23px 23px 6px 6px; background: transparent; color: var(--text); cursor: pointer; transition: background-color .12s, color .15s; }
 .web-page-map .wm-zoom-b + .wm-zoom-b { border-radius: 6px 6px 23px 23px; }
