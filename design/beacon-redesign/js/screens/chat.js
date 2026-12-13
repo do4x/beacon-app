@@ -278,22 +278,10 @@
     { value: 'direct', label: 'Directe' },
   ];
 
-  function ChannelList({ ui, set, scrollMemo, returnTo }) {
-    const s = B.useStore((x) => x);
+  // What the list shows for the current search and filter. `selected` (web: the conversation open beside the list)
+  // stays in the "Necitite" filter after opening it has marked it read.
+  function useListModel(s, ui, selected) {
     const me = s.meId;
-    const scRef = useRef(null);
-    useLayoutEffect(() => {
-      const sc = scRef.current;
-      if (sc && scrollMemo.current) sc.scrollTop = scrollMemo.current;
-      // Back from a thread: focus returns to its row instead of falling to the page.
-      const id = returnTo?.current;
-      if (!sc || !id) return;
-      returnTo.current = null;
-      const row = [...sc.querySelectorAll('[data-ch]')].find((el) => el.dataset.ch === id);
-      const lost = !document.activeElement || document.activeElement === document.body; // focus went down with the thread
-      if (row && lost && !sc.closest('[hidden]')) row.focus({ preventScroll: true });
-    }, []);
-
     const all = useMemo(() => B.sel.myChannels(s).map((c) => ({ c, cat: category(c, me), title: titleOf(s, c) })), [s.channels, s.messages, s.ops, me]);
     const kinds = new Set(all.map((x) => x.cat));
     const unreadTotal = all.reduce((n, x) => n + (x.c.archived ? 0 : x.c.unread || 0), 0);
@@ -307,7 +295,7 @@
       return `${x.title} ${B.CHANNEL_KIND[x.c.kind]?.label ?? ''} ${x.c.archived ? 'Incidente închise' : ''} ${i?.task?.description ?? ''}`;
     };
     const shown = all.filter((x) => {
-      if (filter === 'unread' && (x.c.archived || !x.c.unread)) return false;
+      if (filter === 'unread' && (x.c.archived || !x.c.unread) && x.c.id !== selected) return false;
       if (single && x.cat !== filter) return false;
       return !needle || searchKey(searchText(x)).includes(needle);
     });
@@ -325,27 +313,56 @@
           { title: 'Echipe și zone', items: active.filter((x) => x.cat === 'team' || x.cat === 'zone') },
           { title: 'Directe', items: active.filter((x) => x.cat === 'direct') },
         ];
-    const showClosed = ui.closed || !!needle;
-    const closedShown = needle || ui.closedAll ? closed : closed.slice(0, CLOSED_MAX);
     const nothing = !pin && !bcRow && !active.length && !closed.length;
 
     // The ambient glow follows what waits for me: an announcement to confirm, else an unread incident.
     const hotIncident = all.find((x) => x.cat === 'incident' && !x.c.archived && x.c.unread);
     const glow = waiting.length ? 'brand' : hotIncident ? B.kind(incidentInfo(s, hotIncident.c).type) : 'neutral';
+    // Tapping the active filter again goes back to "Toate".
+    const pickFilter = (v) => (v === filter && v !== 'all' ? 'all' : v);
+    return { all, options, filter, needle, waiting, pin, bcRow, groups, closed, nothing, glow, pickFilter };
+  }
 
+  function ChannelList({ ui, set, scrollMemo, returnTo }) {
+    const s = B.useStore((x) => x);
+    const scRef = useRef(null);
+    useLayoutEffect(() => {
+      const sc = scRef.current;
+      if (sc && scrollMemo.current) sc.scrollTop = scrollMemo.current;
+      // Back from a thread: focus returns to its row instead of falling to the page.
+      const id = returnTo?.current;
+      if (!sc || !id) return;
+      returnTo.current = null;
+      const row = [...sc.querySelectorAll('[data-ch]')].find((el) => el.dataset.ch === id);
+      const lost = !document.activeElement || document.activeElement === document.body; // focus went down with the thread
+      if (row && lost && !sc.closest('[hidden]')) row.focus({ preventScroll: true });
+    }, []);
+
+    const m = useListModel(s, ui);
     const compose = (size) => html`<${IconButton} icon="compose" label="Mesaj nou" variant="card" size=${size} iconSize=${size > 36 ? 20 : 18} onClick=${() => A.openSheet('newdm')} />`;
-    return html`<${Screen} title="Chat" kicker=${html`<${Kicker} />`} actions=${compose(42)} barTrailing=${compose(34)} glow=${glow} scrollRef=${scRef} onScroll=${(e) => { scrollMemo.current = e.currentTarget.scrollTop; }}>
+    return html`<${Screen} title="Chat" kicker=${html`<${Kicker} />`} actions=${compose(42)} barTrailing=${compose(34)} glow=${m.glow} scrollRef=${scRef} onScroll=${(e) => { scrollMemo.current = e.currentTarget.scrollTop; }}>
       <div class="ch-tools">
         <${Search} value=${ui.query} onInput=${(v) => set({ query: v })} placeholder="Caută în conversații" label="Caută conversații" />
-        <${Pills} options=${options} value=${filter} label="Filtrează conversațiile" onChange=${(v) => set({ filter: v === filter && v !== 'all' ? 'all' : v })} />
+        <${Pills} options=${m.options} value=${m.filter} label="Filtrează conversațiile" onChange=${(v) => set({ filter: m.pickFilter(v) })} />
       </div>
+      <${ListItems} s=${s} m=${m} ui=${ui} set=${set} />
+    </${Screen}>`;
+  }
+
+  // Everything under the search and the filters: the announcement to confirm, the sections, the closed fold.
+  function ListItems({ s, m, ui, set, selected }) {
+    const { needle, filter, waiting, pin, bcRow, groups, closed, nothing } = m;
+    const showClosed = ui.closed || !!needle;
+    const closedShown = needle || ui.closedAll ? closed : closed.slice(0, CLOSED_MAX);
+    const row = (x) => html`<${ChannelRow} key=${x.c.id} s=${s} x=${x} selected=${x.c.id === selected} />`;
+    return html`<${B.Fragment}>
       ${s.online === false ? html`<${Notice} kind="warn" icon="server" text="Conexiune întreruptă. Încercăm să ne reconectăm." style="margin-top:12px" />` : null}
-      ${pin ? html`<${PinnedAnnouncement} s=${s} c=${pin.c} waiting=${waiting} />` : null}
-      ${bcRow ? html`<${List} class="ch-list ch-pinned"><${ChannelRow} s=${s} x=${bcRow} /></${List}>` : null}
+      ${pin ? html`<${PinnedAnnouncement} s=${s} c=${pin.c} waiting=${waiting} selected=${pin.c.id === selected} />` : null}
+      ${bcRow ? html`<${List} class="ch-list ch-pinned">${row(bcRow)}</${List}>` : null}
       ${groups.filter((g) => g.items.length).map((g, i) =>
         g.title
-          ? html`<${Section} key=${g.title} title=${g.title}><${List} class="ch-list">${g.items.map((x) => html`<${ChannelRow} key=${x.c.id} s=${s} x=${x} />`)}</${List}></${Section}>`
-          : html`<${List} key=${`g${i}`} class="ch-list ch-solo">${g.items.map((x) => html`<${ChannelRow} key=${x.c.id} s=${s} x=${x} />`)}</${List}>`,
+          ? html`<${Section} key=${g.title} title=${g.title}><${List} class="ch-list">${g.items.map(row)}</${List}></${Section}>`
+          : html`<${List} key=${`g${i}`} class="ch-list ch-solo">${g.items.map(row)}</${List}>`,
       )}
       ${closed.length
         ? html`<div class="ch-closed">
@@ -353,7 +370,7 @@
               <span class="ch-fold-t">Închise</span><span class="ch-fold-n tnum">${closed.length}</span>
               <${Icon} name="down" size=${20} stroke=${2.2} />
             </button>
-            ${showClosed ? html`<${List} class="ch-list" id="ch-closed-list">${closedShown.map((x) => html`<${ChannelRow} key=${x.c.id} s=${s} x=${x} />`)}</${List}>` : null}
+            ${showClosed ? html`<${List} class="ch-list" id="ch-closed-list">${closedShown.map(row)}</${List}>` : null}
             ${showClosed && closedShown.length < closed.length
               ? html`<button type="button" class="link ch-more" onClick=${(e) => {
                   // The button goes away with the click; the first row it revealed takes the focus.
@@ -365,7 +382,7 @@
           </div>`
         : null}
       ${nothing ? html`<${ListEmpty} needle=${needle} filter=${filter} />` : null}
-    </${Screen}>`;
+    </${B.Fragment}>`;
   }
 
   function ListEmpty({ needle, filter }) {
@@ -378,14 +395,14 @@
     return html`<${Empty} icon="chat" title="Nicio conversație" detail="Canalele echipei tale apar aici." />`;
   }
 
-  function ChannelRow({ s, x }) {
+  function ChannelRow({ s, x, selected }) {
     const { c, title } = x;
     const last = c.last_message;
     const unread = c.archived ? 0 : c.unread || 0;
     const bc = isBroadcast(c);
     const preview = bc && unread ? `${B.deN(unread, 'anunț', 'anunțuri')} de confirmat` : previewOf(s, c);
     const label = `${title}, ${preview}${c.archived ? ', închis' : unread && !bc ? `, ${B.deN(unread, 'mesaj necitit', 'mesaje necitite')}` : ''}`;
-    return html`<button type="button" class=${cx('row ch-row', unread && 'unread', c.archived && 'closed')} data-ch=${c.id} aria-label=${label} onClick=${() => A.goToChannel(c.id)}>
+    return html`<button type="button" class=${cx('row ch-row', unread && 'unread', c.archived && 'closed', selected && 'sel')} data-ch=${c.id} aria-label=${label} aria-current=${selected ? 'true' : undefined} onClick=${() => A.goToChannel(c.id)}>
       <${ChannelAvatar} s=${s} c=${c} size=${48} />
       <span class="ch-main">
         <span class="ch-line">
@@ -401,19 +418,19 @@
   }
 
   // The newest announcement I have not confirmed, with "Am citit" right there.
-  function PinnedAnnouncement({ s, c, waiting }) {
+  function PinnedAnnouncement({ s, c, waiting, selected }) {
     const root = useRef(null);
     const latest = waiting[waiting.length - 1];
     const author = authorName(s, latest.author_id);
     const more = waiting.length - 1;
     // Keyboard users keep their place: the next "Am citit", else the announcements row that replaces the card.
     const ack = () => {
-      const list = root.current?.closest('.scroll');
+      const list = root.current?.closest('.scroll, [data-ch-list]');
       const had = !!root.current?.contains(document.activeElement);
       return roundTrip(() => A.ack(c.id, latest.id)).then(() => had && refocus(list, ['.ch-pin .ch-ack:not([disabled])', `[data-ch="${c.id}"]`]));
     };
-    return html`<section ref=${root} class="card ch-pin k-brand" aria-label="Anunț de confirmat">
-      <button type="button" class="ch-pin-main" data-ch=${c.id} onClick=${() => A.goToChannel(c.id)} aria-label=${`Deschide anunțurile. ${author}, ${B.clockTime(latest.created_at)}: ${latest.text}`}>
+    return html`<section ref=${root} class=${cx('card ch-pin k-brand', selected && 'sel')} aria-label="Anunț de confirmat">
+      <button type="button" class="ch-pin-main" data-ch=${c.id} aria-current=${selected ? 'true' : undefined} onClick=${() => A.goToChannel(c.id)} aria-label=${`Deschide anunțurile. ${author}, ${B.clockTime(latest.created_at)}: ${latest.text}`}>
         <${KindBadge} kind="brand" icon="megaphone" size=${40} />
         <span class="grow">
           <span class="ch-pin-k">Anunț nou · ${B.firstName(author)}, ${B.clockTime(latest.created_at)}</span>
@@ -435,7 +452,8 @@
     return Math.abs(ts(a.created_at) - ts(b.created_at)) < GROUP_MS && B.sameDay(a.created_at, b.created_at);
   }
 
-  function Thread({ id }) {
+  // `head`: the header component (the web layout draws its own: no back button, the incident's context).
+  function Thread({ id, head: Head = ThreadHead }) {
     const s = B.useStore((x) => x);
     const me = s.meId;
     const c = s.channels[id] ?? null;
@@ -561,7 +579,7 @@
 
     const back = () => A.closeChannel();
     return html`<div class=${cx('th', bc && 'th-bc')} ref=${root} tabindex="-1" role="region" aria-label=${`Conversație: ${titleOf(s, c)}`} onKeyDown=${(e) => { if (e.key === 'Escape' && !e.defaultPrevented) back(); }}>
-      <${ThreadHead} s=${s} c=${c} onBack=${back} headRef=${head} />
+      <${Head} s=${s} c=${c} onBack=${back} headRef=${head} />
       <div class="th-body">
         <div class="th-scroll" ref=${sc} onScroll=${onScroll}>
           <div class="th-list" ref=${inner} role="log" aria-live="polite" aria-relevant="additions" aria-label="Mesaje">
@@ -588,11 +606,12 @@
     </div>`;
   }
 
-  function ThreadHead({ s, c, onBack, headRef }) {
+  // What a thread's header says: the title, the line under it, and the task behind an incident I can open.
+  function headInfo(s, c) {
     const me = s.meId;
     let title = titleOf(s, c);
     let sub = null;
-    let action = null;
+    let task = null;
     if (c && c.kind === 'incident') {
       const i = incidentInfo(s, c);
       const t = i.task;
@@ -603,8 +622,7 @@
       sub = i.zone
         ? html`<span class="ellipsis">${i.zone}</span><span class="th-st" aria-hidden="true">·</span><span class="th-st">${status}</span>`
         : status;
-      if (t && !c.archived && B.sel.myTasks(s).some((x) => x.id === t.id))
-        action = html`<${Button} title="Sarcina" icon="task" variant="secondary" size="xs" class="th-act" label="Deschide sarcina" onClick=${() => A.focus(t.id)} />`;
+      if (t && !c.archived && B.sel.myTasks(s).some((x) => x.id === t.id)) task = t;
     } else if (c && partnerId(c, me)) {
       const p = B.sel.person(s, partnerId(c, me));
       const st = statusOf(p);
@@ -613,6 +631,11 @@
         : null;
     } else if (isBroadcast(c)) sub = 'Pentru tot staff-ul, de la coordonatori';
     else if (c) sub = B.deN(c.member_ids?.length ?? 0, 'membru', 'membri');
+    return { title, sub, task };
+  }
+
+  function ThreadHead({ s, c, onBack, headRef }) {
+    const { title, sub, task } = headInfo(s, c);
     return html`<header class="th-head" ref=${headRef}>
       <${IconButton} icon="left" label="Înapoi la conversații" variant="plain" size=${40} iconSize=${24} onClick=${onBack} />
       ${c ? html`<${ChannelAvatar} s=${s} c=${c} size=${38} dot=${false} />` : null}
@@ -620,7 +643,7 @@
         <h1 class="th-title">${title}</h1>
         ${sub ? html`<div class="th-sub">${sub}</div>` : null}
       </div>
-      ${action}
+      ${task ? html`<${Button} title="Sarcina" icon="task" variant="secondary" size="xs" class="th-act" label="Deschide sarcina" onClick=${() => A.focus(task.id)} />` : null}
     </header>`;
   }
 
@@ -809,6 +832,12 @@
           : ['lock', 'Nu poți scrie în această conversație.'];
     return html`<div class="cmp-note" role="note"><${Icon} name=${icon} size=${18} stroke=${1.9} /><span>${text}</span></div>`;
   }
+
+  // ------------------------------------------------------------------ parts the web layout composes (js/web/chat.js)
+  B.ChatParts = {
+    useListModel, ListItems, ChannelAvatar, Thread, headInfo,
+    isBroadcast, partnerId, incidentInfo, titleOf, waitingAcks, receiptOf, statusOf, roleLong, roleShort, authorName, distanceTo,
+  };
 
   // ------------------------------------------------------------------ sheet: Mesaj nou
   B.Sheets.newdm = function NewDmSheet({ open, onClose }) {
