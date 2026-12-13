@@ -1,7 +1,7 @@
-/* Web page, Hartă (js/web/map.js). The map is the page; glass panels float over it.
+/* Web page, Hartă (web/MapPage.tsx, from the prototype's js/web/map.js). The map is the page; glass panels float over it.
    The parts (legend, cards, layers menu, pins) keep their phone styles from css/map.css (.scr-map); this file
    places them for a wide screen and adds what a pointer expects: hover, tooltips, zoom buttons.
-   --wm-in, --wm-gap, --wm-col and --wm-team are set by the page (js/web/map.js). */
+   --wm-in, --wm-gap, --wm-col and --wm-team are set by the page (web/MapPage.tsx). */
 .web-page-map .wm { isolation: isolate; --wm-in: 20px; --wm-gap: 16px; --wm-col: 380px; --wm-team: 340px; }
 
 /* ------------------------------------------------------------------ top left: header, legend */
@@ -104,10 +104,15 @@
 .web-page-map .wm-ctrls .ibtn::after, .web-page-map .wm-zoom-b::after { content: attr(aria-label); position: absolute; z-index: 2; right: calc(100% + 10px); top: 50%; padding: 6px 11px; border-radius: 11px; background: var(--toast); color: var(--on-toast); font-size: 13px; line-height: 18px; font-weight: 500; letter-spacing: 0; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(4px, -50%); transition: opacity .12s ease, transform .12s ease; }
 .web-page-map .wm-ctrls .ibtn:hover::after, .web-page-map .wm-ctrls .ibtn:focus-visible::after, .web-page-map .wm-zoom-b:hover::after, .web-page-map .wm-zoom-b:focus-visible::after { opacity: 1; transform: translate(0, -50%); transition-delay: .35s; }
 .web-page-map .wm-ctrls .ibtn[aria-pressed=true]::after { display: none; }
-/* The layers menu opens beside its button, towards the map. */
-.web-page-map .wm .mp-layers { top: 0; right: calc(100% + 12px); width: 288px; transform-origin: 100% 24px; animation-name: wm-pop; }
-@keyframes wm-pop { from { opacity: 0; transform: scale(.95) translateX(8px); } }
-.web-page-map .wm .mp-lyr:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+/* The layers button: its panel (HeatTime.tsx LayersPanel, the hour slider, the programme) takes the context card's
+   place, bottom left, as on the phone. */
+.web-page-map .wm .lp-chip:hover:not([aria-pressed=true]) { background: var(--fill-press); }
+.web-page-map .wm .pg { max-height: min(400px, calc(100vh - 360px)); }
+
+/* The hour is being dragged (.sliding, MapScreen's useMapModel): only the heat, the number of people, the slider
+   and its hour stay. The phone hides its header row, pills and controls (css/map.css); here the panels too. */
+.web-page-map .wm .mp-head, .web-page-map .wm-team, .web-page-map .wm-teambtn, .app.web .web-side { transition: opacity .18s; }
+.web-page-map .wm.sliding :is(.mp-head, .wm-ctrls, .wm-team, .wm-teambtn), .app.web:has(.web-page-map:not([hidden]) .wm.sliding) .web-side { opacity: 0; pointer-events: none; }
 
 /* ------------------------------------------------------------------ the map under a pointer */
 /* The sheet's side edges, when they slide under a panel, fade into the canvas like its top and bottom do. */
@@ -134,6 +139,6 @@
 .web-main:has(> .web-page-map:not([hidden]) .wm.team-open) > .web-snack { max-width: min(520px, calc(100% - 644px)); }
 
 @media (prefers-reduced-motion: reduce) {
-  .web-page-map .wm-team, .web-page-map .wm .mp-layers { animation: none; }
+  .web-page-map .wm-team { animation: none; }
   .web-page-map .wm-ctrls { transition: none; }
 }

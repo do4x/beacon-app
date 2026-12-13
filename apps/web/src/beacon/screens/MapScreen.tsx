@@ -17,9 +17,12 @@ import { momentMs, useProgram, type Concert } from "../program.ts";
 import { timeControl } from "../../lib/useForecast.ts";
 import type { Person, Task, Route, Hotspot, Heat, State, StaffStatus, Point, MapFocus } from "../types.ts";
 import type { Zone } from "../../../../../packages/shared/types.ts";
-import type { CrowdClass, Frame, Pin } from "../MapView.tsx";
+import type { CrowdClass, Frame, Pad, Pin } from "../MapView.tsx";
 
-interface CrewMember { id: string; name: string; dept: string | null; status: StaffStatus | null; m: number | null; eta: number | null }
+// For the web page (web/MapPage.tsx), with the parts below.
+export { zoneAt, metres };
+
+export interface CrewMember { id: string; name: string; dept: string | null; status: StaffStatus | null; m: number | null; eta: number | null }
 /** A zone's most crowded spot, or no peak above the listing limit. */
 type ZoneCrowd = { cls: CrowdClass; peak: number } | { cls: CrowdClass; peak: null; under: number };
 type Spot = Hotspot & { m: number | null; zone: string | null };
@@ -45,8 +48,20 @@ function zoneCrowd(zone: Zone | null): ZoneCrowd | null {
   return peak ? { peak, cls: heatClass(peak) } : { peak: null, cls: 'aerisit', under: heat.limit };
 }
 
-// ------------------------------------------------------------------ the screen
-export function MapScreen() {
+// ------------------------------------------------------------------ what the map shows (phone and web)
+// Everything either layout needs: who and what is on the map, what it frames, the open colleague, the layers panel,
+// the heatmap's hour, the programme and the stages. The phone screen below and the web page (web/MapPage.tsx) lay the
+// same parts out differently.
+export interface MapModelOptions {
+  /** Guard for the Escape shortcut that closes a colleague's card (the web page is one of several mounted pages). */
+  keys?: (e: KeyboardEvent) => boolean;
+  /** The clear part of the map now, to bring a picked concert's stage into it (default: the measured overlays). */
+  clear?: () => Partial<Pad>;
+}
+/** What opened a colleague's card: a pin, a crew chip, or a function giving the selector of what did (the web's list). */
+export type MateFrom = 'pin' | 'chip' | ((id: string) => string);
+
+export function useMapModel({ keys, clear: clearAt }: MapModelOptions = {}) {
   const s = useStore((x) => x);
   const scheme = useScheme();
   const me = sel.me(s);
@@ -73,7 +88,7 @@ export function MapScreen() {
   const at = shownTs ? momentMs(shownTs) : serverNow();
   const [stage, setStage] = useState<string | null>(null); // the programme of one stage
   const [concert, setConcert] = useState<Concert | null>(null); // picked in the programme
-  const [place, setPlace] = useState<{ at: Point; pad: { top: number; bottom: number }; key: number; n: number } | null>(null); // its stage, until the map is framed again
+  const [place, setPlace] = useState<{ at: Point; pad: Partial<Pad>; key: number; n: number } | null>(null); // its stage, until the map is framed again
   const [dragging, setDragging] = useState(false);
 
   const { root, topRef, cardRef, pad, clear } = useOverlays(layersOpen);
@@ -189,16 +204,17 @@ export function MapScreen() {
     const el = sels.map((q) => root.current?.querySelector<HTMLElement>(q)).find(Boolean);
     el?.focus({ preventScroll: true });
   }, 30);
-  const openedFrom = useRef('pin');
-  const openMate = (id: string, from: 'pin' | 'chip') => {
+  const openedFrom = useRef<MateFrom>('pin');
+  const openMate = (id: string, from: MateFrom) => {
     openedFrom.current = from;
     setLayersOpen(false);
     actions.setMap({ mate: id });
   };
   const closeMate = () => {
     const inCard = cardRef.current?.contains(document.activeElement);
+    const from = openedFrom.current;
     actions.setMap({ mate: null });
-    if (inCard) refocus(openedFrom.current === 'chip' ? `.mp-crew-chip[data-mate="${mateId}"]` : `.mate-btn[data-id="${mateId}"]`, '.map');
+    if (inCard && mateId) refocus(typeof from === 'function' ? from(mateId) : from === 'chip' ? `.mp-crew-chip[data-mate="${mateId}"]` : `.mate-btn[data-id="${mateId}"]`, '.map');
   };
   const closeLayers = () => {
     const inMenu = cardRef.current?.contains(document.activeElement);
@@ -215,7 +231,7 @@ export function MapScreen() {
   const pickConcert = (c: Concert) => {
     setConcert(c);
     if (c.end > serverNow()) actions.setMap({ heat: true }); // the point is to see the crowd expected there
-    if (c.stage?.x != null && c.stage.y != null) setPlace((p) => ({ at: { x: c.stage!.x!, y: c.stage!.y! }, pad: clear(), key: map.frameKey, n: (p?.n ?? 0) + 1 }));
+    if (c.stage?.x != null && c.stage.y != null) setPlace((p) => ({ at: { x: c.stage!.x!, y: c.stage!.y! }, pad: (clearAt ?? clear)(), key: map.frameKey, n: (p?.n ?? 0) + 1 }));
   };
   const onTap = () => {
     if (layersOpen) closeLayers();
@@ -223,7 +239,7 @@ export function MapScreen() {
   };
   useEffect(() => {
     if (layersOpen || !mateId) return; // the panel listens for itself
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMate(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && (!keys || keys(e))) closeMate(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -236,6 +252,59 @@ export function MapScreen() {
   const target = task && k && task.x != null && task.y != null ? { x: task.x, y: task.y, kind: k, urgent: task.priority === 'urgent', label: `Deschide sarcina: ${kindMeta(task.type).label}, ${task.zone_name}` } : null;
   const frameLabel = target ? (coordinator ? 'Arată incidentul și echipa' : 'Arată traseul până la sarcină') : 'Arată tot festivalul';
   const teamCount = s.ops.people.filter((p) => p.id !== s.meId && p.on_shift !== false && p.status !== 'offline' && p.last_gps?.x != null).length;
+  const label = task ? `Harta festivalului: tu, ${coordinator ? 'incidentul pe care îl supervizezi' : 'traseul până la sarcină'}${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}` : `Harta festivalului: tu${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}`;
+  // On the map: the stages (with the layer, or while the programme is open) under my other tasks.
+  const allMarks = showStages ? [...stageMarks(stageView, openProgram), ...marks] : marks;
+  const under = showStages ? <StageAreas {...stageView} clear={heatOn} /> : null;
+
+  return {
+    s, scheme, me, myPos, task, coordinator, route, map, heatOn, teamOn, heat, shown, forecast, motion, crewIds, people, crew, crewRoutes, hotspots,
+    marks: allMarks, under, myZone, crowd, spot, frame, placed, reframe, mate, mateId, reveal, estimate, target, frameLabel, teamCount, label,
+    panel, setPanel, layersOpen, program, stagesOn, setStagesOn, moved, at, stage, setStage, concert, setConcert, dragging, setDragging,
+    root, topRef, cardRef, pad, openMate, closeMate, closeLayers, openLayers, openProgram, pickConcert, onTap,
+  };
+}
+export type MapModel = ReturnType<typeof useMapModel>;
+
+/** What the bottom card slot holds: the programme, the layers panel, the colleague I picked, my task, else the crowd
+ *  around me. */
+export function MapCard({ m }: { m: MapModel }) {
+  const { s, me, myPos, task, coordinator, route, heatOn, forecast, motion, crew, myZone, crowd, spot, reframe, mate, teamOn, teamCount } = m;
+  const { panel, setPanel, program, at, moved, stage, setStage, concert, setConcert, stagesOn, setStagesOn, setDragging, openMate, closeMate, closeLayers, openProgram, pickConcert } = m;
+  return panel === 'program'
+    ? <ProgramCard program={program} at={at} moved={moved} f={forecast} stage={stage} picked={concert?.event.id ?? null} onStage={(id) => { setStage(id); setConcert(null); }} onPick={pickConcert} onBack={() => setPanel('layers')} onClose={closeLayers} />
+    : panel
+    ? <LayersPanel line={<ProgramLine program={program} at={at} onOpen={() => openProgram()} />} f={forecast} motion={motion} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
+      { key: 'heat', icon: 'flame', kind: 'aglomeratie', label: 'Aglomerație', on: heatOn, set: (heat) => actions.setMap({ heat }) },
+      { key: 'team', icon: 'users', kind: 'me', label: teamCount ? `Echipă ${teamCount}` : 'Echipă', on: teamOn, set: (team) => actions.setMap({ team }) },
+      { key: 'stages', icon: 'music', kind: 'tehnic', label: 'Scene', on: stagesOn, set: setStagesOn },
+    ]} />
+    : mate
+    ? <MateCard key={mate.id} s={s} p={mate} me={me} task={task} coordinator={coordinator} onClose={closeMate} />
+    : task
+      ? <TaskCard key={task.id} task={task} route={route} coordinator={coordinator} crew={crew} onMate={(id) => openMate(id, 'chip')} />
+      : me
+        ? <IdleCard
+          me={me}
+          zone={myZone}
+          crowd={crowd}
+          spot={spot}
+          myPos={myPos}
+          now={forecast.moved && heatOn}
+          onMe={() => reframe('me')}
+          onSpot={() => { forecast.setWhen({ plus: 0 }); actions.setMap({ heat: true }); reframe('spot'); }}
+        />
+        : <div className="mp-card mp-note">
+          <span className="t-callout c-2 grow">Contul ales nu mai există pe server. Alege altul din profil.</span>
+          <Button title="Profil" variant="secondary" size="sm" onClick={() => actions.openSheet('profile')} />
+        </div>;
+}
+
+// ------------------------------------------------------------------ the screen (phone)
+export function MapScreen() {
+  const m = useMapModel();
+  const { scheme, myPos, route, map, heatOn, shown, forecast, motion, people, crewRoutes, hotspots, marks, under, frame, placed, reframe, mateId, reveal, estimate, target, coordinator, frameLabel, task, label } = m;
+  const { panel, layersOpen, dragging, root, topRef, cardRef, pad, openMate, openLayers, onTap } = m;
 
   // The overlays come before the map in the DOM, so the keyboard reaches them before the many pins.
   return <div className={cx('scr-map', dragging && 'sliding', panel === 'program' && 'listing')} ref={root}>
@@ -270,33 +339,7 @@ export function MapScreen() {
         {myPos ? <IconButton icon="locate" label="Centrează pe mine" variant="glass" size={48} iconSize={22} onClick={() => reframe('me')} /> : null}
       </div>
       <div className="mp-cardslot" ref={cardRef}>
-        {panel === 'program'
-          ? <ProgramCard program={program} at={at} moved={moved} f={forecast} stage={stage} picked={concert?.event.id ?? null} onStage={(id) => { setStage(id); setConcert(null); }} onPick={pickConcert} onBack={() => setPanel('layers')} onClose={closeLayers} />
-          : panel
-          ? <LayersPanel line={<ProgramLine program={program} at={at} onOpen={() => openProgram()} />} f={forecast} motion={motion} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
-            { key: 'heat', icon: 'flame', kind: 'aglomeratie', label: 'Aglomerație', on: heatOn, set: (heat) => actions.setMap({ heat }) },
-            { key: 'team', icon: 'users', kind: 'me', label: teamCount ? `Echipă ${teamCount}` : 'Echipă', on: teamOn, set: (team) => actions.setMap({ team }) },
-            { key: 'stages', icon: 'music', kind: 'tehnic', label: 'Scene', on: stagesOn, set: setStagesOn },
-          ]} />
-          : mate
-          ? <MateCard key={mate.id} s={s} p={mate} me={me} task={task} coordinator={coordinator} onClose={closeMate} />
-          : task
-            ? <TaskCard key={task.id} task={task} route={route} coordinator={coordinator} crew={crew} onMate={(id) => openMate(id, 'chip')} />
-            : me
-              ? <IdleCard
-                me={me}
-                zone={myZone}
-                crowd={crowd}
-                spot={spot}
-                myPos={myPos}
-                now={forecast.moved && heatOn}
-                onMe={() => reframe('me')}
-                onSpot={() => { forecast.setWhen({ plus: 0 }); actions.setMap({ heat: true }); reframe('spot'); }}
-              />
-              : <div className="mp-card mp-note">
-                <span className="t-callout c-2 grow">Contul ales nu mai există pe server. Alege altul din profil.</span>
-                <Button title="Profil" variant="secondary" size="sm" onClick={() => actions.openSheet('profile')} />
-              </div>}
+        <MapCard m={m} />
       </div>
     </div>
     <MapView
@@ -310,8 +353,8 @@ export function MapScreen() {
       routes={crewRoutes}
       people={people}
       hotspots={hotspots}
-      marks={showStages ? [...stageMarks(stageView, openProgram), ...marks] : marks}
-      under={showStages ? <StageAreas {...stageView} clear={heatOn} /> : null}
+      marks={marks}
+      under={under}
       selectedId={mateId}
       reveal={reveal}
       untitled
@@ -322,10 +365,10 @@ export function MapScreen() {
       frame={frame}
       frameKey={map.frameKey * 1000 + (placed?.n ?? 0)}
       pad={pad}
-      overscroll={{ top: Math.max(0, (placed?.pad ?? pad).top - 14), bottom: Math.max(0, (placed?.pad ?? pad).bottom - 14) }}
+      overscroll={{ top: Math.max(0, (placed?.pad.top ?? pad.top) - 14), bottom: Math.max(0, (placed?.pad.bottom ?? pad.bottom) - 14) }}
       maxFit={0.95}
       minBox={[340, 300]}
-      label={task ? `Harta festivalului: tu, ${coordinator ? 'incidentul pe care îl supervizezi' : 'traseul până la sarcină'}${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}` : `Harta festivalului: tu${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}`}
+      label={label}
     />
   </div>;
 }
@@ -386,7 +429,7 @@ export function Legend({ heat }: { heat: Heat }) {
 }
 
 // ------------------------------------------------------------------ bottom cards
-function TaskCard({ task, route, coordinator, crew, onMate }: { task: Task; route: Route | null; coordinator: boolean; crew: CrewMember[]; onMate: (id: string) => void }) {
+export function TaskCard({ task, route, coordinator, crew, onMate }: { task: Task; route: Route | null; coordinator: boolean; crew: CrewMember[]; onMate: (id: string) => void }) {
   const meta = kindMeta(task.type);
   const urgent = task.priority === 'urgent';
   const [dv, du] = fmtDist(route?.m);
@@ -438,7 +481,7 @@ function TaskCard({ task, route, coordinator, crew, onMate }: { task: Task; rout
 
 // Each crowd class in the signal colours (tokens.css k-classes), for icon tiles.
 const SIGNAL = { liber: 'ok', aerisit: 'ok', plin: 'warn', monitor: 'aglomeratie', risc: 'crit' };
-function IdleCard({ me, zone, crowd, spot, myPos, now, onMe, onSpot }: { /** The map shows another moment: say that the card does not. */ now: boolean; me: Person; zone: Zone | null; crowd: ZoneCrowd | null; spot: Spot | null; myPos: Point | null; onMe: () => void; onSpot: () => void }) {
+export function IdleCard({ me, zone, crowd, spot, myPos, now, onMe, onSpot }: { /** The map shows another moment: say that the card does not. */ now: boolean; me: Person; zone: Zone | null; crowd: ZoneCrowd | null; spot: Spot | null; myPos: Point | null; onMe: () => void; onSpot: () => void }) {
   const zoneName = zone?.name ?? me.zone_name;
   const near = spot?.m != null && spot.m < 60;
   const [sv, su] = fmtDist(spot?.m);
