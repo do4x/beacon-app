@@ -3,16 +3,16 @@
 // incidents, the teams and zones, the direct messages, and the closed incidents folded away at the bottom. A thread
 // has grouped bubbles (mine in ink), day dividers, announcement cards with "Am citit" and read receipts, and the
 // composer. Also the "Mesaj nou" sheet (NewDmSheet).
-import type { RefObject, UIEvent } from "react";
+import type { ComponentType, ReactNode, RefObject, UIEvent } from "react";
 import { useState, useEffect, useRef, useMemo, useLayoutEffect } from "react";
 import { KIND, kindOf, kindMeta, DEPT, deptMeta, STATUS, STATUS_COLOR, CHANNEL_KIND, STEPS, BROADCAST_ID, COORD_GROUP_ID, firstName, clockTime, dayShort, dayLong, sameDay, fmtDist, deN, reasonText } from "../labels.ts";
 import { serverNow, serverNowIso } from "../clock.ts";
 import { getState, useStore, sel, actions } from "../store.ts";
 import { cx, Icon, Button, IconButton, KindBadge, Avatar, Ring, Section, List, Row, Pills, Search, Notice, Empty, Sheet, Screen, Kicker } from "../ui.tsx";
 import { DEFAULT_PX_TO_M } from "../../../../../packages/shared/geo.ts";
-import type { Person, Message, Channel, State } from "../types.ts";
+import type { Person, Message, Channel, State, Task } from "../types.ts";
 
-interface ListUi { query: string; filter: string; closed: boolean; closedAll: boolean }
+export interface ListUi { query: string; filter: string; closed: boolean; closedAll: boolean }
 type Category = 'broadcast' | 'incident' | 'zone' | 'team' | 'direct';
 interface Entry { c: Channel; cat: Category; title: string }
 interface Alert { kind: string; icon: string; title: string; detail: string }
@@ -98,8 +98,8 @@ function zoneAlert(m: Message | undefined) {
 }
 
 // ------------------------------------------------------------------ channel helpers
-const isBroadcast = (c: Channel | null) => !!c && (c.id === BROADCAST_ID || c.kind === 'broadcast');
-const partnerId = (c: Channel | null, me: string) =>
+export const isBroadcast = (c: Channel | null) => !!c && (c.id === BROADCAST_ID || c.kind === 'broadcast');
+export const partnerId = (c: Channel | null, me: string) =>
   c?.kind === 'dm' && c.id !== COORD_GROUP_ID && c.member_ids?.length === 2 && c.member_ids.includes(me) ? c.member_ids.find((x) => x !== me) : null;
 const memberOf = (c: Channel | null, me: string) => !!c && (!c.member_ids?.length || c.member_ids.includes(me));
 // The coordinators' own group (or any channel of coordinators only).
@@ -115,7 +115,7 @@ function category(c: Channel, me: string): Category {
 }
 const taskOf = (s: State, c: Channel | null) => (c?.task_id && s.ops.tasks.find((t) => t.id === c.task_id)) || (c && s.ops.tasks.find((t) => t.channel_id === c.id)) || null;
 // Kind and zone of an incident channel: from its task, else from the name ("🚨 tsk-012 · medical · Central Stage").
-function incidentInfo(s: State, c: Channel) {
+export function incidentInfo(s: State, c: Channel) {
   const t = taskOf(s, c);
   if (t) return { type: t.type, zone: t.zone_name, task: t };
   const parts = stripEmoji(c?.name).split(' · ').map((x) => x.trim()).filter(Boolean);
@@ -130,16 +130,16 @@ function deptOf(c: Channel) {
   const hit = Object.entries(DEPT).find(([, d]) => searchKey(d.name) === name);
   return hit ? { id: hit[0], ...hit[1] } : { id, ...deptMeta(id) };
 }
-function authorName(s: State, id: string) {
+export function authorName(s: State, id: string) {
   if (id === 'system') return 'Sistem';
   if (String(id).startsWith('fan:')) return 'Raport public';
   return sel.person(s, id)?.name ?? String(id);
 }
-const statusOf = (p: Person | null) => (!p ? null : p.on_shift === false ? 'offline' : p.status ?? 'offline');
-const roleLong = (p: Person | null) => (!p ? '' : p.role === 'coordinator' ? (p.coordinator_level === 'head' ? 'Coordonator principal' : 'Coordonator de zonă') : deptMeta(p.department).name);
-const roleShort = (p: Person | null) => (!p ? '' : p.role === 'coordinator' ? 'Coordonator' : deptMeta(p.department).name);
+export const statusOf = (p: Person | null) => (!p ? null : p.on_shift === false ? 'offline' : p.status ?? 'offline');
+export const roleLong = (p: Person | null) => (!p ? '' : p.role === 'coordinator' ? (p.coordinator_level === 'head' ? 'Coordonator principal' : 'Coordonator de zonă') : deptMeta(p.department).name);
+export const roleShort = (p: Person | null) => (!p ? '' : p.role === 'coordinator' ? 'Coordonator' : deptMeta(p.department).name);
 
-function titleOf(s: State, c: Channel | null) {
+export function titleOf(s: State, c: Channel | null) {
   if (!c) return 'Conversație';
   const pid = partnerId(c, s.meId);
   if (pid) return sel.person(s, pid)?.name ?? pid;
@@ -168,10 +168,10 @@ function previewOf(s: State, c: Channel) {
 }
 
 // Announcements that still wait for my "Am citit", oldest first.
-const waitingAcks = (s: State, id: string, me: string = s.meId) => (s.messages[id] || []).filter((m) => m.author_id !== me && m.kind !== 'system' && !m.read_by?.[me]);
+export const waitingAcks = (s: State, id: string, me: string = s.meId) => (s.messages[id] || []).filter((m) => m.author_id !== me && m.kind !== 'system' && !m.read_by?.[me]);
 
 // Read receipts for one announcement: who it was for (everyone on shift but the author) and how many of them confirmed.
-function receiptOf(s: State, c: Channel, m: Message) {
+export function receiptOf(s: State, c: Channel, m: Message) {
   const audience = new Set((s.ops.people.some((p) => p.on_shift) ? s.ops.people.filter((p) => p.on_shift).map((p) => p.id) : c.member_ids));
   audience.delete(m.author_id);
   const read = [...audience].filter((x) => m.read_by?.[x]).length;
@@ -194,13 +194,13 @@ const refocus = (scope: Element | null | undefined, selectors: (string | HTMLEle
   });
 
 // Distance on foot from me, as the dispatcher estimates it when there is no route.
-function distanceTo(me: Person | null, p: Person) {
+export function distanceTo(me: Person | null, p: Person) {
   if (!me?.last_gps || !p?.last_gps || p.on_shift === false) return null;
   return Math.round(Math.hypot(me.last_gps.x - p.last_gps.x, me.last_gps.y - p.last_gps.y) * DEFAULT_PX_TO_M * 1.25);
 }
 
 // ------------------------------------------------------------------ avatars
-function ChannelAvatar({ s, c, size = 48, dot = true }: { s: State; c: Channel; size?: number; dot?: boolean }) {
+export function ChannelAvatar({ s, c, size = 48, dot = true }: { s: State; c: Channel; size?: number; dot?: boolean }) {
   const pid = partnerId(c, s.meId);
   if (pid) {
     const p = sel.person(s, pid);
@@ -249,22 +249,10 @@ const FILTERS = [
   { value: 'direct', label: 'Directe' },
 ];
 
-function ChannelList({ ui, set, scrollMemo, returnTo }: { ui: ListUi; set: (patch: Partial<ListUi>) => void; scrollMemo: RefObject<number>; returnTo: RefObject<string | null> }) {
-  const s = useStore((x) => x);
+// What the list shows for the current search and filter. `selected` (web: the conversation open beside the list)
+// stays in the "Necitite" filter after opening it has marked it read.
+export function useListModel(s: State, ui: ListUi, selected?: string | null) {
   const me = s.meId;
-  const scRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    const sc = scRef.current;
-    if (sc && scrollMemo.current) sc.scrollTop = scrollMemo.current;
-    // Back from a thread: focus returns to its row instead of falling to the page.
-    const id = returnTo?.current;
-    if (!sc || !id) return;
-    returnTo.current = null;
-    const row = [...sc.querySelectorAll<HTMLElement>('[data-ch]')].find((el) => el.dataset.ch === id);
-    const lost = !document.activeElement || document.activeElement === document.body; // focus went down with the thread
-    if (row && lost && !sc.closest('[hidden]')) row.focus({ preventScroll: true });
-  }, []);
-
   const all = useMemo(() => sel.myChannels(s).map((c): Entry => ({ c, cat: category(c, me), title: titleOf(s, c) })), [s.channels, s.messages, s.ops, me]);
   const kinds = new Set<string>(all.map((x) => x.cat));
   const unreadTotal = all.reduce((n, x) => n + (x.c.archived ? 0 : x.c.unread || 0), 0);
@@ -278,7 +266,7 @@ function ChannelList({ ui, set, scrollMemo, returnTo }: { ui: ListUi; set: (patc
     return `${x.title} ${CHANNEL_KIND[x.c.kind]?.label ?? ''} ${x.c.archived ? 'Incidente închise' : ''} ${i?.task?.description ?? ''}`;
   };
   const shown = all.filter((x) => {
-    if (filter === 'unread' && (x.c.archived || !x.c.unread)) return false;
+    if (filter === 'unread' && (x.c.archived || !x.c.unread) && (!selected || x.c.id !== selected)) return false;
     if (single && x.cat !== filter) return false;
     return !needle || searchKey(searchText(x)).includes(needle);
   });
@@ -296,35 +284,66 @@ function ChannelList({ ui, set, scrollMemo, returnTo }: { ui: ListUi; set: (patc
         { title: 'Echipe și zone', items: active.filter((x) => x.cat === 'team' || x.cat === 'zone') },
         { title: 'Directe', items: active.filter((x) => x.cat === 'direct') },
       ];
-  const showClosed = ui.closed || !!needle;
-  const closedShown = needle || ui.closedAll ? closed : closed.slice(0, CLOSED_MAX);
   const nothing = !pin && !bcRow && !active.length && !closed.length;
 
   // The ambient glow follows what waits for me: an announcement to confirm, else an unread incident.
   const hotIncident = all.find((x) => x.cat === 'incident' && !x.c.archived && x.c.unread);
   const glow = waiting.length ? 'brand' : hotIncident ? kindOf(incidentInfo(s, hotIncident.c).type) : 'neutral';
+  // Tapping the active filter again goes back to "Toate".
+  const pickFilter = (v: string) => (v === filter && v !== 'all' ? 'all' : v);
+  return { all, options, filter, needle, waiting, pin, bcRow, groups, closed, nothing, glow, pickFilter };
+}
+export type ListModel = ReturnType<typeof useListModel>;
 
+function ChannelList({ ui, set, scrollMemo, returnTo }: { ui: ListUi; set: (patch: Partial<ListUi>) => void; scrollMemo: RefObject<number>; returnTo: RefObject<string | null> }) {
+  const s = useStore((x) => x);
+  const scRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const sc = scRef.current;
+    if (sc && scrollMemo.current) sc.scrollTop = scrollMemo.current;
+    // Back from a thread: focus returns to its row instead of falling to the page.
+    const id = returnTo?.current;
+    if (!sc || !id) return;
+    returnTo.current = null;
+    const row = [...sc.querySelectorAll<HTMLElement>('[data-ch]')].find((el) => el.dataset.ch === id);
+    const lost = !document.activeElement || document.activeElement === document.body; // focus went down with the thread
+    if (row && lost && !sc.closest('[hidden]')) row.focus({ preventScroll: true });
+  }, []);
+
+  const m = useListModel(s, ui);
   const compose = (size: number) => <IconButton icon="compose" label="Mesaj nou" variant="card" size={size} iconSize={size > 36 ? 20 : 18} onClick={() => actions.openSheet('newdm')} />;
   return <Screen
     title="Chat"
     kicker={<Kicker />}
     actions={compose(42)}
     barTrailing={compose(34)}
-    glow={glow}
+    glow={m.glow}
     scrollRef={scRef}
     onScroll={(e) => { scrollMemo.current = e.currentTarget.scrollTop; }}
   >
     <div className="ch-tools">
       <Search value={ui.query} onInput={(v) => set({ query: v })} placeholder="Caută în conversații" label="Caută conversații" />
-      <Pills options={options} value={filter} label="Filtrează conversațiile" onChange={(v) => set({ filter: v === filter && v !== 'all' ? 'all' : v })} />
+      <Pills options={m.options} value={m.filter} label="Filtrează conversațiile" onChange={(v) => set({ filter: m.pickFilter(v) })} />
     </div>
+    <ListItems s={s} m={m} ui={ui} set={set} />
+  </Screen>;
+}
+
+// Everything under the search and the filters: the announcement to confirm, the sections, the closed fold.
+// `selected`: the conversation open beside the list (web), marked in it.
+export function ListItems({ s, m, ui, set, selected = null }: { s: State; m: ListModel; ui: ListUi; set: (patch: Partial<ListUi>) => void; selected?: string | null }) {
+  const { needle, filter, waiting, pin, bcRow, groups, closed, nothing } = m;
+  const showClosed = ui.closed || !!needle;
+  const closedShown = needle || ui.closedAll ? closed : closed.slice(0, CLOSED_MAX);
+  const row = (x: Entry) => <ChannelRow key={x.c.id} s={s} x={x} selected={!!selected && x.c.id === selected} />;
+  return <>
     {s.online === false ? <Notice kind="warn" icon="server" text="Conexiune întreruptă. Încercăm să ne reconectăm." style={{ marginTop: 12 }} /> : null}
-    {pin ? <PinnedAnnouncement s={s} c={pin.c} waiting={waiting} /> : null}
-    {bcRow ? <List className="ch-list ch-pinned"><ChannelRow s={s} x={bcRow} /></List> : null}
+    {pin ? <PinnedAnnouncement s={s} c={pin.c} waiting={waiting} selected={!!selected && pin.c.id === selected} /> : null}
+    {bcRow ? <List className="ch-list ch-pinned">{row(bcRow)}</List> : null}
     {groups.filter((g) => g.items.length).map((g, i) =>
       g.title
-        ? <Section key={g.title} title={g.title}><List className="ch-list">{g.items.map((x) => <ChannelRow key={x.c.id} s={s} x={x} />)}</List></Section>
-        : <List key={`g${i}`} className="ch-list ch-solo">{g.items.map((x) => <ChannelRow key={x.c.id} s={s} x={x} />)}</List>,
+        ? <Section key={g.title} title={g.title}><List className="ch-list">{g.items.map(row)}</List></Section>
+        : <List key={`g${i}`} className="ch-list ch-solo">{g.items.map(row)}</List>,
     )}
     {closed.length
       ? <div className="ch-closed">
@@ -340,7 +359,7 @@ function ChannelList({ ui, set, scrollMemo, returnTo }: { ui: ListUi; set: (patc
           <span className="ch-fold-n tnum">{closed.length}</span>
           <Icon name="down" size={20} stroke={2.2} />
         </button>
-        {showClosed ? <List className="ch-list">{closedShown.map((x) => <ChannelRow key={x.c.id} s={s} x={x} />)}</List> : null}
+        {showClosed ? <List className="ch-list">{closedShown.map(row)}</List> : null}
         {showClosed && closedShown.length < closed.length
             ? <button
               type="button"
@@ -356,7 +375,7 @@ function ChannelList({ ui, set, scrollMemo, returnTo }: { ui: ListUi; set: (patc
       </div>
       : null}
     {nothing ? <ListEmpty needle={needle} filter={filter} /> : null}
-  </Screen>;
+  </>;
 }
 
 function ListEmpty({ needle, filter }: { needle: string; filter: string }) {
@@ -369,7 +388,7 @@ function ListEmpty({ needle, filter }: { needle: string; filter: string }) {
   return <Empty icon="chat" title="Nicio conversație" detail="Canalele echipei tale apar aici." />;
 }
 
-function ChannelRow({ s, x }: { s: State; x: Entry }) {
+function ChannelRow({ s, x, selected = false }: { s: State; x: Entry; selected?: boolean }) {
   const { c, title } = x;
   const last = c.last_message;
   const unread = c.archived ? 0 : c.unread || 0;
@@ -378,8 +397,9 @@ function ChannelRow({ s, x }: { s: State; x: Entry }) {
   const label = `${title}, ${preview}${c.archived ? ', închis' : unread && !bc ? `, ${deN(unread, 'mesaj necitit', 'mesaje necitite')}` : ''}`;
   return <button
     type="button"
-    className={cx('row ch-row', unread && 'unread', c.archived && 'closed')}
+    className={cx('row ch-row', unread && 'unread', c.archived && 'closed', selected && 'sel')}
     data-ch={c.id}
+    aria-current={selected ? 'true' : undefined}
     aria-label={label}
     onClick={() => actions.goToChannel(c.id)}
   >
@@ -398,22 +418,23 @@ function ChannelRow({ s, x }: { s: State; x: Entry }) {
 }
 
 // The newest announcement I have not confirmed, with "Am citit" right there.
-function PinnedAnnouncement({ s, c, waiting }: { s: State; c: Channel; waiting: Message[] }) {
+function PinnedAnnouncement({ s, c, waiting, selected = false }: { s: State; c: Channel; waiting: Message[]; selected?: boolean }) {
   const root = useRef<HTMLDivElement | null>(null);
   const latest = waiting[waiting.length - 1];
   const author = authorName(s, latest.author_id);
   const more = waiting.length - 1;
   // Keyboard users keep their place: the next "Am citit", else the announcements row that replaces the card.
   const ack = () => {
-    const list = root.current?.closest('.scroll');
+    const list = root.current?.closest('.scroll, [data-ch-list]');
     const had = !!root.current?.contains(document.activeElement);
     return actions.ack(c.id, latest.id).then(() => had && refocus(list, ['.ch-pin .ch-ack:not([disabled])', `[data-ch="${c.id}"]`]));
   };
-  return <section ref={root} className="card ch-pin k-brand" aria-label="Anunț de confirmat">
+  return <section ref={root} className={cx('card ch-pin k-brand', selected && 'sel')} aria-label="Anunț de confirmat">
     <button
       type="button"
       className="ch-pin-main"
       data-ch={c.id}
+      aria-current={selected ? 'true' : undefined}
       onClick={() => actions.goToChannel(c.id)}
       aria-label={`Deschide anunțurile. ${author}, ${clockTime(latest.created_at)}: ${latest.text}`}
     >
@@ -447,7 +468,10 @@ function sameGroup(a: Message | undefined, b: Message | undefined, pending: Stat
   return Math.abs(ts(a.created_at) - ts(b.created_at)) < GROUP_MS && sameDay(a.created_at, b.created_at);
 }
 
-function Thread({ id }: { id: string }) {
+export interface HeadProps { s: State; c: Channel | null; onBack: () => void; headRef: RefObject<HTMLElement | null> }
+
+// `head`: the header component (the web layout draws its own: no back button, the incident's context).
+export function Thread({ id, head: Head = ThreadHead }: { id: string; head?: ComponentType<HeadProps> }) {
   const s = useStore((x) => x);
   const me = s.meId;
   const c = s.channels[id] ?? null;
@@ -592,7 +616,7 @@ function Thread({ id }: { id: string }) {
     aria-label={`Conversație: ${titleOf(s, c)}`}
     onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) back(); }}
   >
-    <ThreadHead s={s} c={c} onBack={back} headRef={head} />
+    <Head s={s} c={c} onBack={back} headRef={head} />
     <div className="th-body">
       <div className="th-scroll" ref={sc} onScroll={onScroll}>
         <div className="th-list" ref={inner} role="log" aria-live="polite" aria-relevant="additions" aria-label="Mesaje">
@@ -628,12 +652,13 @@ function Thread({ id }: { id: string }) {
   </div>;
 }
 
-function ThreadHead({ s, c, onBack, headRef }: { s: State; c: Channel | null; onBack: () => void; headRef: RefObject<HTMLElement | null> }) {
+// What a thread's header says: the title, the line under it, and the task behind an incident I can open.
+export function headInfo(s: State, c: Channel | null) {
   const me = s.meId;
   const partner = partnerId(c, me);
   let title = titleOf(s, c);
-  let sub = null;
-  let action = null;
+  let sub: ReactNode = null;
+  let task: Task | null = null;
   if (c && c.kind === 'incident') {
     const i = incidentInfo(s, c);
     const t = i.task;
@@ -648,8 +673,7 @@ function ThreadHead({ s, c, onBack, headRef }: { s: State; c: Channel | null; on
         <span className="th-st">{status}</span>
       </>
       : status;
-    if (t && !c.archived && sel.myTasks(s).some((x) => x.id === t.id))
-      action = <Button title="Sarcina" icon="task" variant="secondary" size="xs" className="th-act" label="Deschide sarcina" onClick={() => actions.focus(t.id)} />;
+    if (t && !c.archived && sel.myTasks(s).some((x) => x.id === t.id)) task = t;
   } else if (c && partner) {
     const p = sel.person(s, partner);
     const st = statusOf(p) ?? 'offline';
@@ -661,11 +685,16 @@ function ThreadHead({ s, c, onBack, headRef }: { s: State; c: Channel | null; on
       : null;
   } else if (isBroadcast(c)) sub = 'Pentru tot staff-ul, de la coordonatori';
   else if (c) sub = deN(c.member_ids?.length ?? 0, 'membru', 'membri');
+  return { title, sub, task };
+}
+
+function ThreadHead({ s, c, onBack, headRef }: HeadProps) {
+  const { title, sub, task } = headInfo(s, c);
   return <header className="th-head" ref={headRef}>
     <IconButton icon="left" label="Înapoi la conversații" variant="plain" size={40} iconSize={24} onClick={onBack} />
     {c ? <ChannelAvatar s={s} c={c} size={38} dot={false} /> : null}
     <div className="th-id"><h1 className="th-title">{title}</h1>{sub ? <div className="th-sub">{sub}</div> : null}</div>
-    {action}
+    {task ? <Button title="Sarcina" icon="task" variant="secondary" size="xs" className="th-act" label="Deschide sarcina" onClick={() => actions.focus(task.id)} /> : null}
   </header>;
 }
 
