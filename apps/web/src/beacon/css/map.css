@@ -26,14 +26,6 @@
 
 .scr-map .mp-layers-wrap { position: relative; flex: none; }
 .scr-map .mp-layers-wrap > .ibtn[aria-pressed=true] { background: var(--ink); color: var(--on-ink); border-color: transparent; }
-.scr-map .mp-layers { position: absolute; z-index: 50; top: calc(100% + 10px); right: 0; width: 272px; padding: 6px; border-radius: 24px; background: var(--glass-strong); transform-origin: 92% 0; animation: mp-pop .2s var(--ease-out); }
-@keyframes mp-pop { from { opacity: 0; transform: scale(.94) translateY(-6px); } }
-.scr-map .mp-lyr { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 10px; border-radius: 18px; cursor: pointer; transition: background-color .12s; }
-.scr-map .mp-lyr:active { background: var(--fill-press); }
-.scr-map .mp-lyr + .mp-lyr::before { content: ""; position: absolute; top: 0; left: 58px; right: 10px; height: 1px; background: var(--line); }
-.scr-map .mp-lyr-ic { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--k-tint); color: var(--k); }
-.scr-map .mp-lyr-t { display: block; font-size: 16px; line-height: 21px; font-weight: 600; letter-spacing: -0.01em; }
-.scr-map .mp-lyr-s { display: block; font-size: 13px; line-height: 17px; font-weight: 500; color: var(--text-2); }
 
 .scr-map .mp-legend { padding: 11px 14px 11px; border-radius: 22px; background: var(--glass-strong); animation: mp-fade .2s var(--ease-out); }
 @keyframes mp-fade { from { opacity: 0; transform: translateY(-4px); } }
@@ -144,19 +136,9 @@
 .scr-map .mp-top::before { content: ""; position: absolute; z-index: -1; left: -16px; right: -16px; top: calc(-6px - var(--safe-top)); bottom: -76px; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 88%, transparent) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 62%, transparent 100%); pointer-events: none; }
 .scr-map .map-layer img:first-child, .scr-map .map-patch { filter: brightness(calc(1 - var(--map-dim))); }
 
-/* ------------------------------------------------------------------ the heatmap's time (HeatTime.tsx), in the layers menu and over the map */
-.ht { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.ht-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; border-radius: 22px; background: var(--fill); }
-.ht-seg button { position: relative; height: 38px; padding: 0 2px; border: 0; border-radius: 19px; background: none; color: var(--text-2); font-size: 14px; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; cursor: pointer; transition: background-color .16s, color .16s; }
+/* ------------------------------------------------------------------ the heatmap's time (HeatTime.tsx): the pill under the legend and the layers panel */
 .ht-seg button::after { content: ""; position: absolute; inset: -3px 0; }
 .ht-seg button[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
-.ht-night { position: relative; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 16px; background: var(--fill); font-size: 14px; font-weight: 500; }
-.ht-night span { color: var(--text-2); }
-.ht-night select { flex: 1; width: 0; height: 46px; margin: 0 -28px 0 0; padding: 0 28px 0 0; border: 0; background: none; color: var(--text); font: 600 15px/20px var(--font); text-overflow: ellipsis; appearance: none; cursor: pointer; }
-.ht-night option { background: var(--card); color: var(--text); }
-.ht-night svg { flex: none; pointer-events: none; }
-.ht-hour { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; }
-.ht-hour input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .app .ht-said { margin: 0 2px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
 .app.theme-light .ht-said.bad { color: #B42318; }
 .app.theme-dark .ht-said.bad { color: #FF8A7E; }
@@ -165,9 +147,30 @@
 .scr-map .ht-pill::after { content: ""; position: absolute; inset: -3px 0; }
 .scr-map .ht-pill b { font-weight: 650; }
 .scr-map .ht-pill.moved { background: var(--ink); color: var(--on-ink); border-color: transparent; }
-.scr-map .ht-card { padding: 12px 16px 16px; }
-.ht-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.scr-map .mp-layers { width: 312px; }
-.scr-map .mp-lyr-time { padding: 2px 8px 14px; }
-.scr-map .mp-lyr-time + .mp-lyr::before { content: ""; position: absolute; top: 0; left: 58px; right: 10px; height: 1px; background: var(--line); }
 .scr-map .mp-row-now { color: var(--text-2); font-weight: 500; }
+.scr-map .op-topbtns > .ibtn[aria-pressed=true] { background: var(--ink); color: var(--on-ink); border-color: transparent; }
+.scr-map .lp { padding: 10px 12px 12px; }
+.lp-top { display: flex; align-items: center; gap: 8px; }
+.lp-chips { flex: 1; min-width: 0; display: flex; gap: 6px; margin: -4px 0 -4px -12px; padding: 4px 8px 4px 12px; overflow-x: auto; scrollbar-width: none; -webkit-mask: linear-gradient(to right, #000 calc(100% - 18px), transparent); mask: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
+.lp-chips::-webkit-scrollbar { display: none; }
+.lp-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 13px 0 11px; border: 0; border-radius: 20px; background: var(--fill); color: var(--text-2); font-size: 14px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; cursor: pointer; transition: background-color .16s, color .16s; }
+.lp-chip[aria-pressed=true] { background: var(--k-tint); color: var(--k-ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--k) 45%, transparent); }
+.ht { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
+.ht-when { display: flex; gap: 8px; }
+.ht-seg { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; border-radius: 20px; background: var(--fill); }
+.ht-seg button { position: relative; height: 34px; padding: 0 2px; border: 0; border-radius: 17px; background: none; color: var(--text-2); font-size: 14px; font-weight: 600; letter-spacing: -0.015em; white-space: nowrap; cursor: pointer; transition: background-color .16s, color .16s; }
+.ht-night { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 12px 0 14px; border-radius: 20px; background: var(--fill); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ht-night select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.ht-night:focus-within { outline: 2px solid var(--me); outline-offset: 2px; }
+.ht-night option { background: var(--card); color: var(--text); }
+.ht-hour { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 2px 0; padding: 0 4px; border-radius: 22px; font-size: 17px; }
+.ht-hour input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; touch-action: none; }
+/* The hour is being dragged: only the heat, the number of people, the slider and its hour stay. */
+.scr-map .mp-toprow, .scr-map .ht-pills, .scr-map .op-views, .scr-map .op-ctrls, .scr-map .mp-ctrls, .scr-map .lp-top, .scr-map .ht-when, .scr-map .ht-said, .scr-map .mp-scale, .m3-sky, .app .tabbar { transition: opacity .18s; }
+.scr-map.sliding :is(.mp-toprow, .ht-pills, .op-views, .op-ctrls, .mp-ctrls, .lp-top, .ht-when, .ht-said, .mp-scale, .op-notice, .m3-sky), .app:has(.screen:not([hidden]) .scr-map.sliding) .tabbar { opacity: 0; pointer-events: none; }
+.scr-map .lp, .scr-map .ht-hour { transition: background-color .18s, box-shadow .18s; }
+.scr-map.sliding .lp { background: transparent; box-shadow: none; }
+.scr-map.sliding .ht-hour { background: var(--card); box-shadow: 0 0 0 10px var(--card), 0 10px 34px 8px rgba(0, 0, 0, .22); }
+/* Only the number stays of the legend. */
+.scr-map .mp-legend { clip-path: inset(-40px -40px -40px round 22px); transition: clip-path .18s; }
+.scr-map.sliding .mp-legend:not(.op-legend) { clip-path: inset(0 0 62px round 22px); }

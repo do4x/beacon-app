@@ -5,7 +5,6 @@ import { api } from "../../lib/api.ts";
 import { WINDOW_MIN } from "../../lib/opsLabels.ts";
 import type { GridMode, Layers } from "../../lib/useCameras.ts";
 import { serverNow } from "../clock.ts";
-import { HeatControls } from "../HeatTime.tsx";
 import { deN, fmtNum } from "../labels.ts";
 import type { OpsTab } from "../types.ts";
 import { Button, Chip, Empty, Icon, List, Pills, Section, Segmented, Sheet, Switch, cx, useTick } from "../ui.tsx";
@@ -28,31 +27,20 @@ const GRID: { value: GridMode; label: string }[] = [{ value: "off", label: "Ascu
 type Single = Exclude<keyof Layers, "grid">;
 
 export function LayersSheet({ open, onClose, tab }: { open: boolean; onClose: () => void; tab: OpsTab }) {
-  return <Sheet open={open} onClose={onClose} title="Ce arată harta" tall>{tab === "signals" ? null : <LayersBody tab={tab} />}</Sheet>;
+  return <Sheet open={open} onClose={onClose} title="Vedere și plan" tall={tab === "cameras"}>{tab === "signals" ? null : <LayersBody tab={tab} />}</Sheet>;
 }
 function LayersBody({ tab }: { tab: MapTab }) {
   const { ui, setMap, setUi, set3d, cams, staff, demo, open } = useOps();
-  const m = ui.maps[tab], is3d = ui.mode3d === tab;
+  const is3d = ui.mode3d === tab;
   const { layers, setLayers } = cams;
-  const heat = tab === "cameras" ? layers.heat : m.heat;
   const plan: [Single, string, string][] = [["cams", "Toate camerele", "camera"], ["fov", "Teren acoperit", "eye"], ["blind", "Zone oarbe", "alert"],
     ...(is3d ? [["frustums", "Câmpul fiecărei camere", "signal"]] : [["suggestions", "Sugestii de camere", "plus"], ["obstacles", "Obstacole", "lock"], ["mounts", "Puncte de montare", "pin"]]) as [Single, string, string][]];
   return (
     <div className="op-sheet">
-      <div className="card op-heat">
-        <Toggle icon="flame" kind="aglomeratie" title="Aglomerație" sub="Densitatea mulțimii" on={heat} set={(on) => { if (tab === "cameras" || is3d) setLayers((l) => ({ ...l, heat: on })); if (tab !== "cameras") setMap(tab, { heat: on }); }} />
-        {heat ? <div className="op-heat-time"><HeatControls f={cams.forecast} /></div> : null}
-      </div>
-      <div className="op-two" style={{ marginTop: 14 }}>
+      <div className="op-two">
         <Segmented label="Tipul hărții" value={is3d ? "3d" : "2d"} onChange={(v) => set3d(v === "3d" ? tab : null)} options={[{ value: "2d", label: "2D" }, { value: "3d", label: "3D" }]} />
         {is3d ? null : <Segmented label="Fundal" value={ui.satellite ? "sat" : "map"} onChange={(v) => setUi({ satellite: v === "sat" })} options={[{ value: "map", label: "Ilustrație" }, { value: "sat", label: "Satelit" }]} />}
       </div>
-      {is3d ? null : <List style={{ marginTop: 12 }}>
-        <Toggle icon="signal" kind="warn" title="Presiune pe zone" sub={`Mesaje și incidente, ultimele ${WINDOW_MIN} minute`} on={m.zones} set={(zones) => setMap(tab, { zones })} />
-        <Toggle icon="music" kind="tehnic" title="Scene" sub="Cine cântă acum" on={m.stages} set={(stages) => setMap(tab, { stages })} />
-        <Toggle icon="users" kind="me" title="Echipă" sub={`${deN(staff.people.filter((p) => p.on_shift).length, "coleg", "colegi")} în tură`} on={m.team} set={(team) => setMap(tab, { team, ...(team ? {} : { mate: null }) })} />
-      </List>}
-
       {tab === "cameras" ? <Section title="Planul de camere">
         <List>{plan.map(([k, title, icon]) => <Toggle key={k} icon={icon} kind="neutral" title={title} on={layers[k]} set={(on) => setLayers((l) => ({ ...l, [k]: on }))} />)}</List>
         <h3 className="op-label">Grila, 5 × 5 m</h3>

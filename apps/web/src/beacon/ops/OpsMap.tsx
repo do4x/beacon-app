@@ -1,7 +1,7 @@
 "use client";
 // Alerte, Incidente, Camere: the same full-screen map as the team's, each with its own question. Glass header on top,
 // the crowd's legend under it, round controls, one card at the bottom. Everything else opens in a sheet.
-import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { pointInPolygon } from "../../../../../packages/shared/geo.ts";
 import { hhmm, shortStage, stagesOf } from "../../../../../packages/shared/lineup.ts";
 import { pressureColor } from "../../../../../packages/shared/pressure.ts";
@@ -9,7 +9,7 @@ import { alertMeta } from "../../lib/opsLabels.ts";
 import { COL, REASON, VIEWS, camSpot, fmt, type CamView } from "../../lib/useCameras.ts";
 import { serverNow } from "../clock.ts";
 import { STATUS, deptMeta } from "../labels.ts";
-import { HeatCard, HeatPill } from "../HeatTime.tsx";
+import { HeatPill, LayersPanel, type LayerChip } from "../HeatTime.tsx";
 import { MAP, MapView, type Frame, type Pin, type Shape } from "../MapView.tsx";
 import { Legend, MateCard } from "../screens/MapScreen.tsx";
 import { sel, setState, useScheme, useStore } from "../store.ts";
@@ -36,7 +36,9 @@ function OpsMap({ tab }: { tab: MapTab }) {
   const s = useStore((x) => x);
   const scheme = useScheme();
   const m = ui.maps[tab];
-  const { root, topRef, cardRef, pad } = useOverlays();
+  const [panel, setPanel] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const { root, topRef, cardRef, pad } = useOverlays(panel);
   const is3d = ui.mode3d === tab;
   const me = sel.me(s);
   const myPos = me?.last_gps?.x != null ? me.last_gps : null;
@@ -47,10 +49,27 @@ function OpsMap({ tab }: { tab: MapTab }) {
   const mate = m.mate ? sel.person(s, m.mate) : null;
   const { plan, layers, selected, down } = cams;
 
-  // The heatmap's hour, in the card slot until something else on the map is picked.
+  // The layers panel, in the card slot until something on the map is picked.
   const heatOn = tab === "cameras" ? layers.heat : m.heat;
-  const [timing, setTiming] = useState(false);
-  useEffect(() => setTiming(false), [m.item, m.zone, m.mate, selected, heatOn]);
+  const picked = useRef<(string | null)[]>([]);
+  useEffect(() => {
+    const now = [m.item, m.zone, m.mate, selected], before = picked.current;
+    picked.current = now;
+    if (now.some((x, i) => x && x !== before[i])) setPanel(false); // not when a card closes
+  }, [m.item, m.zone, m.mate, selected]);
+  const closePanel = () => {
+    if (cardRef.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>(".op-topbtns button")?.focus({ preventScroll: true });
+    setPanel(false);
+  };
+  const openPanel = () => { if (panel) return closePanel(); if (m.mate) setMap(tab, { mate: null }); setPanel(true); };
+  const chips: LayerChip[] = [
+    { key: "heat", icon: "flame", kind: "aglomeratie", label: "Aglomerație", on: heatOn, set: (heat) => { if (tab === "cameras" || is3d) cams.setLayers((l) => ({ ...l, heat })); if (tab !== "cameras") setMap(tab, { heat }); } },
+    ...(is3d ? [] : [
+      { key: "team", icon: "users", kind: "me", label: "Echipă", on: m.team, set: (team: boolean) => setMap(tab, { team }) },
+      { key: "stages", icon: "music", kind: "tehnic", label: "Scene", on: m.stages, set: (stages: boolean) => setMap(tab, { stages }) },
+      { key: "zones", icon: "signal", kind: "warn", label: "Presiune pe zone", on: m.zones, set: (zones: boolean) => setMap(tab, { zones }) },
+    ]),
+  ];
 
   // ---------------------------------------------------------------- pins
   // Alerts and open cases on both maps (the other tab's are smaller and lead there), stages, cameras, the new incident.
@@ -115,7 +134,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
   })();
 
   const onTap = (p: Point) => {
-    if (timing) return setTiming(false);
+    if (panel) return closePanel();
     if (mate) return setMap(tab, { mate: null });
     if (tab === "cameras") { cams.select(null); if (!cams.cellClick(p)) cams.setCell(null); return; }
     if (tab === "incidents") return setUi({ draft: ui.draft ? null : p });
@@ -128,12 +147,12 @@ function OpsMap({ tab }: { tab: MapTab }) {
   const reveal = mate?.last_gps ? { x: mate.last_gps.x, y: mate.last_gps.y, key: mate.id } : null;
   const back = m.all && (tab === "cameras" ? selected != null : at != null); // from the whole festival to what is in front
 
-  return <div className={cx("scr-map op-map", `op-${tab}`, is3d && "is3d")} ref={root}>
+  return <div className={cx("scr-map op-map", `op-${tab}`, is3d && "is3d", dragging && "sliding")} ref={root}>
     <div className="mp-top" ref={topRef}>
       <div className="mp-toprow">
         <div className="mp-head glass"><h1 className="mp-title">{TITLE[tab]}</h1><div className="head-kicker"><Kicker /></div></div>
         <div className="op-topbtns">
-          <IconButton icon="layers" label="Straturi, oră și vedere 3D" variant="glass" size={48} iconSize={22} onClick={() => open("layers", tab)} />
+          <IconButton icon="layers" label="Straturi și ora aglomerației" variant="glass" size={48} iconSize={22} pressed={panel} onClick={openPanel} />
           <span className="op-me glass"><ProfileButton tab={tab} size={38} /></span>
         </div>
       </div>
@@ -141,7 +160,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
         {(Object.keys(VIEWS) as CamView[]).map((v) => <button key={v} type="button" role="radio" aria-checked={cams.view === v} onClick={() => { cams.setView(v); cams.setCell(null); }}>{VIEWS[v].label}</button>)}
       </div> : null}
       {heatOn ? <Legend heat={o.heat} /> : tab === "cameras" ? <PlanLegend /> : null}
-      {heatOn ? <HeatPill f={cams.forecast} open={timing} onOpen={() => setTiming(!timing)} /> : null}
+      {heatOn ? <HeatPill f={cams.forecast} open={panel} onOpen={openPanel} /> : null}
     </div>
     <div className="mp-bottom">
       <div className="op-ctrls">
@@ -156,7 +175,7 @@ function OpsMap({ tab }: { tab: MapTab }) {
       </div>
       <div className="mp-cardslot" ref={cardRef}>
         {s.notice ? <div className="op-notice"><Notice kind={s.notice.kind} icon={s.notice.icon} text={s.notice.text} action={<IconButton icon="close" label="Închide" size={28} iconSize={15} variant="plain" onClick={() => setState({ notice: null })} />} /></div> : null}
-        {timing && heatOn ? <HeatCard f={cams.forecast} onClose={() => setTiming(false)} />
+        {panel ? <LayersPanel chips={chips} f={cams.forecast} heat={heatOn} more={{ label: "Mai multe: 3D, satelit, camere", open: () => open("layers", tab) }} onDrag={setDragging} onClose={closePanel} />
           : mate ? <MateCard key={mate.id} s={s} p={mate} me={me} task={null} coordinator={false} onClose={() => setMap(tab, { mate: null })} />
           : tab === "cameras" ? <CamerasCard />
             : zone ? <ZoneCard zone={zone} onClose={() => look(tab, {})} />

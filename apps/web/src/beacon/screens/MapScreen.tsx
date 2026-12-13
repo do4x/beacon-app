@@ -7,8 +7,7 @@ import { kindOf, kindMeta, deptMeta, ROLE_WORD, STATUS, STATUS_COLOR, firstName,
 import { getState, useStore, sel, actions, useScheme } from "../store.ts";
 import { cx, Icon, Button, IconButton, Chip, KindBadge, Avatar, Fig, Switch, Kicker } from "../ui.tsx";
 import { useOverlays } from "../useOverlays.ts";
-import { HeatCard, HeatControls, HeatPill, useHeatAt } from "../HeatTime.tsx";
-import type { ForecastCtl } from "../../lib/useForecast.ts";
+import { HeatPill, LayersPanel, useHeatAt } from "../HeatTime.tsx";
 import { zoneAt, metres } from "../places.ts";
 import { MapView, MAP, heatClass } from "../MapView.tsx";
 import type { Person, Task, Route, Hotspot, Heat, State, StaffStatus, Point, MapFocus } from "../types.ts";
@@ -60,10 +59,9 @@ export function MapScreen() {
   const heat = s.heat;
   const { forecast, heat: shown } = useHeatAt(heat, heatOn);
   const [layersOpen, setLayersOpen] = useState(false);
-  const [timeOpen, setTimeOpen] = useState(false);
-  const timing = timeOpen && heatOn;
+  const [dragging, setDragging] = useState(false);
 
-  const { root, topRef, cardRef, pad } = useOverlays();
+  const { root, topRef, cardRef, pad } = useOverlays(layersOpen);
 
   // People: the crew on my task always (part of the task), everyone else on shift with the team layer.
   const workers = (task?.assignees || []).filter((a) => a.role === 'worker' && a.staff_id !== s.meId);
@@ -166,7 +164,6 @@ export function MapScreen() {
     const m = getState().map;
     if (m.focus !== 'auto' || m.mate) actions.setMap({ focus: 'auto', mate: null });
     setLayersOpen(false);
-    setTimeOpen(false);
   }, [s.meId, task?.id]);
   // Closing a card or the menu gives the keyboard focus back to what opened it (after the re-render).
   const refocus = (...sels: string[]) => setTimeout(() => {
@@ -177,7 +174,6 @@ export function MapScreen() {
   const openMate = (id: string, from: 'pin' | 'chip') => {
     openedFrom.current = from;
     setLayersOpen(false);
-    setTimeOpen(false);
     actions.setMap({ mate: id });
   };
   const closeMate = () => {
@@ -186,23 +182,23 @@ export function MapScreen() {
     if (inCard) refocus(openedFrom.current === 'chip' ? `.mp-crew-chip[data-mate="${mateId}"]` : `.mate-btn[data-id="${mateId}"]`, '.map');
   };
   const closeLayers = () => {
-    const inMenu = root.current?.querySelector('.mp-layers')?.contains(document.activeElement);
+    const inMenu = cardRef.current?.contains(document.activeElement);
     setLayersOpen(false);
     if (inMenu) refocus('.mp-layers-wrap button');
   };
-  const closeTime = () => {
-    const inCard = cardRef.current?.contains(document.activeElement);
-    setTimeOpen(false);
-    if (inCard) refocus('.ht-pill');
+  // The panel takes the card's place: an open colleague goes.
+  const openLayers = () => {
+    if (layersOpen) return closeLayers();
+    if (mateId) actions.setMap({ mate: null });
+    setLayersOpen(true);
   };
   const onTap = () => {
     if (layersOpen) closeLayers();
-    else if (timing) closeTime();
     else if (mateId) closeMate();
   };
   useEffect(() => {
-    if (!layersOpen && !timing && !mateId) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (layersOpen) closeLayers(); else if (timing) closeTime(); else closeMate(); } };
+    if (layersOpen || !mateId) return; // the panel listens for itself
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMate(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -217,7 +213,7 @@ export function MapScreen() {
   const teamCount = s.ops.people.filter((p) => p.id !== s.meId && p.on_shift !== false && p.status !== 'offline' && p.last_gps?.x != null).length;
 
   // The overlays come before the map in the DOM, so the keyboard reaches them before the many pins.
-  return <div className="scr-map" ref={root}>
+  return <div className={cx('scr-map', dragging && 'sliding')} ref={root}>
     <div className="mp-top" ref={topRef}>
       <div className="mp-toprow">
         <div className="mp-head glass"><h1 className="mp-title">Hartă</h1><div className="head-kicker"><Kicker /></div></div>
@@ -229,13 +225,12 @@ export function MapScreen() {
             size={48}
             iconSize={22}
             pressed={layersOpen}
-            onClick={() => { setLayersOpen((o) => !o); }}
+            onClick={openLayers}
           />
-          {layersOpen ? <Layers heatOn={heatOn} teamOn={teamOn} teamCount={teamCount} forecast={forecast} /> : null}
         </div>
       </div>
       {heatOn ? <Legend heat={shown} /> : null}
-      {heatOn ? <HeatPill f={forecast} open={timing} onOpen={() => { setLayersOpen(false); setTimeOpen(!timing); }} /> : null}
+      {heatOn ? <HeatPill f={forecast} open={layersOpen} onOpen={openLayers} /> : null}
     </div>
     <div className="mp-bottom">
       <div className="mp-ctrls">
@@ -250,8 +245,11 @@ export function MapScreen() {
         {myPos ? <IconButton icon="locate" label="Centrează pe mine" variant="glass" size={48} iconSize={22} onClick={() => reframe('me')} /> : null}
       </div>
       <div className="mp-cardslot" ref={cardRef}>
-        {timing
-          ? <HeatCard f={forecast} onClose={closeTime} />
+        {layersOpen
+          ? <LayersPanel f={forecast} heat={heatOn} onDrag={setDragging} onClose={closeLayers} chips={[
+            { key: 'heat', icon: 'flame', kind: 'aglomeratie', label: 'Aglomerație', on: heatOn, set: (heat) => actions.setMap({ heat }) },
+            { key: 'team', icon: 'users', kind: 'me', label: teamCount ? `Echipă ${teamCount}` : 'Echipă', on: teamOn, set: (team) => actions.setMap({ team }) },
+          ]} />
           : mate
           ? <MateCard key={mate.id} s={s} p={mate} me={me} task={task} coordinator={coordinator} onClose={closeMate} />
           : task
@@ -299,26 +297,6 @@ export function MapScreen() {
       minBox={[340, 300]}
       label={task ? `Harta festivalului: tu, ${coordinator ? 'incidentul pe care îl supervizezi' : 'traseul până la sarcină'}${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}` : `Harta festivalului: tu${heatOn ? ', aglomerația' : ''}${teamOn ? ', colegii' : ''}`}
     />
-  </div>;
-}
-
-// ------------------------------------------------------------------ layers menu
-function Layers({ heatOn, teamOn, teamCount, forecast }: { heatOn: boolean; teamOn: boolean; teamCount: number; forecast: ForecastCtl }) {
-  return <div className="mp-layers glass" role="group" aria-label="Straturi">
-    <label className="mp-lyr" htmlFor="mp-lyr-heat">
-      <span className="mp-lyr-ic k-aglomeratie"><Icon name="flame" size={19} stroke={2} /></span>
-      <span className="grow"><span className="mp-lyr-t">Aglomerație</span><span className="mp-lyr-s">Densitatea mulțimii</span></span>
-      <Switch id="mp-lyr-heat" checked={heatOn} label="Aglomerație" onChange={(v) => actions.setMap({ heat: v })} />
-    </label>
-    {heatOn ? <div className="mp-lyr-time"><HeatControls f={forecast} /></div> : null}
-    <label className="mp-lyr" htmlFor="mp-lyr-team">
-      <span className="mp-lyr-ic k-me"><Icon name="users" size={19} stroke={2} /></span>
-      <span className="grow">
-        <span className="mp-lyr-t">Echipă</span>
-        <span className="mp-lyr-s">{teamCount ? `${deN(teamCount, 'coleg', 'colegi')} în tură` : 'Niciun coleg în tură'}</span>
-      </span>
-      <Switch id="mp-lyr-team" checked={teamOn} label="Echipă" onChange={(v) => actions.setMap({ team: v, ...(v ? {} : { mate: null }) })} />
-    </label>
   </div>;
 }
 
