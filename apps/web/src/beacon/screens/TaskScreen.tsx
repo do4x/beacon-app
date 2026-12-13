@@ -57,7 +57,7 @@ function TaskView({ s, me, task }: { s: State; me: Person; task: Task }) {
 
 const capital = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
-function Hero({ s, task, step, route, coordinator, mine }: { s: State; task: Task; step: number; route: Route | null; coordinator: boolean; mine: Assignee | undefined }) {
+export function Hero({ s, task, step, route, coordinator, mine }: { s: State; task: Task; step: number; route: Route | null; coordinator: boolean; mine: Assignee | undefined }) {
   const k = kindOf(task.type);
   const meta = kindMeta(task.type);
   const urgent = task.priority === 'urgent';
@@ -108,7 +108,7 @@ function Hero({ s, task, step, route, coordinator, mine }: { s: State; task: Tas
 }
 
 // The walking route on the real map: the "picture" of the task. Opens the Hartă tab.
-function RouteCard({ s, me, task }: { s: State; me: Person; task: Task }) {
+export function RouteCard({ s, me, task }: { s: State; me: Person; task: Task }) {
   const scheme = useScheme();
   const route = sel.route(s, task);
   if (task.x == null || task.y == null)
@@ -150,7 +150,8 @@ function RouteCard({ s, me, task }: { s: State; me: Person; task: Task }) {
   </button>;
 }
 
-function Links({ s, task, coordinator }: { s: State; task: Task; coordinator: boolean }) {
+/** `chat={false}` leaves the incident chat row out (the web page shows the conversation in its own card). */
+export function Links({ s, task, coordinator, chat: withChat = true }: { s: State; task: Task; coordinator: boolean; chat?: boolean }) {
   const [opening, setOpening] = useState(false);
   const chat = task.channel_id ? s.channels[task.channel_id] : null;
   const last = task.channel_id ? sel.lastMessage(s, task.channel_id) : null;
@@ -159,7 +160,7 @@ function Links({ s, task, coordinator }: { s: State; task: Task; coordinator: bo
   const preview = last ? (last.kind === 'system' ? last.text : `${firstName(sel.person(s, last.author_id)?.name ?? last.author_id)}: ${last.text}`) : 'Echipa și coordonatorul';
   return <div className="mt12">
     <List>
-      {chat && !coordinator ? <Row icon="chat" kind={kindOf(task.type)} title="Chatul incidentului" sub={preview} badge={unread} onClick={() => actions.goToChannel(chat.id)} /> : null}
+      {chat && !coordinator && withChat ? <Row icon="chat" kind={kindOf(task.type)} title="Chatul incidentului" sub={preview} badge={unread} onClick={() => actions.goToChannel(chat.id)} /> : null}
       {coord ? <Row
       icon="person"
       kind="brand"
@@ -173,7 +174,7 @@ function Links({ s, task, coordinator }: { s: State; task: Task; coordinator: bo
   </div>;
 }
 
-function OtherTasks({ s, task, myTasks }: { s: State; task: Task; myTasks: Task[] }) {
+export function OtherTasks({ s, task, myTasks }: { s: State; task: Task; myTasks: Task[] }) {
   const rest = myTasks.filter((t) => t.id !== task.id);
   return <Section title={`Alte sarcini · ${rest.length}`}>
     <List>
@@ -193,7 +194,7 @@ function OtherTasks({ s, task, myTasks }: { s: State; task: Task; myTasks: Task[
   </Section>;
 }
 
-function Team({ s, task }: { s: State; task: Task }) {
+export function Team({ s, task }: { s: State; task: Task }) {
   return <Section title="Echipa pe incident">
     <List>
       {task.assignees.map((a) => {
@@ -216,24 +217,29 @@ function Team({ s, task }: { s: State; task: Task }) {
   </Section>;
 }
 
-function History({ task }: { task: Task }) {
+/** `fmt`: how an event's text is shown (the web page shortens the server's wording); `limit`: events before "Tot". */
+export function History({ task, fmt = noEmoji, limit = 4 }: { task: Task; fmt?: (text: string) => string; limit?: number }) {
   const [all, setAll] = useState(false);
   const events = useMemo(() => [...(task.events ?? [])].reverse(), [task.events]);
   if (!events.length) return null;
-  const shown = all ? events : events.slice(0, 4);
-  return <Section title="Istoric" action={events.length > 4 ? (all ? 'Mai puțin' : `Tot (${events.length})`) : null} onAction={() => setAll((v) => !v)}>
+  const shown = all ? events : events.slice(0, limit);
+  return <Section title="Istoric" action={events.length > limit ? (all ? 'Mai puțin' : `Tot (${events.length})`) : null} onAction={() => setAll((v) => !v)}>
     <div className={cx('card timeline', `k-${kindOf(task.type)}`)}>
       {shown.map((e, i) => <div key={`${e.at}${i}`} className={cx('tl', i === 0 && 'first')}>
         <span className="tl-time tnum">{clockTime(e.at)}</span>
         <span className="tl-rail"><span className="tl-dot" /></span>
-        <span className="tl-text">{noEmoji(e.text)}</span>
+        <span className="tl-text">{fmt(e.text)}</span>
       </div>)}
     </div>
   </Section>;
 }
 
 // ------------------------------------------------------------------ idle
-function IdleView({ s, me }: { s: State; me: Person }) {
+export type IdleInfo = ReturnType<typeof idleInfo>;
+
+/** Everything the idle view says, worked out once: the phone's IdleView and the web page both read it. `web`: the
+ *  page is on a computer, so the sentence does not promise a vibrating phone. */
+export function idleInfo(s: State, me: Person, web = false) {
   const paused = me.status === 'pauza';
   const off = !me.on_shift || me.status === 'offline';
   const coordinator = me.role === 'coordinator';
@@ -260,73 +266,96 @@ function IdleView({ s, me }: { s: State; me: Person }) {
         : ['Ești în pauză', 'Dispecerul te sare până revii. Colegii din zonă preiau sarcinile.']
       : coordinator
         ? ['Niciun incident activ', `${me.coordinator_level === 'head' ? 'Supervizezi tot festivalul' : `Supervizezi ${zones === 1 ? 'o zonă' : `${zones} zone`}`}. Ești adăugat automat pe incidentele urgente și pe escaladări.`]
-        : ['Aștepți o sarcină', 'Dispecerul îți trimite automat cea mai apropiată sarcină. Telefonul vibrează când apare.'];
+        : ['Aștepți o sarcină', web ? 'Dispecerul îți trimite automat cea mai apropiată sarcină. O vezi aici când apare.' : 'Dispecerul îți trimite automat cea mai apropiată sarcină. Telefonul vibrează când apare.'];
 
   const pending = (s.messages[BROADCAST_ID] || []).filter((m) => m.author_id !== s.meId && m.kind !== 'system' && !m.read_by?.[s.meId]);
   const latest = pending[pending.length - 1];
+  return { paused, off, coordinator, zoneFree, queue, onShift, k, progress, lh, lm, title, body, pending, latest };
+}
 
-  return <div className="idle-view">
-    <section className={cx('card hero idle', `k-${k}`)} aria-label="Starea ta">
-      <div className="t-foot c-2 center">{me.zone_name}{' · tura '}{clockTime(me.shift?.start)}–{clockTime(me.shift?.end)}</div>
-      <div className="idle-ring">
-        <Ring value={progress} size={196} stroke={15} kind={k} label={off ? 'În afara turei' : `${lh} ore și ${lm} minute rămase din tură`}>
-          {off
-            ? <Icon name="moon" size={34} stroke={1.8} className="c-2" />
-            : <>
-              <div className="ring-fig tnum">{lh ? <>{lh}<span className="unit">h</span>{' '}</> : null}{lm}<span className="unit">min</span></div>
-              <div className="t-foot c-2">rămase din tură</div>
-            </>}
-        </Ring>
-      </div>
-      <div className="center"><Chip label={off ? 'Offline' : STATUS[me.status]?.label} kind={k} dot live={k === 'ok'} /></div>
-      <h2 className="t-title2 center mt12">{title}</h2>
-      <p className="t-callout c-2 center idle-body">{body}</p>
-      {me.on_shift && me.status !== 'ocupat'
-        ? <div className="mt20">
-          {paused || me.status === 'offline'
-            ? <Button title="Revin la lucru" icon="check" onClick={() => actions.setStatus('liber')} />
-            : <Button title="Iau o pauză" icon="coffee" variant="secondary" onClick={() => actions.setStatus('pauza')} />}
-        </div>
-        : null}
-    </section>
-    <div className="tiles mt12">
-      <Tile icon="check" kind="ok" label="Rezolvate" value={me.stats?.tasks_done ?? 0} />
-      <Tile icon="users" kind="me" label="Liberi aici" value={zoneFree} />
-      <Tile icon="queue" kind={queue ? 'warn' : 'neutral'} label="În coadă" value={queue} />
+/** The shift ring, my state in a word and a sentence, and the pause / resume button. */
+export function IdleHero({ me, info, ring = 196 }: { me: Person; info: IdleInfo; ring?: number }) {
+  const { paused, off, k, progress, lh, lm, title, body } = info;
+  return <section className={cx('card hero idle', `k-${k}`)} aria-label="Starea ta">
+    <div className="t-foot c-2 center">{me.zone_name}{' · tura '}{clockTime(me.shift?.start)}–{clockTime(me.shift?.end)}</div>
+    <div className="idle-ring">
+      <Ring value={progress} size={ring} stroke={15} kind={k} label={off ? 'În afara turei' : `${lh} ore și ${lm} minute rămase din tură`}>
+        {off
+          ? <Icon name="moon" size={34} stroke={1.8} className="c-2" />
+          : <>
+            <div className="ring-fig tnum">{lh ? <>{lh}<span className="unit">h</span>{' '}</> : null}{lm}<span className="unit">min</span></div>
+            <div className="t-foot c-2">rămase din tură</div>
+          </>}
+      </Ring>
     </div>
-    {latest
-      ? <div className="card announce k-brand mt12">
-        <button type="button" className="announce-main" onClick={() => actions.goToChannel(BROADCAST_ID)} aria-label="Deschide anunțurile">
-          <KindBadge kind="brand" icon="megaphone" size={40} />
-          <span className="grow">
-            <span className="t-foot c-kink" style={{ display: 'block' }}>
-              {'Anunț nou · '}
-              {firstName(sel.person(s, latest.author_id)?.name ?? 'Coordonare')}
-              {', '}
-              {clockTime(latest.created_at)}
-            </span>
-            <span className="t-headline clamp2" style={{ display: 'block', marginTop: 2 }}>{latest.text}</span>
-          </span>
-        </button>
-        <div className="announce-foot">
-          <span className="t-foot c-2">{pending.length > 1 ? `Încă ${pending.length - 1} necitite` : 'Confirmă că l-ai citit'}</span>
-          <Button title="Am citit" icon="check" variant="tinted" size="xs" kind="brand" onClick={() => actions.ack(BROADCAST_ID, latest.id)} />
-        </div>
+    <div className="center"><Chip label={off ? 'Offline' : STATUS[me.status]?.label} kind={k} dot live={k === 'ok'} /></div>
+    <h2 className="t-title2 center mt12">{title}</h2>
+    <p className="t-callout c-2 center idle-body">{body}</p>
+    {me.on_shift && me.status !== 'ocupat'
+      ? <div className="mt20">
+        {paused || me.status === 'offline'
+          ? <Button title="Revin la lucru" icon="check" onClick={() => actions.setStatus('liber')} />
+          : <Button title="Iau o pauză" icon="coffee" variant="secondary" onClick={() => actions.setStatus('pauza')} />}
       </div>
       : null}
-    <Section title="Scurtături">
-      <List>
-        <Row
-          icon="megaphone"
-          kind="crit"
-          title="Raportează un incident"
-          sub="Devine sarcină pentru cel mai apropiat coleg"
-          onClick={() => actions.openSheet('report')}
-        />
-        <Row icon="map" kind="me" title="Harta festivalului" sub="Aglomerație și echipa în timp real" onClick={() => actions.setTab('map')} />
-        <Row icon="spark" kind="brand" title="Întreabă asistentul" sub="Sarcini, colegi, mesaje necitite" onClick={() => actions.setTab('assistant')} />
-      </List>
-    </Section>
-    <p className="t-foot c-2 center mt16">{deN(onShift, 'om', 'oameni')}{' în tură'}</p>
+  </section>;
+}
+
+export function IdleTiles({ me, info }: { me: Person; info: IdleInfo }) {
+  return <div className="tiles mt12">
+    <Tile icon="check" kind="ok" label="Rezolvate" value={me.stats?.tasks_done ?? 0} />
+    <Tile icon="users" kind="me" label="Liberi aici" value={info.zoneFree} />
+    <Tile icon="queue" kind={info.queue ? 'warn' : 'neutral'} label="În coadă" value={info.queue} />
+  </div>;
+}
+
+/** The newest announcement I have not confirmed, with its "Am citit". */
+export function Announce({ s, info }: { s: State; info: IdleInfo }) {
+  const { latest, pending } = info;
+  if (!latest) return null;
+  return <div className="card announce k-brand mt12">
+    <button type="button" className="announce-main" onClick={() => actions.goToChannel(BROADCAST_ID)} aria-label="Deschide anunțurile">
+      <KindBadge kind="brand" icon="megaphone" size={40} />
+      <span className="grow">
+        <span className="t-foot c-kink" style={{ display: 'block' }}>
+          {'Anunț nou · '}
+          {firstName(sel.person(s, latest.author_id)?.name ?? 'Coordonare')}
+          {', '}
+          {clockTime(latest.created_at)}
+        </span>
+        <span className="t-headline clamp2" style={{ display: 'block', marginTop: 2 }}>{latest.text}</span>
+      </span>
+    </button>
+    <div className="announce-foot">
+      <span className="t-foot c-2">{pending.length > 1 ? `Încă ${pending.length - 1} necitite` : 'Confirmă că l-ai citit'}</span>
+      <Button title="Am citit" icon="check" variant="tinted" size="xs" kind="brand" onClick={() => actions.ack(BROADCAST_ID, latest.id)} />
+    </div>
+  </div>;
+}
+
+export function Shortcuts() {
+  return <Section title="Scurtături">
+    <List>
+      <Row
+        icon="megaphone"
+        kind="crit"
+        title="Raportează un incident"
+        sub="Devine sarcină pentru cel mai apropiat coleg"
+        onClick={() => actions.openSheet('report')}
+      />
+      <Row icon="map" kind="me" title="Harta festivalului" sub="Aglomerație și echipa în timp real" onClick={() => actions.setTab('map')} />
+      <Row icon="spark" kind="brand" title="Întreabă asistentul" sub="Sarcini, colegi, mesaje necitite" onClick={() => actions.setTab('assistant')} />
+    </List>
+  </Section>;
+}
+
+function IdleView({ s, me }: { s: State; me: Person }) {
+  const info = idleInfo(s, me);
+  return <div className="idle-view">
+    <IdleHero me={me} info={info} />
+    <IdleTiles me={me} info={info} />
+    <Announce s={s} info={info} />
+    <Shortcuts />
+    <p className="t-foot c-2 center mt16">{deN(info.onShift, 'om', 'oameni')}{' în tură'}</p>
   </div>;
 }
