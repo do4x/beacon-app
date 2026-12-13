@@ -1,0 +1,138 @@
+/* Web page: Asistent (js/web/assistant.js). The phone's conversation parts keep their look from css/assistant.css
+   (the root carries .scr-assistant too); this file lays them out for a wide screen: a fixed page header, one
+   scrolling area with a centred conversation column and the composer docked at its bottom, and from 1280px up a
+   quiet "Context" rail. Everything is scoped under .wa. */
+
+.wa { --wa-col: 760px; --wa-rail: 300px; --wa-gap: 40px; --wa-over: 22px; --wa-lead: 22px; --wa-fade: 40px; --wa-dock-fade: 36px; }
+.wa > .glow { z-index: 0; }
+/* With the rail beside it, the conversation is not in the middle of the page: the state glow moves with it, so the
+   light sits above the orb and the column, not between the column and the rail. */
+@media (min-width: 1280px) {
+  .wa > .glow { left: calc((var(--wa-rail) + var(--wa-gap)) / -2); right: calc((var(--wa-rail) + var(--wa-gap)) / 2); }
+}
+
+/* ------------------------------------------------------------------ header: same place as on the other pages */
+/* The scrolling area below keeps room for its scrollbar; the header gives up the same width (--wa-bar, measured in
+   js/web/assistant.js on .wa-probe), so the title and the button line up with the columns under them. */
+.wa-probe { position: absolute; top: -99px; left: 0; width: 60px; height: 60px; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; visibility: hidden; }
+.wa .wa-head { position: relative; z-index: 2; flex: none; padding-right: var(--wa-bar, 0px); }
+.wa .wa-head .web-wrap { padding-bottom: 0; }
+.wa .wa-head .web-head { min-height: 110px; }
+.wa .wa-new { background: var(--card); padding: 0 18px 0 15px; transition: transform .12s var(--ease-out), background-color .15s, box-shadow .15s, opacity .2s; }
+.theme-light .wa .wa-new { box-shadow: var(--shadow-card); }
+.theme-dark .wa .wa-new { box-shadow: var(--card-ring); }
+
+/* ------------------------------------------------------------------ the scrolling area */
+/* The conversation slides under the header's bottom padding (--wa-over) and fades out there, just below the title
+   (a mask, so the glow behind stays whole). At rest the first turn and the rail start --wa-lead under the header,
+   clear of the fade. */
+.wa .wa-scroll { position: relative; z-index: 1; flex: 1; min-height: 0; margin-top: calc(-1 * var(--wa-over)); overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; scroll-padding-bottom: 150px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--bg) var(--wa-fade)); mask-image: linear-gradient(to bottom, transparent 0, var(--bg) var(--wa-fade)); }
+.wa .wa-wrap { min-height: 100%; padding-bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--wa-gap); }
+.wa .wa-conv { display: flex; flex-direction: column; min-height: 100%; container-type: inline-size; }
+.wa .wa-col { width: 100%; max-width: var(--wa-col); margin-left: auto; margin-right: auto; }
+.wa .wa-stage { flex: 1; display: flex; flex-direction: column; }
+
+/* ------------------------------------------------------------------ empty: orb, greeting, four suggestions */
+.wa .as-empty { flex: 1; min-height: 0; padding: calc(var(--wa-over) + 12px) 0 36px; }
+.wa .as-hero { width: 72px; height: 72px; }
+.wa .as-hello { margin-top: 22px; font-size: 32px; line-height: 38px; letter-spacing: -0.028em; text-wrap: balance; }
+.wa .as-lead { max-width: 600px; margin-top: 8px; font-size: 16px; line-height: 23px; text-wrap: balance; }
+.wa .as-sugg { margin-top: 32px; gap: 12px; }
+/* Two by two, the cards lie flat: glyph on the left, question and hint beside it. Four in a row, they stand. */
+.wa .as-card { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; min-height: 84px; padding: 16px; }
+.wa .as-card-ic { width: 40px; height: 40px; transition: background-color .15s, color .15s; }
+.wa .as-card-t { text-wrap: balance; }
+@container (min-width: 700px) {
+  .wa .as-sugg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wa .as-card { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; min-height: 140px; }
+  .wa .as-card-ic { width: 36px; height: 36px; }
+}
+@media (max-width: 1099px) {
+  .wa .as-sugg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wa .as-card { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; min-height: 84px; }
+  .wa .as-card-ic { width: 40px; height: 40px; }
+}
+
+/* ------------------------------------------------------------------ conversation */
+.wa .as-log { gap: 28px; padding: calc(var(--wa-over) + var(--wa-lead)) 0 16px; }
+.wa .as-me { max-width: min(76%, 560px); padding: 10px 16px 11px; text-wrap: pretty; }
+.wa .as-ai { grid-template-columns: 30px minmax(0, 1fr); column-gap: 14px; }
+.wa .as-mark { width: 30px; height: 30px; margin-top: -3px; }
+.wa .as-text { line-height: 25px; text-wrap: pretty; }
+.wa .as-text > p + p, .wa .as-text > p + ul, .wa .as-text > ul + p, .wa .as-text > ul + ul { margin-top: 10px; }
+.wa .as-text li::before { top: 10px; }
+.wa .as-acts { max-width: 460px; }
+.wa .as-turn > .notice { max-width: 560px; }
+
+/* ------------------------------------------------------------------ composer, docked at the bottom of the column */
+/* Solid behind the composer (nothing peeks past its round corners), then the conversation fades out above it. */
+.wa .wa-dock { position: sticky; bottom: 0; z-index: 5; flex: none; padding: var(--wa-dock-fade) 0 14px; background: linear-gradient(to top, var(--bg) 0, var(--bg) calc(100% - var(--wa-dock-fade)), color-mix(in srgb, var(--bg) 72%, transparent) calc(100% - var(--wa-dock-fade) * .62), color-mix(in srgb, var(--bg) 0%, transparent)); }
+.wa .as-composer { position: relative; left: auto; right: auto; bottom: auto; min-height: 60px; padding: 7px 7px 7px 22px; border-radius: 30px; }
+.wa .as-input { max-height: 200px; cursor: text; }
+.wa .wa-keys { margin-top: 10px; text-align: center; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); }
+
+/* The shell's notice ("Raport trimis…") sits at the bottom of the page, where this page has its composer and,
+   right above it, the newest answer with its receipt. While Asistent is the open page it shows in the header band
+   instead, between the title and "Conversație nouă", where it covers nothing. (Shell element, scoped to this tab;
+   see sharedRequests.) */
+
+/* ------------------------------------------------------------------ context rail */
+.wa .wa-rail { display: none; }
+@media (min-width: 1280px) {
+  .wa .wa-wrap { grid-template-columns: minmax(0, 1fr) var(--wa-rail); }
+  .wa .wa-rail { display: block; position: sticky; top: 0; align-self: start; max-height: calc(100vh - 110px + var(--wa-over)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; padding: calc(var(--wa-over) + var(--wa-lead)) 2px 24px; margin: 0 -2px; }
+}
+.wa .wa-rail-h { padding: 0 4px 14px; }
+.wa .wa-rail-s { margin-top: 4px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-2); text-wrap: pretty; }
+.wa .wa-ctx .row { min-height: 68px; padding: 12px 14px; gap: 12px; --inset: 66px; }
+/* No chevron, badge or spinner here: the empty trailing slot gives its room to the text. */
+.wa .wa-ctx .row-end { display: none; }
+.wa .wa-ctx .row-t { font-size: 15.5px; line-height: 20px; }
+.wa .wa-ctx .row-s { font-size: 13px; line-height: 18px; }
+.wa .wa-unit { margin-left: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
+/* While an answer is on its way a row does nothing; it keeps its look (the rail does not blink with every question). */
+.wa .wa-ctx.is-busy .row { cursor: default; }
+.wa .wa-ctx.is-busy .row:active { background: transparent; }
+
+/* ------------------------------------------------------------------ pointer: hover states */
+@media (hover: hover) {
+  .wa .as-card, .wa button.as-act, .wa .as-ref { transition: transform .12s var(--ease-out), background-color .15s, box-shadow .18s; }
+  .wa .as-card:hover { transform: translateY(-2px); }
+  .theme-light .wa .as-card:hover { box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 18px 32px -16px color-mix(in srgb, var(--ink) 26%, transparent); }
+  .theme-dark .wa .as-card:hover { background: var(--card-2); }
+  .wa .as-card:hover .as-card-ic { background: var(--ink); color: var(--on-ink); }
+  .wa .as-card:active { transform: scale(.98); }
+  .wa button.as-act:hover, .wa .as-ref:hover:not([disabled]) { transform: translateY(-1px); }
+  .theme-light .wa button.as-act:hover, .theme-light .wa .as-ref:hover:not([disabled]) { box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 26px -14px color-mix(in srgb, var(--ink) 26%, transparent); }
+  .theme-dark .wa button.as-act:hover, .theme-dark .wa .as-ref:hover:not([disabled]) { background: var(--card-2); }
+  .wa button.as-act:active { transform: scale(.985); }
+  .wa .as-ref:active:not([disabled]) { transform: scale(.96); }
+  .wa .as-ref:hover:not([disabled]) svg { color: var(--text); }
+  .wa button.as-act:hover .as-act-go { color: var(--text); }
+  .wa .as-send:hover:not([disabled]) { transform: scale(1.05); }
+  .wa .as-send:active:not([disabled]) { transform: scale(.92); }
+  .wa .wa-new:hover:not([disabled]) { background: var(--fill); }
+  .wa .wa-ctx:not(.is-busy) .row:hover { background: var(--card-2); }
+  .wa .wa-ctx:not(.is-busy) .row:active { background: var(--fill-press); }
+}
+
+/* ------------------------------------------------------------------ short windows: keep the greeting whole */
+@media (max-height: 700px) {
+  .wa { --wa-over: 14px; --wa-lead: 14px; --wa-fade: 26px; --wa-dock-fade: 26px; }
+  .wa .wa-head .web-head { min-height: 0; padding-top: 22px; padding-bottom: 14px; }
+  .wa .wa-rail { max-height: calc(100vh - 94px + var(--wa-over)); }
+  .wa .as-hero { width: 56px; height: 56px; }
+  .wa .as-hero svg { width: 24px; height: 24px; }
+  .wa .as-hello { margin-top: 14px; font-size: 28px; line-height: 34px; }
+  .wa .as-sugg { margin-top: 22px; }
+  .wa .wa-dock { padding-bottom: 12px; }
+  .wa .wa-keys { margin-top: 8px; }
+}
+@container (min-width: 700px) {
+  @media (max-height: 700px) and (min-width: 1100px) { .wa .as-card { min-height: 124px; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa .as-card, .wa .as-send, .wa .wa-new, .wa .as-card-ic, .wa .as-act, .wa .as-ref { transition: none; }
+  .wa .as-card:hover, .wa .as-send:hover:not([disabled]), .wa button.as-act:hover, .wa .as-ref:hover:not([disabled]) { transform: none; }
+}

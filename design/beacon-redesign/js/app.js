@@ -30,6 +30,8 @@
     { key: 'assistant', label: 'Asistent', icon: 'spark', hash: 'asistent' },
   ];
 
+  B.TABS = TABS;
+
   // Floating glass bar with a lens that springs to the active tab.
   function TabBar() {
     const s = B.useStore((x) => ({ tab: x.tab, tasks: x.tab === 'task' ? 0 : B.sel.myTasks(x).length, unread: B.sel.unread(x) }));
@@ -155,6 +157,9 @@
     </div>`;
   }
 
+  // The web layout (web.html, js/web/*) reuses these.
+  Object.assign(B, { MobileApp: App, TabBar, Toast, SheetHost });
+
   // ------------------------------------------------------------------ prototype panel (wide screens)
   const D = window.BEACON_DATA || {};
   const MY_TASK = () => B.sel.task(B.getState());
@@ -252,5 +257,6 @@
   if (fromHash()) B.setState({ tab: fromHash().key });
   window.addEventListener('hashchange', () => { const t = fromHash(); if (t && t.key !== B.getState().tab) B.setState({ tab: t.key, openChannel: null }); });
 
-  render(html`<${Stage} />`, document.getElementById('root'));
+  // web.html sets BEACON_WEB and renders its own shell (js/web/shell.js).
+  if (!window.BEACON_WEB) render(html`<${Stage} />`, document.getElementById('root'));
 })();

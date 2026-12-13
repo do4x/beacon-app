@@ -4,6 +4,9 @@ A clickable prototype of the redesigned Beacon staff app (`crowd-ops-mobile`). N
 in a browser (double-click works), or serve the folder (`npx serve design/beacon-redesign`). On a wide screen it
 shows a phone frame with a list of scenarios; on a phone it is the whole page.
 
+`web.html` is the same app as a website, laid out for a desktop screen (side menu, multi-column pages, dialogs).
+Under 900px wide it shows the phone layout, so one link works on any screen.
+
 Design rules: [DESIGN.md](DESIGN.md). Visual reference: the Bevel Health app (its screenshot stays local in
 `reference/`, it is not committed). Screenshots of the current design: `reference/before/`.
 
@@ -25,6 +28,12 @@ Design rules: [DESIGN.md](DESIGN.md). Visual reference: the Bevel Health app (it
 | `js/screens/*.js` | `B.Screens.task`, `.map`, `.chat`, `.assistant` |
 | `js/sheets/*.js` | `B.Sheets.profile`, `.report` (`.newdm` lives in `screens/chat.js`) |
 | `js/app.js` | Shell: theme, phone frame, tab bar, sheets host, new-task toast, scenarios panel |
+| `web.html` | The web app: same styles and scripts, plus `css/web*.css` and `js/web/*.js` |
+| `css/web.css` | Web frame: side menu, page scaffold, dialogs (the phone's sheets, centred), banner, notices |
+| `css/web-<page>.css` | One file per web page: `task`, `map`, `chat`, `assistant`, and `dialogs` |
+| `js/web/kit.js` | `B.Web.Page` (scrolling page with header), `B.Web.Pane` (hosts a phone-style view), `B.Web.useViewport` |
+| `js/web/<page>.js` | `B.Web.Pages.task`, `.map`, `.chat`, `.assistant`: desktop layouts built from the phone screens' parts |
+| `js/web/shell.js` | Side menu, demo scenarios menu, page area, notices; hands over to `B.MobileApp` under 900px |
 
 ## How the code is organised
 
@@ -39,6 +48,15 @@ Design rules: [DESIGN.md](DESIGN.md). Visual reference: the Bevel Health app (it
   `setTheme`, `setMap`, `dismissToast`). Demo time comes from `B.now()` (the server's demo clock).
 - Theme: `.app.theme-light` / `.app.theme-dark`; `B.useScheme()` gives the resolved scheme. Colours only through
   CSS variables. Signal colours through a `k-<kind>` class (`--k`, `--k-2`, `--k-tint`, `--k-ink`).
+
+## The web layout
+
+- Web pages do not fork the phone screens: each phone screen exports its inner parts (`B.TaskParts`, `B.MapParts`,
+  `B.ChatParts`, `B.AssistantParts`) and the web page composes them for a wide screen. State, actions and data are
+  the same store.
+- `.app.web` sets the safe areas to 0 and has no tab bar; `B.Sheet` renders as a centred dialog; `s.notice` is a
+  snackbar at the top of the page area; the new-task banner sits top right.
+- Scenarios for a presentation: the "Scenarii demo" menu at the bottom of the side menu (`B.SCENARIOS`).
 
 ## Port to Expo
 

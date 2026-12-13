@@ -1114,13 +1114,14 @@
   }
 
   // Glass pill above the tab bar: grows to five lines, Enter sends, Shift+Enter breaks the line.
-  function Composer({ busy, onSend, boxRef, inputRef }) {
+  // maxHeight: how tall the box may grow (the web page gives it more room than the phone).
+  function Composer({ busy, onSend, boxRef, inputRef, maxHeight = 124 }) {
     const [text, setText] = useState('');
     const fit = () => {
       const el = inputRef.current;
       if (!el) return;
       el.style.height = 'auto';
-      el.style.height = `${Math.min(124, el.scrollHeight)}px`;
+      el.style.height = `${Math.min(maxHeight, el.scrollHeight)}px`;
     };
     useEffect(fit, [text]);
     const disabled = !text.trim() || busy;
@@ -1152,24 +1153,15 @@
     return !me ? 'neutral' : t ? B.kind(t.type) : status === 'liber' && me.on_shift ? 'ok' : status === 'ocupat' ? 'warn' : 'neutral';
   };
 
-  B.Screens.assistant = function AssistantScreen() {
+  // The conversation's behaviour, shared by the phone screen and the web page (js/web/assistant.js): what to show,
+  // following the newest turn, the buzz when an action went through, asking and starting over.
+  //   sc: the scrolling element, input: the composer's textarea, dep: re-run the follow when this changes (the
+  //   composer's height on the phone), focusOnAsk: put the caret back in the composer after every question (web).
+  function useConversation({ sc, input, dep, focusOnAsk }) {
     const s = B.useStore((x) => ({ turns: x.assistant.turns, busy: x.assistant.busy, visible: x.tab === 'assistant', off: offline(x), glow: glowOf(x) }));
-    const sc = useRef(null);
-    const box = useRef(null);
-    const input = useRef(null);
     const stick = useRef(true);
     const shown = useRef('');
     const cheer = useRef(false); // I asked here: buzz once the action in the answer has gone through
-    const [boxH, setBoxH] = useState(56);
-
-    // Room for the composer, whatever its height.
-    useEffect(() => {
-      const el = box.current;
-      if (!el || !window.ResizeObserver) return undefined;
-      const ro = new ResizeObserver(() => setBoxH(Math.round(el.offsetHeight) || 56));
-      ro.observe(el);
-      return () => ro.disconnect();
-    }, []);
 
     // An answer that arrived after its conversation was cleared is dropped (see B.assistantAnswer).
     const turns = s.turns.filter((t) => !t.stale);
@@ -1188,7 +1180,7 @@
       shown.current = sig;
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: first || reduce ? 'auto' : 'smooth' }));
-    }, [sig, s.visible, boxH]);
+    }, [sig, s.visible, dep]);
     // A report settles a moment after its answer: wait for the receipt to stop spinning.
     useEffect(() => {
       if (!turns.length) cheer.current = false;
@@ -1209,7 +1201,7 @@
       cheer.current = true;
       stick.current = true;
       A.ask(q);
-      if (e && e.detail === 0) input.current?.focus(); // keyboard users keep typing; a tap does not pop the keyboard
+      if (focusOnAsk || (e && e.detail === 0)) input.current?.focus(); // keyboard users keep typing; a tap does not pop the keyboard
     };
     const reset = () => {
       buzz('select');
@@ -1219,8 +1211,29 @@
       A.resetAssistant();
       if (sc.current) sc.current.scrollTop = 0;
     };
-    const has = turns.length > 0;
     const lastUser = [...turns].reverse().find((t) => t.role === 'user');
+    return { s, turns, last, lastUser, has: turns.length > 0, ask, reset, onScroll };
+  }
+
+  // The parts the web page composes (js/web/assistant.js). The phone screen below uses the same ones.
+  B.AssistantParts = { useConversation, Empty, Turn, Typing, Composer, Mark, copy, suggestions, hint, ctxOf, isFree, walkM, fmtM, hotZones, zoneOf, taskLabel, first, HEAT_LABEL };
+
+  B.Screens.assistant = function AssistantScreen() {
+    const sc = useRef(null);
+    const box = useRef(null);
+    const input = useRef(null);
+    const [boxH, setBoxH] = useState(56);
+
+    // Room for the composer, whatever its height.
+    useEffect(() => {
+      const el = box.current;
+      if (!el || !window.ResizeObserver) return undefined;
+      const ro = new ResizeObserver(() => setBoxH(Math.round(el.offsetHeight) || 56));
+      ro.observe(el);
+      return () => ro.disconnect();
+    }, []);
+
+    const { s, turns, last, lastUser, has, ask, reset, onScroll } = useConversation({ sc, input, dep: boxH });
     // B.IconButton's look, plus disabled: clearing the conversation while an answer is on its way would orphan it.
     const newChat = (bar) => html`<button type="button" class=${B.cx('ibtn', !bar && 'ibtn-card', 'as-new')} style=${{ width: bar ? 36 : 40, height: bar ? 36 : 40 }}
         aria-label=${copy().newConversation} disabled=${s.busy} onClick=${reset}>

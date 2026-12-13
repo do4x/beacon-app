@@ -232,7 +232,7 @@
       state.ops.people.find((p) => p.role === 'coordinator' && p.coordinator_level === 'head');
     const assignees = [];
     if (pick) assignees.push({ staff_id: pick.id, name: pick.name, department: pick.department, role: 'worker', distance_m: dist(pick), reason: `${dist(pick)} m pe jos · cel mai apropiat ${pick.department === dept ? 'din departament' : 'coleg liber'}`, assigned_at: now() });
-    if (coord && (t.priority === 'urgent' || !pick)) assignees.push({ staff_id: coord.id, name: coord.name, department: coord.department, role: 'coordinator', distance_m: dist(coord), reason: 'coordonatorul zonei', assigned_at: now() });
+    if (coord && (t.priority === 'urgent' || !pick)) assignees.push({ staff_id: coord.id, name: coord.name, department: coord.department, role: 'coordinator', distance_m: dist(coord), reason: t.priority === 'urgent' ? 'sarcină urgentă în zona lui' : 'escaladare', assigned_at: now() });
     return assignees;
   }
 

@@ -114,3 +114,22 @@ When the port starts, each becomes a file in `src/ui/` with the same name and pr
    location), new direct message.
 
 All copy is Romanian, as in the app. Demo data is marked once per screen with "Date simulate".
+
+## Web layout (web.html)
+
+The same system at desktop size, from 900px up (narrower windows get the phone layout).
+
+- **Frame**: side menu 264px (icon rail 76px under 1180px) on the canvas, with the brand mark, the four sections
+  with badges, "Raportează", the demo scenarios menu and the profile card. Content column up to 1360px, gutters 32px
+  (24px with the rail), gaps 20px between cards and columns.
+- **Sarcină**: two columns. Left: the hero with its one action, the why-you insight, the incident chat, other
+  tasks. Right: a large live map with the route, then team and history side by side. Idle: shift ring and
+  shortcuts on the left; tiles, the announcement and the map of my zone on the right.
+- **Hartă**: the map is the page. Floating over it: header and legend top left, the context card bottom left,
+  the "Echipă" panel on the right, glass controls (layers, fit, locate, zoom).
+- **Chat**: the conversation list (396px) beside the open conversation; a details column from 1700px.
+- **Asistent**: a centred conversation column (760px) with the composer docked at the bottom and a quiet
+  "Context" rail on wide screens.
+- **Dialogs**: the phone's sheets, centred (about 540px wide), without the grabber or drag to dismiss.
+- **Pointer and keyboard**: hover states (fill background or a slight lift), visible focus, thin scrollbars,
+  Escape closes dialogs, popovers and the open conversation.
